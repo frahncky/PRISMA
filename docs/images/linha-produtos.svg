@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="940" viewBox="0 0 1600 940" role="img" aria-labelledby="title desc">
+<title id="title">PRISMA — Linha de instrumentos de medição elétrica</title>
+<desc id="desc">Família de sete instrumentos PRISMA com displays: voltímetro, amperímetro, wattímetro, medidor de energia, analisador, monitor de qualidade e multimedidor. O símbolo oficial usa três arcos coloridos e uma forma de onda branca.</desc>
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8fbff"/><stop offset="1" stop-color="#e8f0fb"/></linearGradient>
+ <linearGradient id="case" x2="1" y2="1"><stop stop-color="#29364d"/><stop offset=".55" stop-color="#101827"/><stop offset="1" stop-color="#070d18"/></linearGradient>
+ <linearGradient id="screen" x2="0" y2="1"><stop stop-color="#102c55"/><stop offset="1" stop-color="#07162d"/></linearGradient>
+ <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#21b9e8"/><stop offset="1" stop-color="#1761d2"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#13294b" flood-opacity=".22"/></filter>
+ <symbol id="prisma-mark" viewBox="80 65 170 170">
+  <g fill="none" stroke-width="18" stroke-linecap="round">
+   <path d="M101.1 207.5 A86 86 0 0 1 101.1 92.5" stroke="#3ec6e0"/>
+   <path d="M107.5 86.1 A86 86 0 0 1 222.5 86.1" stroke="#f2b84b"/>
+   <path d="M228.9 92.5 A86 86 0 0 1 228.9 207.5" stroke="#e27eaf"/>
+  </g>
+  <path d="M116 150 L118 146.5 120.1 143 122.1 139.7 124.2 136.5 126.2 133.6 128.2 130.9 130.3 128.6 132.3 126.6 134.4 125.1 136.4 123.9 138.5 123.2 140.5 123 142.5 123.2 144.6 123.9 146.6 125.1 148.7 126.6 150.7 128.6 152.8 130.9 154.8 133.6 156.8 136.5 158.9 139.7 160.9 143 163 146.5 165 150 167 153.5 169.1 157 171.1 160.3 173.2 163.5 175.2 166.4 177.2 169.1 179.3 171.4 181.3 173.4 183.4 174.9 185.4 176.1 187.5 176.8 189.5 177 191.5 176.8 193.6 176.1 195.6 174.9 197.7 173.4 199.7 171.4 201.8 169.1 203.8 166.4 205.8 163.5 207.9 160.3 209.9 157 212 153.5 214 150" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+ </symbol>
+ <g id="device">
+  <rect x="0" y="0" width="194" height="278" rx="22" fill="url(#case)" stroke="#53647b" stroke-width="2" filter="url(#shadow)"/>
+  <path d="M10 24 Q10 10 24 10 H31 V268 H24 Q10 268 10 254Z" fill="#26364d"/>
+  <path d="M18 42 V236" stroke="#27aee9" stroke-width="5" stroke-linecap="round"/>
+  <rect x="37" y="39" width="143" height="207" rx="9" fill="#050b15" stroke="#40516a" stroke-width="2"/>
+  <rect x="43" y="45" width="131" height="195" rx="5" fill="url(#screen)"/>
+  <use href="#prisma-mark" x="48" y="48" width="23" height="23"/>
+  <text x="76" y="65" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">PRISMA</text>
+  <path d="M49 78 H168" stroke="#24558a" stroke-width="1"/>
+  <rect x="51" y="85" width="115" height="23" rx="4" fill="#16447c"/>
+  <text class="model" x="58" y="101" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">INSTRUMENTO</text>
+  <text class="value" x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">220.0 V</text>
+  <text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">Medição em tempo real</text>
+  <path d="M53 192 H164" stroke="#28547f" stroke-width="1"/>
+  <path d="M56 183 C67 165 77 201 89 183 S111 165 122 183 S145 201 163 178" fill="none" stroke="#31c5e8" stroke-width="2.5"/>
+  <g fill="#b8d8f8"><rect x="54" y="207" width="31" height="22" rx="3"/><rect x="91" y="207" width="31" height="22" rx="3"/><rect x="128" y="207" width="31" height="22" rx="3"/></g>
+  <g fill="#14345c"><path d="M65 223v-8l5-4 5 4v8h-3v-6h-4v6z"/><path d="M101 223v-10h4v10zm7 0v-15h4v15z"/><circle cx="143" cy="218" r="5" fill="none" stroke="#14345c" stroke-width="2"/><path d="M143 210v-2m0 18v-2m-8-6h-2m20 0h-2" stroke="#14345c" stroke-width="2"/></g>
+ </g>
+</defs>
+<rect width="1600" height="940" fill="url(#bg)"/>
+<path d="M0 0H1600V14H0Z" fill="#142b50"/>
+<use href="#prisma-mark" x="56" y="36" width="108" height="108"/>
+<text x="180" y="93" font-family="Arial,sans-serif" font-size="62" font-weight="700" letter-spacing="5" fill="#10284c">PRISMA</text>
+<text x="183" y="126" font-family="Arial,sans-serif" font-size="20" fill="#2877b9">INSTRUMENTAÇÃO ELÉTRICA INTELIGENTE</text>
+<text x="1540" y="68" text-anchor="end" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#15365f">UMA FAMÍLIA. VÁRIAS POSSIBILIDADES.</text>
+<text x="1540" y="101" text-anchor="end" font-family="Arial,sans-serif" font-size="16" fill="#45617f">Touchscreen • Conectividade • OTA • Análise</text>
+<path d="M55 165H1545" stroke="#b9cde5" stroke-width="2"/>
+<text x="800" y="205" text-anchor="middle" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#142f55">LINHA DE MEDIDORES E ANALISADORES</text>
+<!-- seven independent touchscreen instruments -->
+<g transform="translate(45 245)"><use href="#device"/><text class="model" x="100" y="101" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">VOLT</text><text class="value" x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">220.0 V</text><text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">Va / Vb / Vc</text><text x="97" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#14529a">PRISMA VOLT</text><text x="97" y="343" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#294764">Voltímetro</text></g>
+<g transform="translate(260 245)"><use href="#device"/><text x="58" y="101" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">AMP</text><text x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">12.50 A</text><text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">Ia / Ib / Ic</text><text x="97" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#14529a">PRISMA AMP</text><text x="97" y="343" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#294764">Amperímetro</text></g>
+<g transform="translate(475 245)"><use href="#device"/><text x="58" y="101" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">POWER</text><text x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">2.80 kW</text><text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">P / Q / S / FP</text><text x="97" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#14529a">PRISMA POWER</text><text x="97" y="343" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#294764">Wattímetro</text></g>
+<g transform="translate(690 245)"><use href="#device"/><text x="58" y="101" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">ENERGY</text><text x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">1254 kWh</text><text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">Ativa / reativa</text><text x="97" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#14529a">PRISMA ENERGY</text><text x="97" y="343" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#294764">Medidor de energia</text></g>
+<g transform="translate(905 245)"><use href="#device"/><text x="58" y="101" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">ANALYZER</text><text x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">3 fases</text><text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">Fasores / ondas</text><text x="97" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#14529a">PRISMA ANALYZER</text><text x="97" y="343" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#294764">Analisador completo</text></g>
+<g transform="translate(1120 245)"><use href="#device"/><text x="58" y="101" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">QUALITY</text><text x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">THD 1.8%</text><text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">Harmônicas / QEE</text><text x="97" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#14529a">PRISMA QUALITY</text><text x="97" y="343" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#294764">Qualidade de energia</text></g>
+<g transform="translate(1335 245)"><use href="#device"/><text x="58" y="101" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">MULTI</text><text x="57" y="143" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fff">MULTI</text><text x="57" y="162" font-family="Arial,sans-serif" font-size="10" fill="#a9c9ee">V / A / W / kWh</text><text x="97" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#14529a">PRISMA MULTI</text><text x="97" y="343" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#294764">Multimedidor</text></g>
+<rect x="48" y="625" width="1504" height="128" rx="18" fill="#fff" stroke="#c6d8ed" stroke-width="2"/>
+<text x="82" y="665" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#15365f">PLATAFORMA COMUM DE PRODUTO</text>
+<g font-family="Arial,sans-serif" fill="#34516f" font-size="17">
+ <text x="88" y="704">● Display touchscreen em todos os modelos</text><text x="88" y="733">● Interface e identidade visual padronizadas</text>
+ <text x="570" y="704">● Comunicação: Wi-Fi, Ethernet e RS-485*</text><text x="570" y="733">● Registro local e monitoramento remoto*</text>
+ <text x="1080" y="704">● Firmware com atualização OTA segura*</text><text x="1080" y="733">● Hardware específico por função</text>
+</g>
+<text x="800" y="798" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#5b718a">* Recursos previstos conforme a versão e a implementação de cada equipamento.</text>
+<rect x="0" y="830" width="1600" height="110" fill="#0b1730"/>
+<use href="#prisma-mark" x="55" y="838" width="86" height="86"/>
+<text x="155" y="890" font-family="Arial,sans-serif" font-size="35" font-weight="700" letter-spacing="3" fill="#fff">PRISMA</text>
+<path d="M390 852V918" stroke="#3ec6e0" stroke-width="2"/>
+<text x="430" y="884" font-family="Arial,sans-serif" font-size="22" fill="#fff">Medição • Instrumentação • Análise • Conectividade</text>
+<text x="1540" y="914" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#8fa9c8">Conceito de linha de produtos — desenvolvimento em andamento</text>
+</svg>
