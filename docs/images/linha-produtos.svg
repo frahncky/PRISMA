@@ -7,15 +7,15 @@
  <linearGradient id="screen" x2="0" y2="1"><stop stop-color="#102c55"/><stop offset="1" stop-color="#07162d"/></linearGradient>
  <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#21b9e8"/><stop offset="1" stop-color="#1761d2"/></linearGradient>
  <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#13294b" flood-opacity=".22"/></filter>
- <symbol id="prisma-mark" viewBox="80 65 170 170">
-  <g fill="none" stroke-width="18" stroke-linecap="round">
-   <path d="M101.1 207.5 A86 86 0 0 1 101.1 92.5" stroke="#3ec6e0"/>
-   <path d="M107.5 86.1 A86 86 0 0 1 222.5 86.1" stroke="#f2b84b"/>
-   <path d="M228.9 92.5 A86 86 0 0 1 228.9 207.5" stroke="#e27eaf"/>
-  </g>
-  <path d="M116 150 L118 146.5 120.1 143 122.1 139.7 124.2 136.5 126.2 133.6 128.2 130.9 130.3 128.6 132.3 126.6 134.4 125.1 136.4 123.9 138.5 123.2 140.5 123 142.5 123.2 144.6 123.9 146.6 125.1 148.7 126.6 150.7 128.6 152.8 130.9 154.8 133.6 156.8 136.5 158.9 139.7 160.9 143 163 146.5 165 150 167 153.5 169.1 157 171.1 160.3 173.2 163.5 175.2 166.4 177.2 169.1 179.3 171.4 181.3 173.4 183.4 174.9 185.4 176.1 187.5 176.8 189.5 177 191.5 176.8 193.6 176.1 195.6 174.9 197.7 173.4 199.7 171.4 201.8 169.1 203.8 166.4 205.8 163.5 207.9 160.3 209.9 157 212 153.5 214 150" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
- </symbol>
- <g id="device">
+ <symbol id="prisma-mark" viewBox="0 0 180 130">
+  <!-- Símbolo oficial PRISMA: arco tricolor e onda branca central -->
+  <path d="M12 116 A78 78 0 0 1 168 116" fill="none" stroke="#0878d1" stroke-width="19" stroke-linecap="butt"/>
+  <path d="M48 47 A78 78 0 0 1 132 47" fill="none" stroke="#f4a51c" stroke-width="19" stroke-linecap="butt"/>
+  <path d="M132 47 A78 78 0 0 1 168 116" fill="none" stroke="#e52e43" stroke-width="19" stroke-linecap="butt"/>
+  <path d="M12 116 A78 78 0 0 1 48 47" fill="none" stroke="#0878d1" stroke-width="19" stroke-linecap="butt"/>
+  <path d="M48 47 C61 27 79 27 90 48 C101 69 119 69 132 47" fill="none" stroke="#f4a51c" stroke-width="0"/>
+  <path d="M38 84 C52 84 55 48 73 48 C91 48 94 84 111 84 C127 84 131 48 145 48" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+ </symbol> <g id="device">
   <rect x="0" y="0" width="194" height="278" rx="22" fill="url(#case)" stroke="#53647b" stroke-width="2" filter="url(#shadow)"/>
   <path d="M10 24 Q10 10 24 10 H31 V268 H24 Q10 268 10 254Z" fill="#26364d"/>
   <path d="M18 42 V236" stroke="#27aee9" stroke-width="5" stroke-linecap="round"/>
