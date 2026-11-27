@@ -7,15 +7,22 @@
  <linearGradient id="screen" x2="0" y2="1"><stop stop-color="#102c55"/><stop offset="1" stop-color="#07162d"/></linearGradient>
  <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#21b9e8"/><stop offset="1" stop-color="#1761d2"/></linearGradient>
  <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#13294b" flood-opacity=".22"/></filter>
- <symbol id="prisma-mark" viewBox="0 0 180 130">
-  <!-- Símbolo oficial PRISMA: arco tricolor e onda branca central -->
-  <path d="M12 116 A78 78 0 0 1 168 116" fill="none" stroke="#0878d1" stroke-width="19" stroke-linecap="butt"/>
-  <path d="M48 47 A78 78 0 0 1 132 47" fill="none" stroke="#f4a51c" stroke-width="19" stroke-linecap="butt"/>
-  <path d="M132 47 A78 78 0 0 1 168 116" fill="none" stroke="#e52e43" stroke-width="19" stroke-linecap="butt"/>
-  <path d="M12 116 A78 78 0 0 1 48 47" fill="none" stroke="#0878d1" stroke-width="19" stroke-linecap="butt"/>
-  <path d="M48 47 C61 27 79 27 90 48 C101 69 119 69 132 47" fill="none" stroke="#f4a51c" stroke-width="0"/>
-  <path d="M38 84 C52 84 55 48 73 48 C91 48 94 84 111 84 C127 84 131 48 145 48" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
- </symbol> <g id="device">
+ <symbol id="prisma-mark" viewBox="0 0 256 256">
+  <!-- Reprodução vetorial idêntica ao arquivo-fonte src/prisma/ui/assets/prisma.svg -->
+  <defs>
+   <linearGradient id="prisma-icon-bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1b2f52"/>
+    <stop offset="1" stop-color="#0a1222"/>
+   </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#prisma-icon-bg)"/>
+  <g fill="none" stroke-width="20" stroke-linecap="round">
+   <path d="M68.5 185.5 A80 80 0 0 1 68.5 78.5" stroke="#3ec6e0"/>
+   <path d="M74.5 72.5 A80 80 0 0 1 181.5 72.5" stroke="#f2b84b"/>
+   <path d="M187.5 78.5 A80 80 0 0 1 187.5 185.5" stroke="#e27eaf"/>
+  </g>
+  <path d="M82.0 132.0 L83.9 128.6 L85.8 125.3 L87.8 122.1 L89.7 119.0 L91.6 116.2 L93.5 113.6 L95.4 111.4 L97.3 109.5 L99.2 108.0 L101.2 106.9 L103.1 106.2 L105.0 106.0 L106.9 106.2 L108.8 106.9 L110.8 108.0 L112.7 109.5 L114.6 111.4 L116.5 113.6 L118.4 116.2 L120.3 119.0 L122.2 122.1 L124.2 125.3 L126.1 128.6 L128.0 132.0 L129.9 135.4 L131.8 138.7 L133.8 141.9 L135.7 145.0 L137.6 147.8 L139.5 150.4 L141.4 152.6 L143.3 154.5 L145.2 156.0 L147.2 157.1 L149.1 157.8 L151.0 158.0 L152.9 157.8 L154.8 157.1 L156.8 156.0 L158.7 154.5 L160.6 152.6 L162.5 150.4 L164.4 147.8 L166.3 145.0 L168.2 141.9 L170.2 138.7 L172.1 135.4 L174.0 132.0" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+ </symbol><g id="device">
   <rect x="0" y="0" width="194" height="278" rx="22" fill="url(#case)" stroke="#53647b" stroke-width="2" filter="url(#shadow)"/>
   <path d="M10 24 Q10 10 24 10 H31 V268 H24 Q10 268 10 254Z" fill="#26364d"/>
   <path d="M18 42 V236" stroke="#27aee9" stroke-width="5" stroke-linecap="round"/>
