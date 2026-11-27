@@ -4,8 +4,9 @@
 
 ### Plataforma de Registro, Instrumentação, Sinais, Medição e Análise
 
-Analisador de energia trifásico em português: tensões, correntes, potências, FP, energia, demanda,<br>
-formas de onda, fasores e harmônicas, ligado por serial à placa **DEMOEM / ColdFire MCF51EM256**.
+**PRISMA é uma família de instrumentos digitais de medição elétrica.** A linha contempla voltímetros, amperímetros, wattímetros, medidores de energia, multimedidores e analisadores, todos planejados com display touchscreen e uma identidade visual comum.
+
+Este repositório também mantém o aplicativo de análise trifásica, a integração experimental com a placa **DEMOEM / ColdFire MCF51EM256**, a interface AFE-LV e o gateway ESP32-S3.
 
 [![Testes PRISMA](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml/badge.svg)](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
@@ -14,6 +15,7 @@ formas de onda, fasores e harmônicas, ligado por serial à placa **DEMOEM / Col
 ![Plataforma](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)
 ![Hardware](https://img.shields.io/badge/ColdFire-MCF51EM256-e35d6a)
 
+**[Linha de produtos](docs/linha-produtos.md)** ·
 **[Começar](#-começar-em-1-minuto)** ·
 **[Recursos](#-recursos)** ·
 **[Hardware](#-hardware-e-bancada)** ·
@@ -30,6 +32,16 @@ formas de onda, fasores e harmônicas, ligado por serial à placa **DEMOEM / Col
 </div>
 
 <br>
+
+## 🧭 Linha de produtos PRISMA
+
+A nova visão do projeto é uma família de instrumentos independentes — **PRISMA VOLT, AMP, POWER, ENERGY, ANALYZER, QUALITY e MULTI** — todos com display touchscreen e identidade visual padronizada. Cada modelo terá hardware KiCad e firmware adequados à sua função, compartilhando blocos de plataforma quando tecnicamente apropriado.
+
+<p align="center">
+  <img src="docs/images/linha-produtos.svg" alt="Família PRISMA de instrumentos de medição elétrica com touchscreen" width="100%">
+</p>
+
+Consulte o [catálogo e a arquitetura da linha](docs/linha-produtos.md). A família está em fase de definição: recursos como conectividade, OTA, classe de precisão e conformidade serão confirmados individualmente após implementação e ensaios.
 
 > [!NOTE]
 > **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem placa. A DEMOEM já foi gravada e lida em bancada (CodeWarrior + PEmicro, telemetria via CH340). As leituras de ADC ainda são contagens brutas: a calibração metrológica está pendente. A primeira **interface de seis canais em KiCad (AFE-LV A0)** está disponível na [proposta de alteração #2](https://github.com/frahncky/PRISMA/pull/2), ainda sem liberação para fabricação.
