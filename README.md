@@ -35,13 +35,13 @@ Este repositório também mantém o aplicativo de análise trifásica, a integra
 
 ## 🧭 Linha de produtos PRISMA
 
-A nova visão do projeto é uma família de instrumentos independentes — **PRISMA VOLT, AMP, POWER, ENERGY, ANALYZER, QUALITY e MULTI** — todos com display touchscreen e identidade visual padronizada. Cada modelo terá hardware KiCad e firmware adequados à sua função, compartilhando blocos de plataforma quando tecnicamente apropriado.
+A nova visão do projeto é uma família de instrumentos independentes — **PRISMA VOLT, AMP, POWER, ENERGY, MULTI e ANALYZER** — todos com display touchscreen e identidade visual padronizada. O ANALYZER será o modelo topo de linha: medição, análise e qualidade de energia, armazenamento local e NILM com processamento edge e servidor.
 
 <p align="center">
   <img src="docs/images/linha-produtos.svg" alt="Família PRISMA de instrumentos de medição elétrica com touchscreen" width="100%">
 </p>
 
-Consulte o [catálogo e a arquitetura da linha](docs/linha-produtos.md). A família está em fase de definição: recursos como conectividade, OTA, classe de precisão e conformidade serão confirmados individualmente após implementação e ensaios.
+Consulte o [catálogo da linha](docs/linha-produtos.md) e a [arquitetura de hardware do PRISMA ANALYZER para KiCad](cad/prisma-analyzer/README.md). A família está em fase de definição; conectividade, OTA, classe de precisão e conformidade só serão declaradas após implementação e ensaios.
 
 > [!NOTE]
 > **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem placa. A DEMOEM já foi gravada e lida em bancada (CodeWarrior + PEmicro, telemetria via CH340). As leituras de ADC ainda são contagens brutas: a calibração metrológica está pendente. A primeira **interface de seis canais em KiCad (AFE-LV A0)** está disponível na [proposta de alteração #2](https://github.com/frahncky/PRISMA/pull/2), ainda sem liberação para fabricação.
