@@ -1,83 +1,56 @@
-# PRISMA — Linha de produtos
+# PRISMA — Família de instrumentos
 
-O PRISMA evolui de um projeto centrado em um analisador trifásico para uma **família de instrumentos digitais de medição elétrica**. Cada produto será um equipamento independente, com display touchscreen, hardware específico para sua função e identidade visual comum.
+O PRISMA é uma família de instrumentos digitais independentes, todos planejados com display touchscreen e identidade visual comum. Cada produto terá hardware, firmware, faixa de medição e documentação adequados à sua função.
 
 ![Linha de produtos PRISMA](images/linha-produtos.svg)
 
-## Catálogo planejado
+## Catálogo proposto
 
-| Produto | Instrumento | Escopo inicial |
+| Produto | Instrumento | Escopo |
 |---|---|---|
-| **PRISMA VOLT** | Voltímetro | Medição de tensão AC, RMS, frequência e, conforme a versão, tensões de fase e linha |
-| **PRISMA AMP** | Amperímetro | Medição de corrente AC com entradas para sensores/TCs compatíveis |
-| **PRISMA POWER** | Wattímetro | Potências ativa, reativa e aparente, fator de potência |
-| **PRISMA ENERGY** | Medidor de energia | Energia ativa e reativa, importação/exportação e demanda |
-| **PRISMA ANALYZER** | Analisador de energia | Aquisição sincronizada, formas de onda, fasores, potências e harmônicas |
-| **PRISMA QUALITY** | Monitor/analisador de qualidade | Indicadores de qualidade, harmônicas, THD e eventos conforme a classe de desempenho definida |
-| **PRISMA MULTI** | Multimedidor | Combinação configurável de grandezas V, A, W, var, VA, FP, Hz e energia |
+| **PRISMA VOLT** | Voltímetro | Medição de tensão AC, RMS, frequência e tensões de fase/linha conforme versão |
+| **PRISMA AMP** | Amperímetro | Medição de corrente por fase, com sensores/TCs compatíveis |
+| **PRISMA POWER** | Wattímetro | Potências ativa, reativa e aparente e fator de potência |
+| **PRISMA ENERGY** | Medidor de energia | Energia ativa/reativa, importação/exportação e demanda |
+| **PRISMA MULTI** | Multimedidor | Monitoramento integrado de V, A, W, var, VA, FP, Hz e energia |
+| **PRISMA ANALYZER** | Medidor, analisador e plataforma inteligente | Medição completa, qualidade de energia, histórico local, NILM local e servidor, touchscreen e OTA |
 
-Os nomes são nomes de trabalho da família e podem ser ajustados antes do lançamento comercial.
+**PRISMA ANALYZER é o modelo topo de linha.** Ele reúne as funções de medição, análise e qualidade de energia, além de armazenamento, algoritmos NILM e sincronização com servidor. Não haverá um PRISMA QUALITY separado na primeira versão: qualidade de energia faz parte do ANALYZER.
 
-## Princípios comuns
+## PRISMA ANALYZER
 
-- **Display em todos os equipamentos:** touchscreen colorido como interface local principal.
-- **Identidade visual unificada:** símbolo oficial PRISMA, tipografia, cores, ícones e linguagem de interface consistentes.
-- **Produtos independentes:** cada instrumento deve cumprir sua função sem depender de outro equipamento da família.
-- **Eletrônica específica:** cada modelo terá seu próprio projeto KiCad, BOM, PCB, conectores, condicionamento e firmware de aquisição.
-- **Plataforma de software compartilhada:** componentes reutilizáveis para interface, configuração, registro, diagnóstico, comunicação e atualização.
-- **Conectividade por versão:** Wi-Fi, Ethernet e RS-485 serão definidos conforme aplicação, custo, isolamento e requisitos de instalação.
-- **OTA segura:** atualização autenticada, integridade do pacote, controle de versão e mecanismo de recuperação. A disponibilidade será declarada por modelo somente após implementação e ensaios.
-- **Calibração e rastreabilidade:** cada instrumento terá procedimento de calibração, coeficientes identificados por canal e registro de versão.
+A arquitetura de hardware está documentada em [cad/prisma-analyzer/README.md](../cad/prisma-analyzer/README.md), com [diagrama de blocos](../cad/prisma-analyzer/architecture.svg).
 
-## Arquitetura de hardware no KiCad
+Características planejadas:
+- ADE9430 para metrologia polifásica e aquisição de indicadores de qualidade de energia.
+- STM32H753IIT6 como processador principal.
+- SDRAM externa para buffers, interface gráfica e inferência local.
+- eMMC industrial para histórico, eventos, modelos e pacotes de atualização.
+- NILM local no equipamento e análises mais pesadas/treinamento no servidor.
+- Tela touchscreen, Ethernet, Wi-Fi e RS-485 conforme revisão.
+- OTA autenticado para firmware e modelos.
 
-Estrutura proposta para os projetos eletrônicos:
+A arquitetura não representa hardware fabricado, testado ou certificado. Entradas, sensores, classe de medição, categoria de instalação, isolamento, retenção de dados e seleção final de componentes ainda precisam de especificação e validação.
 
-```text
-Hardware/
-├── Platform/
-│   ├── Display_Touch/
-│   ├── Main_Controller/
-│   ├── Power_Supply/
-│   └── Communication/
-├── PRISMA_VOLT/
-├── PRISMA_AMP/
-├── PRISMA_POWER/
-├── PRISMA_ENERGY/
-├── PRISMA_ANALYZER/
-├── PRISMA_QUALITY/
-└── PRISMA_MULTI/
-```
+## Plataforma e identidade comum
 
-A plataforma compartilhada deve ser modular, mas não obriga todos os modelos a usar a mesma PCB. O objetivo é reutilizar blocos validados — alimentação, display, comunicação, armazenamento e programação — mantendo front-ends analógicos e circuitos metrológicos adequados a cada produto.
+- Identidade visual baseada no símbolo oficial em `src/prisma/ui/assets/prisma.svg`.
+- Interface touchscreen com linguagem visual compartilhada.
+- Protocolo de comunicação, configuração, registro e diagnóstico padronizados.
+- Blocos de alimentação, comunicação e atualização reutilizáveis quando fizer sentido.
+- Projetos KiCad independentes por produto, mantendo bibliotecas e regras de design em comum.
 
-## Requisitos técnicos transversais
+## Etapas de desenvolvimento
 
-1. Definir grandezas, faixas de entrada, frequência nominal e condições ambientais por modelo.
-2. Definir arquitetura de sensores, transformadores de corrente/tensão, isolamento e proteção.
-3. Definir ADC/metrology IC, sincronismo de canais, taxa de amostragem e filtros anti-alias.
-4. Elaborar esquemático, PCB, BOM, modelos 3D e plano de testes no KiCad.
-5. Implementar calibração de ganho, offset e fase, com armazenamento protegido dos coeficientes.
-6. Validar erro, repetibilidade, influência térmica, imunidade e segurança elétrica.
-7. Definir as normas aplicáveis a cada função e classe pretendida. A conformidade não deve ser declarada antes dos ensaios e avaliações pertinentes.
+1. Definir requisitos elétricos, ambientais e metrológicos por modelo.
+2. Desenvolver primeiro a plataforma comum de display, alimentação e comunicação.
+3. Projetar front-ends de tensão e corrente de acordo com sensores e categoria de instalação.
+4. Validar aquisição sincronizada, calibração e qualidade de energia.
+5. Implementar histórico, OTA e NILM conforme capacidade de cada equipamento.
+6. Validar segurança, EMC, precisão e documentação de conformidade por produto.
 
 ## Relação com o projeto existente
 
-O aplicativo desktop PRISMA, a integração experimental com a placa DEMOEM / ColdFire MCF51EM256, a interface AFE-LV A0 e o gateway ESP32-S3 permanecem como parte do histórico técnico e da plataforma de desenvolvimento. Eles não devem ser apresentados como hardware já validado ou certificado para todos os novos instrumentos.
+O aplicativo desktop PRISMA, a integração experimental com DEMOEM / ColdFire MCF51EM256, a interface AFE-LV A0 e o gateway ESP32-S3 permanecem como parte do histórico técnico e da plataforma de desenvolvimento. Eles não devem ser apresentados como hardware já validado ou certificado para os novos instrumentos.
 
-A AFE-LV A0 existente é uma interface de baixa tensão em desenvolvimento; não é uma entrada pronta para conexão direta à rede elétrica. Cada novo produto terá revisão de segurança, isolamento e condicionamento antes de qualquer fabricação ou ensaio com tensão perigosa.
-
-## Etapas de desenvolvimento sugeridas
-
-- [ ] Congelar identidade visual e dimensões mecânicas comuns.
-- [ ] Definir requisitos e especificações de cada modelo.
-- [ ] Desenvolver primeiro a plataforma de display, alimentação e comunicação.
-- [ ] Desenvolver e validar os front-ends de tensão e corrente.
-- [ ] Implementar a cadeia metrológica sincronizada.
-- [ ] Desenvolver VOLT, AMP e POWER como primeiros instrumentos independentes.
-- [ ] Integrar ENERGY, MULTI, ANALYZER e QUALITY.
-- [ ] Validar OTA, segurança, calibração e documentação de conformidade por modelo.
-
-## Identidade visual oficial
-
-O símbolo oficial é o existente em `docs/images/banner.svg`: três arcos coloridos representando as fases e uma forma de onda branca central. Não substituir por triângulos, prismas geométricos ou logotipos gerados. Novas imagens e renders devem reutilizar esse símbolo fielmente.
+A AFE-LV A0 é uma interface de baixa tensão em desenvolvimento; não é uma entrada pronta para conexão direta à rede elétrica. Cada novo produto terá revisão de segurança, isolamento e condicionamento antes de fabricação ou ensaio com tensão perigosa.
