@@ -30,7 +30,9 @@ prisma-host.exe
 
 # Gateway ESP32-S3: credenciais, chaves e build local
 /gateway/esp32s3/include/secrets.h
+/firmware/analyzer_esp32s3/include/secrets.h
 /gateway/esp32s3/.pio/
+/firmware/analyzer_esp32s3/.pio/
 /gateway/esp32s3/.vscode/
 
 # CodeWarrior: artefatos e estado local da IDE
@@ -42,3 +44,10 @@ firmware/codewarrior/**/project.ini
 
 # Diagnóstico serial/USB salvo pelo app (dados locais da máquina)
 diagnostico-prisma.json
+
+# KiCad (hardware/): saída dos geradores, backups automáticos, travas e estado local
+/hardware/PRISMA ANALYZER/ferramentas/saida/
+*-backups/
+*.lck
+*.kicad_prl
+*.kicad_pcb.anterior
