@@ -1,4 +1,4 @@
-// Programa de teste do núcleo do gateway (gateway/esp32s3/lib/prisma_link), no PC.
+// Programa de teste do núcleo do gateway (arquivo/demoem/gateway/esp32s3/lib/prisma_link), no PC.
 //   gateway_check parse <arquivo>       eventos do LinkParser + resumos medidos
 //   gateway_check srec <arquivo.s19>    imagem montada do S19 (em pedaços de 7 bytes)
 //   gateway_check gate <arquivo>        comandos que o filtro da rede deixa passar

@@ -5,27 +5,17 @@ O PRISMA separa quatro camadas:
 1. Interface Windows em PySide6: editor C, osciloscópio, fasores e harmônicas.
 2. Processamento NumPy: RMS, extração fasorial e harmônicos.
 3. Aquisição: geração de sinais sintéticos (DEMO) ou porta serial COM com JSON.
-4. Adaptação futura de dispositivos: DEMOEM/BDM, ESP32, STM32 e outros.
+4. Aparelho: o **PRISMA ANALYZER** mede ele mesmo e manda grandezas prontas.
 
 Qt roda na thread principal; aquisição serial em QThread. Para altas taxas, implementar processamento em worker e decimação.
 
-## Expansão de sistema (gateway ESP32-S3)
+## PRISMA ANALYZER
 
-O firmware em [`gateway/esp32s3/`](../gateway/esp32s3/README.md) implementa uma arquitetura de referência: recepção de JSON PRISMA v1 da SCI do ColdFire por UART do ESP32-S3, retransmissão pela USB CDC para o PRISMA no PC, resumo de janela no ESP, painel HTML touch por rede local e publicação MQTT/TLS opcional. O gateway não realiza amostragem ADC de sinais elétricos: essa etapa continua no ColdFire/AFE isolado.
+O aparelho tem a placa 01 (alimentação: BQ25798, bateria 1S), a placa 02 (medição: 2× ADS131M04 de 24 bits, lado de tensão isolado) e um ESP32-S3. O ESP32-S3 lê os ADCs a 16 kSPS e calcula tudo pelo método da IEC 61000-4-30 classe S ([especificação](analyzer/especificacao-metrologica.md)): janelas de 10/12 ciclos, agregações de 150/180 ciclos, 10 min e 2 h, eventos e frequência de 10 s. O app (no PC ou num Raspberry) recebe essas grandezas pela USB ou pelo Wi-Fi ([protocolo](analyzer/protocolo.md)) e só exibe, registra e acumula. Quando o aparelho para de mandar janelas, o app volta à análise local das amostras.
 
-O painel touch é **web** (navegador em smartphone/tablet/tela com browser). Não há driver para tela TFT física nem esquema de bateria/carregador neste repositório. O código ainda não foi compilado/testado no ESP32-S3, e a SCI do ColdFire continua pendente de port/validacão da revisão da DEMOEM. Consultar o [guia de ligações](ligacoes-hardware-demoem.md) antes de conectar fios.
+O firmware está em [`firmware/analyzer_esp32s3/`](../firmware/analyzer_esp32s3/README.md). A placa de bancada anterior (DEMOEM / ColdFire MCF51EM256), o gateway ESP32-S3 que a acompanhava e o bootloader estão [arquivados](../arquivo/demoem/README.md). O app ainda entende o protocolo deles.
 
-## Suporte ao MCF51EM256
-
-- Verificar driver PEmicro Embedded Multilink no Windows 11.
-- Separar canal BDM e canal serial virtual.
-- Confirmar porta COM, jumpers SCI1/SCI3 e configuração do firmware.
-- Integrar compilador ColdFire V1 e gravador BDM sem infringir licenças.
-- Criar firmware que transmita telemetria no protocolo PRISMA v1.
-
-O protocolo JSON do PRISMA não é um protocolo nativo do MCF51EM256. Não se pode ler automaticamente todas as variáveis da placa sem firmware ou mecanismo de depuração compatível.
-
-**Limite de segurança:** os gráficos são apenas estimativas até que exista um sistema de aquisição calibrado, sincronizado e eletricamente isolado.
+**Limite de segurança:** os valores são estimativas até que o aparelho seja calibrado contra um padrão rastreável.
 
 ## Entregas de software v0.2
 
@@ -36,7 +26,7 @@ O protocolo JSON do PRISMA não é um protocolo nativo do MCF51EM256. Não se po
 - `core/reports.py`: relatório HTML autossuficiente com condições e origem da análise.
 - `core/toolchain.py`: projetos, `QProcess` assíncrono, digest e cliente GDB/MI.
 - `ui/features.py`: controles de análise, histórico, estados de hardware e desenvolvimento.
-- `firmware/`: encoder C, contrato HAL, aplicação e port simulador de computador.
+- `core/analyzer.py`: mensagens `pq_*` do PRISMA ANALYZER.
 
 Os perfis selecionam PRISMA JSON v1 ou plugins instalados no grupo `prisma.protocols`. A distribuição inclui um plugin CSV trifásico; novos adaptadores são carregados apenas ao selecionar o perfil. Drivers para outros enquadramentos e protocolos proprietários exigem implementação específica. A gravação delega ao executável explicitamente configurado; o aplicativo não implementa o protocolo proprietário BDM nem distribui ferramentas do fabricante. O cliente GDB/MI exige servidor compatível e ainda precisa de validação com o ColdFire da bancada.
 

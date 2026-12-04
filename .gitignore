@@ -36,11 +36,11 @@ prisma-host.exe
 /gateway/esp32s3/.vscode/
 
 # CodeWarrior: artefatos e estado local da IDE
-firmware/codewarrior/**/bin/
-firmware/codewarrior/**/*_Data/
-firmware/codewarrior/**/*.hwl
-firmware/codewarrior/**/*.mem
-firmware/codewarrior/**/project.ini
+arquivo/demoem/firmware/codewarrior/**/bin/
+arquivo/demoem/firmware/codewarrior/**/*_Data/
+arquivo/demoem/firmware/codewarrior/**/*.hwl
+arquivo/demoem/firmware/codewarrior/**/*.mem
+arquivo/demoem/firmware/codewarrior/**/project.ini
 
 # Diagnóstico serial/USB salvo pelo app (dados locais da máquina)
 diagnostico-prisma.json

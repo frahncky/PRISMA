@@ -76,7 +76,7 @@ def harness(tmp_path_factory):
     source.write_text(HARNESS)
     executable = folder / "harness"
     subprocess.run(["gcc", "-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-Wno-long-long", "-Ifirmware/include", str(source), "-lm", "-o", str(executable)],
+                    "-Wno-long-long", "-Iarquivo/demoem/firmware/include", str(source), "-lm", "-o", str(executable)],
                    cwd=ROOT, check=True, capture_output=True)
 
     def run(mode: str, seconds: float = 6.0) -> list[MeterSummary]:

@@ -1,4 +1,4 @@
-"""Núcleo do gateway ESP32-S3 (gateway/esp32s3/lib/prisma_link), compilado no PC com g++.
+"""Núcleo do gateway ESP32-S3 (arquivo/demoem/gateway/esp32s3/lib/prisma_link), compilado no PC com g++.
 
 - O separador de quadros e o resumo 0x02 dão o mesmo que o decodificador Python.
 - O cliente do bootloader grava a placa simulada (núcleo real de prisma_boot.h) nos
@@ -17,7 +17,7 @@ from prisma.core.protocol import MeterSummary, encode_burst, encode_frame, encod
 from test_bootloader import HOLE, LIMIT, PAGE, APP, app_srec, srec_line
 
 ROOT = Path(__file__).resolve().parents[1]
-LIB = ROOT / "gateway/esp32s3/lib/prisma_link"
+LIB = ROOT / "arquivo/demoem/gateway/esp32s3/lib/prisma_link"
 INFO = BootInfo(1, False, PAGE, APP, LIMIT, 128, 0, *HOLE)
 
 
@@ -28,7 +28,7 @@ def check(tmp_path_factory):
     folder = tmp_path_factory.mktemp("gateway")
     sim = folder / "board_sim.o"
     subprocess.run(["gcc", "-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-Wno-long-long", "-Ifirmware/include", "-Itests/gateway", "-c", "tests/gateway/board_sim.c",
+                    "-Wno-long-long", "-Iarquivo/demoem/firmware/include", "-Itests/gateway", "-c", "tests/gateway/board_sim.c",
                     "-o", str(sim)], cwd=ROOT, check=True, capture_output=True)
     executable = folder / "gateway_check"
     build = subprocess.run(["g++", "-std=c++11", "-Wall", "-Wextra", "-Werror", f"-I{LIB}", "-Itests/gateway",
@@ -168,7 +168,7 @@ def test_gateway_atualiza_a_placa_simulada(check, tmp_path, mode):
 
 
 def test_aplicacao_compilada_passa_pelo_gateway(check):
-    s19 = ROOT / "firmware/codewarrior/EM256 App/bin/Project.abs.S19"
+    s19 = ROOT / "arquivo/demoem/firmware/codewarrior/EM256 App/bin/Project.abs.S19"
     if not s19.exists():
         pytest.skip("EM256 App não compilado")
     image = build_image(parse_srec(s19.read_text(encoding="ascii")), INFO)

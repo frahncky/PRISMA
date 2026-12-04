@@ -5,18 +5,19 @@
 ### Plataforma de Registro, Instrumentação, Sinais, Medição e Análise
 
 Analisador de energia trifásico em português: tensões, correntes, potências, FP, energia, demanda,<br>
-formas de onda, fasores e harmônicas, ligado por serial à placa **DEMOEM / ColdFire MCF51EM256**.
+formas de onda, fasores e harmônicas. O aparelho é o **PRISMA ANALYZER**: ESP32-S3 com 2× ADS131M04,<br>
+medição pelo método da IEC 61000-4-30 classe S.
 
 [![Testes PRISMA](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml/badge.svg)](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![PySide6](https://img.shields.io/badge/UI-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
 ![Versão](https://img.shields.io/badge/vers%C3%A3o-0.2.0-6f42c1)
 ![Plataforma](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)
-![Hardware](https://img.shields.io/badge/ColdFire-MCF51EM256-e35d6a)
+![Hardware](https://img.shields.io/badge/ESP32--S3-2%C3%97%20ADS131M04-e35d6a)
 
 **[Começar](#-começar-em-1-minuto)** ·
 **[Recursos](#-recursos)** ·
-**[Hardware](#-hardware-e-bancada)** ·
+**[Hardware](#-hardware)** ·
 **[Estado](#-estado-do-projeto)** ·
 **[Documentação](#-documentação)**
 
@@ -31,7 +32,7 @@ formas de onda, fasores e harmônicas, ligado por serial à placa **DEMOEM / Col
 <br>
 
 > [!NOTE]
-> **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem placa. A DEMOEM já foi gravada e lida em bancada (CodeWarrior + PEmicro, telemetria via CH340). As leituras de ADC ainda são contagens brutas: a calibração metrológica está pendente.
+> **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem aparelho. O firmware do PRISMA ANALYZER compila e o núcleo de medição foi testado no PC com sinais simulados; ainda não foi gravado num ESP32-S3 nem calibrado. A placa de bancada anterior (DEMOEM / ColdFire) está [arquivada](arquivo/demoem/README.md).
 
 ## ⚡ Começar em 1 minuto
 
@@ -45,20 +46,21 @@ py -m venv .venv
 
 Requer **Windows 11** e **Python 3.11+**. O app abre direto em demonstração: 2400 amostras/s, três fases de 127 V RMS a 60 Hz e 2,5 % de 3ª harmônica na fase A.
 
-Com a placa:
+Com o aparelho (USB ou rede):
 
 ```powershell
-.\.venv\Scripts\python.exe -m prisma --port COM4 --profile examples\profiles\demoem-ch340.json --connect
+.\.venv\Scripts\python.exe -m prisma --port COM4 --connect
+.\.venv\Scripts\python.exe -m prisma --port prisma.local --connect
 .\.venv\Scripts\python.exe -m prisma --last          # reusa a última porta, perfil e monitor
 .\.venv\Scripts\python.exe -m prisma --ligacao mono   # experimento monofásico (bi, tri); também no seletor do topo
 .\.venv\Scripts\python.exe -m prisma --painel --screen 2   # painel touch em tela cheia no 2º monitor (ou F10)
 .\scripts\criar_atalho.ps1                             # atalho "PRISMA" na área de trabalho
 ```
 
-Pela rede (Wi-Fi), sem cabo entre a placa e a tela: o app conecta no gateway ESP32-S3 (`prisma.local`) ou na ponte do PC, que serve a serial da DEMOEM em TCP. Na lista de portas, escolha **Gateway na rede…**, ou passe o endereço:
+Pela rede (Wi-Fi), sem cabo entre o aparelho e a tela: o app conecta no ANALYZER (`prisma.local`, porta TCP 3333) ou na ponte do PC, que serve uma porta serial em TCP. Na lista de portas, escolha **Gateway na rede…**, ou passe o endereço:
 
 ```powershell
-uv run python scripts\ponte_tcp.py COM3                 # neste PC: DEMOEM do CH340 na porta TCP 3333
+uv run python scripts\ponte_tcp.py COM3                 # neste PC: a serial COM3 na porta TCP 3333
 uv run python scripts\ponte_tcp.py --demo               # sem placa: demonstração de 6 canais pela rede
 .\.venv\Scripts\python.exe -m prisma --port 192.168.0.20:3333 --connect --painel   # em outro PC ou na tela
 ```
@@ -121,50 +123,40 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 
 ```mermaid
 flowchart LR
-    S["Sensores isolados<br/>tensão e corrente"] --> A["Condicionamento<br/>e filtros"]
-    A --> B["DEMOEM<br/>ColdFire MCF51EM256"]
-    B -->|"SCI3 · rajadas JSON · 115200 8N1"| P["🖥️ PRISMA desktop"]
-    B -.->|"UART"| G["Gateway ESP32-S3<br/>(protótipo)"]
-    G -.->|"USB CDC"| P
-    G -.->|"Wi-Fi · MQTT/TLS"| I["☁️ IoT"]
-    G -.-> H["📱 Painel touch web"]
+    S["Divisores de tensão<br/>e sensores de corrente"] --> A["2× ADS131M04<br/>24 bits · 16 kSPS<br/>(tensão isolada)"]
+    A -->|"SPI"| B["ESP32-S3<br/>medição IEC 61000-4-30 classe S"]
+    B -.->|"USB CDC · linhas pq_*"| P["🖥️ App PRISMA<br/>(PC ou Raspberry)"]
+    B -.->|"Wi-Fi · TCP 3333"| P
 ```
 
-<sub>Linhas contínuas: caminho validado em bancada. Tracejadas: código publicado, ainda sem teste físico.</sub>
+<sub>Tracejado: código publicado e testado no PC, ainda sem teste físico. Protocolo em [docs/analyzer/protocolo.md](docs/analyzer/protocolo.md).</sub>
 
-## 🔌 Hardware e bancada
+## 🔌 Hardware
 
-| Bancada validada | Configuração |
+| PRISMA ANALYZER | |
 | --- | --- |
-| **Placa** | DEMOEM com MCF51EM256 (ColdFire V1) |
-| **Gravação** | CodeWarrior 6.3.2 + PEmicro Embedded Multilink (HI-WAVE) |
-| **Telemetria** | `J6 PTC1/TX3 → CH340 RXD` + GND, J7/J8 sem jumper, perfil [`demoem-ch340.json`](examples/profiles/demoem-ch340.json) |
-| **Formato** | Rajadas de 500 amostras × 3 canais a ~1995 Hz, uma linha JSON por bloco, 115200 8N1 (~1,2 blocos/s) |
-
-```json
-{"type":"sample","t":0.001,"va":110.2,"vb":-92.1,"vc":-18.3}
-```
+| **Medição** | Placa 02: 2× ADS131M04 (24 bits, 16 kSPS), lado de tensão isolado, V1 V2 V3 VPE e I1 I2 I3 IN |
+| **Processamento** | ESP32-S3: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
+| **Alimentação** | Placa 01: BQ25798, bateria 1S, USB-C e 12 V |
+| **Saída** | Linhas JSON `pq_*` pela USB ou pelo Wi-Fi ([protocolo](docs/analyzer/protocolo.md)) |
 
 > [!WARNING]
-> Nunca ligue tensão de rede direto ao ADC ou aos pinos do microcontrolador. Medições reais exigem transdutores **isolados** e condicionamento. Os valores exibidos são estimativas, sem calibração certificada.
+> Nunca ligue tensão de rede direto ao ADC ou aos pinos do microcontrolador. Medições reais exigem transdutores **isolados** e condicionamento. Sem calibração rastreável, os valores exibidos são estimativas.
 
-Guias: [revisão da aquisição de seis canais](docs/revisao-aquisicao-seis-canais.md) · [ligações da placa](docs/ligacoes-hardware-demoem.md) · [modo quiosque](docs/quiosque.md) · [roteiro de bancada](docs/bancada-demoem.md) · [protocolo](docs/protocolo.md) · [bootloader/OTA](docs/bootloader.md) · [firmware ColdFire](firmware/README.md) · [gateway ESP32-S3](gateway/esp32s3/README.md)
+Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md) · [protocolo do ANALYZER](docs/analyzer/protocolo.md) · [firmware do ANALYZER](firmware/analyzer_esp32s3/README.md) · [esquemas e PCBs](hardware/) · [modo quiosque](docs/quiosque.md) · [DEMOEM (arquivada)](arquivo/demoem/README.md)
 
 ## 🗺️ Estado do projeto
 
 | Entrega | Estado |
 | --- | --- |
 | Interface, instrumentos e editor em demonstração | ✅ Pronto |
-| Análise: frequência, janelas, harmônicas, potência, calibração | ✅ Pronto em software |
+| Análise local: frequência, janelas, harmônicas, potência, calibração | ✅ Pronto em software |
 | Histórico CSV / SQLite e relatórios | ✅ Pronto |
-| Aquisição em rajada AD4/AD5/AD6 na DEMOEM (CH340, 115200 8N1) | ✅ Validada em bancada: trifásico a 120°, sem perda de blocos |
-| Build e gravação ColdFire (CodeWarrior + HI-WAVE) | ✅ Automatizados: `scripts/gravar_demoem.ps1 -Build` |
-| Firmware ColdFire: rajada com timer, trim do oscilador gravado | ✅ Validados · autocalibração do ADC desativada |
-| Telemetria por um único USB (serial virtual PEmicro) | ⏳ Driver atual não cria porta COM |
-| Depuração ColdFire pelo PRISMA (GDB) | ⏳ Sem GDB ColdFire V1 na instalação; depuração via HI-WAVE |
-| Medição calibrada e homologação física | ⏳ Pendente |
-| Gateway ESP32-S3: ponte USB, resumos v2, MQTT e atualização da DEMOEM por Wi-Fi | 🧪 Compila no PlatformIO; núcleo testado no PC; não gravado num ESP |
-| Tela touch física e bateria | 🧪 Projeto documentado, sem teste físico |
+| Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
+| Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP |
+| Placas 01 (alimentação) e 02 (medição) rev A | 🧪 Esquemas e PCBs; rev B depende do sensor de corrente e do padrão de calibração |
+| Calibração rastreável e homologação física | ⏳ Pendente |
+| DEMOEM / ColdFire e gateway antigo | 📦 [Arquivados](arquivo/demoem/README.md) |
 
 Detalhes por fase no [roadmap](docs/roadmap.md) e no [histórico de versões](CHANGELOG.md).
 
@@ -197,10 +189,7 @@ Na demonstração, as correntes são de 5 A RMS com FP 0,9. Na serial, as potên
 
 Abra um projeto JSON na aba **Build / depuração**. Exemplos:
 
-- [`host-gcc.json`](examples/projects/host-gcc.json): compila o simulador C no computador.
-- [`demoem-codewarrior.json`](examples/projects/demoem-codewarrior.json): compila o firmware da DEMOEM via `CmdIDE` sem abrir a IDE.
-
-A gravação exige comando configurado e confirmação explícita. Na bancada, gravação e depuração da DEMOEM são feitas pelo HI-WAVE. Veja o [guia de toolchain](docs/toolchain.md).
+Os exemplos da DEMOEM (simulador C no computador e CodeWarrior) estão no [arquivo](arquivo/demoem/examples/projects). A gravação exige comando configurado e confirmação explícita. O firmware do ANALYZER compila e grava pelo PlatformIO ([firmware](firmware/analyzer_esp32s3/README.md)).
 
 </details>
 
@@ -221,12 +210,13 @@ A interface roda na thread principal do Qt e a leitura serial em uma `QThread` p
 
 ```text
 src/prisma/        app: ui/ (janela, instrumentos, editor) e core/ (protocolo, cálculos, serial)
-firmware/          encoder C, simulador host e projeto CodeWarrior da DEMOEM
-gateway/esp32s3/   gateway PlatformIO: ponte USB, painel web, MQTT e atualização da DEMOEM
+firmware/analyzer_esp32s3/   firmware do PRISMA ANALYZER (PlatformIO): aquisição, núcleo classe S, protocolo
+hardware/          esquemas e PCBs do PRISMA ANALYZER
+arquivo/demoem/    placa DEMOEM / ColdFire e gateway antigo (arquivados)
 examples/          telemetria, calibração, perfis e projetos de toolchain
 docs/              guias, protocolo, roadmap e imagens
-scripts/           diagnóstico de drivers no Windows
-tests/             protocolo, cálculos, firmware host e interface Qt
+scripts/           ponte TCP, atalho, modelo de voz e diagnóstico no Windows
+tests/             protocolo, cálculos, núcleo e firmware compilados no PC, interface Qt
 ```
 
 Mais em [arquitetura](docs/arquitetura.md).
@@ -250,16 +240,14 @@ Os testes cobrem protocolo, serial fragmentada, cálculos trifásicos, frequênc
 
 | | Guia | Conteúdo |
 | :-: | --- | --- |
-| 🏛️ | [Arquitetura](docs/arquitetura.md) | Camadas do app e integração com o MCF51EM256 |
-| 📨 | [Protocolo serial](docs/protocolo.md) | Mensagens, unidades e limites da telemetria |
-| ⬆️ | [Bootloader/OTA](docs/bootloader.md) | Atualização do firmware pela serial, mapa de memória e segurança |
+| 📏 | [Especificação metrológica](docs/analyzer/especificacao-metrologica.md) | Classe S, orçamento de incerteza, calibração, rev B |
+| 📨 | [Protocolo do ANALYZER](docs/analyzer/protocolo.md) | Mensagens `pq_*`, marcas e comandos |
+| ⚙️ | [Firmware do ANALYZER](firmware/analyzer_esp32s3/README.md) | Aquisição, núcleo, configuração e bancada |
+| 🏛️ | [Arquitetura](docs/arquitetura.md) | Camadas do app |
+| 📨 | [Protocolo serial genérico](docs/protocolo.md) | JSON por linha e quadros da DEMOEM |
 | 📐 | [Instrumentação](docs/instrumentacao.md) | Frequência, harmônicas, potências, calibração |
-| 🔧 | [Toolchain](docs/toolchain.md) | Projetos, compilação, gravação e depuração |
 | 🧩 | [Perfis e plugins](docs/plugins.md) | Adaptadores JSON/CSV e API de protocolos |
-| 🧪 | [Bancada DEMOEM](docs/bancada-demoem.md) | Jumpers, testes e critérios de aceitação |
-| 🔌 | [Ligações da placa](docs/ligacoes-hardware-demoem.md) | Alimentação, sensores, UART, touch, bateria e IoT |
-| 📡 | [Gateway ESP32-S3](gateway/esp32s3/README.md) | PlatformIO, ponte USB, painel touch, MQTT/TLS e OTA da DEMOEM |
-| 💾 | [Firmware](firmware/README.md) | Encoder C, simulador host e projeto CodeWarrior |
+| 📦 | [DEMOEM (arquivada)](arquivo/demoem/README.md) | Placa ColdFire, bootloader, gateway antigo e bancada |
 | 🗺️ | [Roadmap](docs/roadmap.md) | Fases e pendências físicas |
 
 ## 🔒 Licença

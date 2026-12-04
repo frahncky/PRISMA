@@ -106,7 +106,7 @@ def simulator(tmp_path_factory):
     source.write_text(HARNESS)
     executable = folder / "boot"
     subprocess.run(["gcc", "-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-Wno-long-long", "-Ifirmware/include", str(source), "-o", str(executable)],
+                    "-Wno-long-long", "-Iarquivo/demoem/firmware/include", str(source), "-o", str(executable)],
                    cwd=ROOT, check=True, capture_output=True)
     return executable
 
@@ -234,7 +234,7 @@ def test_imagem_recusa_dados_fora_da_area_e_na_faixa_reservada():
 
 
 def test_imagem_do_firmware_atual_e_recusada_por_estar_no_bloco_1():
-    s19 = ROOT / "firmware/codewarrior/EM256 Demo/bin/Project.abs.S19"
+    s19 = ROOT / "arquivo/demoem/firmware/codewarrior/EM256 Demo/bin/Project.abs.S19"
     if not s19.exists():
         pytest.skip("Firmware não compilado")
     with pytest.raises(ValueError, match="fora da área"):
@@ -255,9 +255,9 @@ def test_sem_placa_o_cliente_desiste_com_erro_claro():
 
 
 def _built(project: str) -> dict[int, int]:
-    s19 = ROOT / f"firmware/codewarrior/{project}/bin/Project.abs.S19"
+    s19 = ROOT / f"arquivo/demoem/firmware/codewarrior/{project}/bin/Project.abs.S19"
     if not s19.exists():
-        pytest.skip(f"{project} não compilado (scripts/compilar_demoem.ps1 -Projeto '{project}')")
+        pytest.skip(f"{project} não compilado (arquivo/demoem/scripts/compilar_demoem.ps1 -Projeto '{project}')")
     return parse_srec(s19.read_text(encoding="ascii"))
 
 

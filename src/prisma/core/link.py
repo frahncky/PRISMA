@@ -1,6 +1,6 @@
 """Enlace com a placa: porta serial (COMx, /dev/tty…) ou gateway na rede (TCP).
 
-O gateway ESP32-S3 (gateway/esp32s3) e a ponte do PC (scripts/ponte_tcp.py) servem
+O gateway ESP32-S3 (arquivo/demoem/gateway/esp32s3) e a ponte do PC (scripts/ponte_tcp.py) servem
 os mesmos bytes da serial da DEMOEM numa porta TCP. O app usa o mesmo
 decodificador nos dois casos; só muda como os bytes chegam.
 

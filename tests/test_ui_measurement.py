@@ -275,7 +275,7 @@ def test_perfil_e_porta_sao_memorizados(window, tmp_path):
     from pathlib import Path
     from prisma.main import parse_args
 
-    profile = Path(__file__).resolve().parents[1] / "examples/profiles/demoem-ch340.json"
+    profile = Path(__file__).resolve().parents[1] / "arquivo/demoem/examples/profiles/demoem-ch340.json"
     window.apply_profile(profile)
     assert window.settings.value("last_profile") == str(profile)
     assert "115200" in window.profile_label.text()

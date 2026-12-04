@@ -87,8 +87,8 @@ int main(void) {
 }
 ''', encoding="utf-8")
     exe = tmp_path / "frame_test"
-    subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-Ifirmware/include",
-                    str(source), "firmware/src/prisma_frame.c", "-o", str(exe)],
+    subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-Iarquivo/demoem/firmware/include",
+                    str(source), "arquivo/demoem/firmware/src/prisma_frame.c", "-o", str(exe)],
                    cwd=ROOT, check=True, capture_output=True)
     output = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
     expected = encode_burst(7, 1995.487, [(0, 1, 65535), (10, 11, 12), (20, 21, 22), (30, 31, 32)],
@@ -164,7 +164,7 @@ int main(void) {
 ''', encoding="utf-8")
     exe = tmp_path / "stream_test"
     subprocess.run(["gcc", "-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-Ifirmware/include", str(source), "-o", str(exe)], cwd=ROOT, check=True, capture_output=True)
+                    "-Iarquivo/demoem/firmware/include", str(source), "-o", str(exe)], cwd=ROOT, check=True, capture_output=True)
     output = bytes.fromhex(subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout)
     values = [(i * 43) & 0xFFFF for i in range(1500)]
     rows = [tuple(values[3 * k:3 * k + 3]) for k in range(500)]
