@@ -18,7 +18,14 @@
 //
 // O ADC entrega sinc3 (ADS131M04) e há um filtro RC na entrada: as harmônicas são
 // corrigidas pela resposta conhecida dos dois, e cada canal pelo seu atraso de
-// fase (delayUs, da calibração). Sem alocação dinâmica: o buffer da janela vem de
+// fase (delayUs, da calibração).
+//
+// Bobina de Rogowski (Config::integrate): o canal entrega v = M·di/dt. O núcleo
+// integra (trapézio) com um passa-altas de integHpHz para não acumular offset,
+// normalizado para ganho 1 na frequência nominal: a escala do canal fica em
+// A por volt (RMS) na frequência nominal, como o fabricante declara a bobina. Nas
+// raias, a resposta real do integrador é trocada pela ideal (fNominal/jf), exata
+// por raia; a CC do canal integrado não é medida (sai 0 e não entra no RMS). Sem alocação dinâmica: o buffer da janela vem de
 // fora (no ESP32-S3, PSRAM), as tabelas e acumuladores ficam na instância.
 #include <stddef.h>
 #include <stdint.h>
@@ -57,6 +64,8 @@ struct Config {
   Wiring wiring = Wiring::ThreePhase4W;
   float dipPct = 90, swellPct = 110, interruptPct = 5, hysteresisPct = 2;
   int64_t epochMsAtSample0 = 0;  // hora (ms UTC) da amostra 0: alinha 10 s, 10 min e 2 h
+  uint8_t integrate = 0;         // bit c: canal c é bobina de Rogowski (integrado)
+  float integHpHz = 0.5f;        // passa-altas do integrador (Hz)
   ChannelCal cal[kCh];
 };
 
@@ -153,6 +162,9 @@ class Engine {
   const Energy &energy() const { return energy_; }
   uint64_t samples() const { return total_; }
   bool synced() const { return synced_; }
+  // Amostras até o integrador assentar depois de (re)começar; janelas até lá saem
+  // marcadas (kFlagAdc). 0 sem canal integrado.
+  uint32_t integratorSettle() const;
 
  private:
   struct Acc {
@@ -231,6 +243,11 @@ class Engine {
   Window win_{};
   double tStart_ = 0;   // instante (em amostras) em que a janela aberta começou
   float prevRow_[kCh] = {0};  // amostra anterior a buf_[0]: borda esquerda da integração
+
+  // integrador dos canais de Rogowski: y = a·y + g·(x + x₋₁)/2
+  double integY_[kCh] = {0}, integX_[kCh] = {0};
+  double integA_ = 1, integG_ = 0;
+  uint64_t integSettleEnd_ = 0;
 };
 
 }  // namespace pq

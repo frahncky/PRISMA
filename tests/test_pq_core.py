@@ -260,3 +260,37 @@ def test_calibracao_proposta_pelo_app_acerta_o_nucleo(run):
         assert rel(p.scale[k][1], 943.9) < 1e-5
         assert rel(p.scale[4 + k][1], 148.1) < 1e-5
         assert abs(p.delay_us[4 + k][1] - 50) < 0.05
+
+
+@pytest.mark.parametrize("fnom,f,vrms", [(60, 60.0, 127), (50, 50.0, 230), (60, 61.3, 127)])
+def test_rogowski_integrado_mede_como_tc(run, fnom, f, vrms):
+    """Correntes de bobina (v ∝ di/dt, adiantada 90°): o núcleo integra e corrige raia a raia."""
+    out = run(sec=4, rog=1, fnom=fnom, f=f, vrms=vrms, irms=50, phi=30, ih="5:20,25:5,49:2", delay=40)
+    assert_contiguous(out["w"])
+    windows = [w for w in out["w"] if w["flags"] == 0]
+    assert len(windows) >= 6
+    irms = 50 * math.sqrt(1 + 0.2**2 + 0.05**2 + 0.02**2)
+    p = vrms * 50 * math.cos(math.radians(30))
+    q = vrms * 50 * math.sin(math.radians(30))
+    for w in windows:
+        for k in range(3):
+            assert rel(w["rms"][4 + k], irms) < 5e-5
+            assert rel(w["p"][k], p) < 5e-5
+            assert rel(w["q1"][k], q) < 1e-4
+        assert rel(w["harm"][4][5], 10) < 1e-4
+        assert rel(w["harm"][4][25], 2.5) < 1e-4
+        assert rel(w["harm"][4][49], 1) < 1e-3      # IEC 61000-4-7: ±5 %
+        assert w["dc"][4] == 0                      # a bobina não mede CC: o offset integrado sai
+        assert rel(w["rms"][0], vrms * 1.0) < 2e-5   # as tensões não são integradas
+
+
+def test_rogowski_marca_a_partida_ate_o_integrador_assentar(run):
+    out = run(sec=3, rog=1, irms=50, phi=0)
+    flags = [w["flags"] for w in out["w"]]
+    settle = 6 * FS / (2 * math.pi * 0.5) / FS      # 6 constantes de tempo do passa-altas (s)
+    for w in out["w"]:
+        end = (w["start"] + w["n"]) / FS
+        if end <= settle:
+            assert w["flags"] & 0x04                # amostras do transitório marcadas
+    assert flags[-1] == 0
+

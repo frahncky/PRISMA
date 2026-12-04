@@ -122,6 +122,17 @@ O ganho de cada canal faz parte da calibração gravada e muda com `{"cmd":"set"
 
 A faixa se escolhe pelo sensor (TC: ganho 1; Rogowski: o ganho que põe a corrente máxima perto de 80 % do fundo de escala).
 
+## Bobina de Rogowski (integração digital)
+
+Cada corrente (I1–IN) pode vir de um TC ou de uma bobina de Rogowski passiva: `{"cmd":"set","ch":C,"rogowski":1}`, só pela USB. No app: **Aquisição → Sensor das correntes do PRISMA ANALYZER…**. A bobina entrega `v = M·di/dt`, e o núcleo (`pq::Config::integrate`) reconstrói a corrente:
+
+- **No tempo:** integrador trapezoidal com passa-altas de 0,5 Hz (`integHpHz`), em `double`, normalizado para ganho 1 na frequência nominal. Assim a escala do canal fica em **A por volt (RMS) na frequência nominal**, a mesma unidade em que o fabricante declara a bobina (ex.: 85 µV/A a 50 Hz → escala 11 765 A/V, antes de dividir pelo ganho do PGA, que a conversão já desfaz).
+- **Nas raias:** a resposta real do integrador (trapézio, passa-altas e ganho) é trocada pela ideal (`fNominal / jf`), exata em cada raia da DFT. O erro do integrador some nas harmônicas, no RMS e nas potências. Na bancada simulada, o erro fica abaixo de 3e-5 da 1ª à 49ª harmônica a 50, 60 e 61,3 Hz.
+- **CC:** a bobina não vê corrente contínua. A CC do canal integrado é só o offset amplificado pelo integrador, por isso sai 0 e não entra no RMS nem na potência.
+- **Partida:** o passa-altas leva 6 constantes de tempo (≈ 1,9 s) para assentar o transitório. Até lá as janelas saem marcadas (bit 2). Trocar o tipo de sensor recomeça a medição, e os intervalos abertos saem parciais.
+- **Calibração:** a escala vale para o tipo de sensor com que foi medida (`cal_rogowski`). Trocar o sensor sem recalibrar deixa `calibrated: 0`, e o diagnóstico do app acusa os canais.
+- **Custo:** 4 canais × 3 operações em `double` por amostra. O ESP32-S3 não tem FPU de `double`, então é preciso medir o `proc_max_us` em bancada com os 4 canais integrando.
+
 ## Relógio
 
 As agregações de 10 min e 2 h e a frequência de 10 s se alinham ao relógio UTC, e as mensagens levam `utc` (ms da primeira amostra) quando ele está acertado.

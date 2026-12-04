@@ -18,6 +18,7 @@
 //   {"cmd":"config"}                   manda pq_config
 // Só pela USB (mudam o aparelho; pela rede o firmware responde pq_ack com erro):
 //   {"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D,"pga":G}   canal C (0..7), qualquer subconjunto
+//   {"cmd":"set","ch":C,"rogowski":1}  corrente C (4..7) vem de bobina de Rogowski (0 = TC)
 //   {"cmd":"set","f_nominal":F,"udin":U,"wiring":"4w"}      configuração de medição
 //   {"cmd":"save","id":"CERT-123"}     grava na flash (vale na próxima partida)
 //   {"cmd":"defaults"}                 volta aos valores nominais (sem gravar)
@@ -67,6 +68,7 @@ struct Command {
   float scale = NAN, offset = NAN, delayUs = NAN, fNominal = NAN, uDin = NAN;  // NAN = não veio
   uint8_t wiring = 0;                                                         // 0 = não veio
   uint8_t pga = 0;                                                            // 0 = não veio
+  int8_t rogowski = -1;                                                       // -1 = não veio
   char id[cal::kIdLen] = {};
   int64_t unixMs = -1;
 };

@@ -85,12 +85,12 @@ Cada canal tem:
 - **Polarização:** 100 kΩ por perna ao GND, que fixa o modo comum de um sensor flutuante. Com a fonte da bobina na faixa de 100–400 Ω, a carga de 200 kΩ diferencial vale 0,2 %, que a calibração absorve.
 - **Filtro:** 470 + 470 Ω 0,1 % / 2,2 nF C0G, com fc ≈ 77 kHz e τ ≈ 2 µs.
 
-### Integração do Rogowski (firmware, a fazer)
+### Integração do Rogowski (firmware 0.5)
 
-A bobina entrega `v = M · di/dt`, e o firmware precisa reconstruir `i`:
-- **Valor eficaz e forma de onda.** Integrador trapezoidal em ponto flutuante com passa-altas de 1ª ordem em ≈ 0,5 Hz, para não acumular offset. Ganho e fase desse par na frequência fundamental são conhecidos e corrigidos em forma fechada (`scale` e `delay_us`).
-- **Harmônicas.** Na DFT de cada janela, cada raia h é dividida por `j·2π·h·f1` antes do grupamento IEC 61000-4-7. É exato por raia e não depende do passa-altas.
-- **Constante.** `M` vem da EEPROM em V/(A·Hz), ou em V/A a 50 Hz. A calibração do sistema (escala por canal) continua por cima, como hoje.
+Implementada no núcleo e válida também na rev A; ver [README do firmware](../../../firmware/analyzer_esp32s3/README.md#bobina-de-rogowski-integração-digital):
+- **No tempo:** integrador trapezoidal com passa-altas de 0,5 Hz, normalizado para ganho 1 na frequência nominal.
+- **Nas raias:** a resposta real é trocada pela ideal raia a raia (exato e independente do passa-altas).
+- **Escala:** em A por volt na frequência nominal. Com a EEPROM, ela vem da constante declarada do sensor (V/A na frequência de referência), e a calibração do sistema continua por cima.
 
 ### Identificação do sensor (EEPROM)
 
@@ -187,7 +187,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
    - temperatura da calibração;
    - coeficiente térmico do divisor;
    - a ROM de cada sensor usado na calibração (calibrar com um sensor e medir com outro vira diagnóstico).
-4. Integrador do Rogowski (tipo 3).
+4. ~~Integrador do Rogowski (tipo 3).~~ Feito no firmware 0.5 (seleção manual por canal; com a rev B, pela EEPROM).
 5. `pq_info`: temperaturas, `g` das referências, ruído dos canais em curto, sensores identificados.
 
 Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a identificação pode ser simulada no app.

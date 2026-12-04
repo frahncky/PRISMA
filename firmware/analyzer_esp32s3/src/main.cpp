@@ -118,7 +118,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.4.0"
+#define ANALYZER_FIRMWARE "0.5.0"
 #endif
 
 // ---------- rede (opcional, com include/secrets.h) ----------
@@ -430,7 +430,7 @@ void sendInfo() {
   pqjson::Info i{ANALYZER_FIRMWARE, fs, settings.fNominal, settings.uDin, cal::wiringOf(settings.wiring),
                  settings.pga[pq::V1], settings.pga[pq::I1]};
   i.clock = clocks[clockSource.load() % 3];
-  i.calibrated = settingsSaved && settings.id[0] && cal::gainsMatch(settings);
+  i.calibrated = settingsSaved && settings.id[0] && cal::gainsMatch(settings) && cal::sensorsMatch(settings);
   i.pga = settings.pga;
   i.calId = settings.id;
   const size_t n = pqjson::info(i, line, sizeof line);

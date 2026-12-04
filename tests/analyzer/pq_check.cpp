@@ -13,6 +13,7 @@
 //   intr "início_s:duração_s" (todas as tensões a zero)  swell "início_s:duração_s:%" (V1..V3)
 //   epoch (0, ms)  wiring (4w | 3w | 1p)  osr (256)  rc (7958)  noise (0, V rms no pino)
 //   comp (1; 0 = o núcleo não corrige a resposta do filtro)
+//   rog (0; 1 = correntes vêm de bobina de Rogowski: v ∝ di/dt, o núcleo integra)  hp (0.5, Hz, passa-altas)
 //   clock "t_s:epoch_ms" (acerta o relógio no instante t)  recal "t_s:fator" (multiplica as escalas
 //   informadas à calibração no instante t)  renom "t_s:fnom" (troca a frequência nominal no instante t)
 #include <math.h>
@@ -139,6 +140,9 @@ int main(int argc, char **argv) {
   cfg.osr = (uint16_t)num("osr", 256);
   cfg.rcFc = (float)num("rc", 7958);
   cfg.epochMsAtSample0 = (int64_t)num("epoch", 0);
+  const bool rog = num("rog", 0) != 0;
+  if (rog) cfg.integrate = 0xF0;
+  cfg.integHpHz = (float)num("hp", 0.5);
   const std::string wiring = str("wiring", "4w");
   cfg.wiring = wiring == "3w" ? pq::Wiring::ThreePhase3W : wiring == "1p" ? pq::Wiring::OnePhase
                                                                            : pq::Wiring::ThreePhase4W;
@@ -173,8 +177,12 @@ int main(int argc, char **argv) {
   struct Model {
     double gain, phase;
   };
-  auto model = [&](double fr, double delay) {
+  auto model = [&](double fr, double delay, bool coil) {
     double g = 1, ph = -2 * kPi * fr * delay * 1e-6;
+    if (coil) {  // bobina: M·di/dt, com M tal que o ganho é 1 na nominal
+      g *= fr / cfg.fNominal;
+      ph += kPi / 2;
+    }
     if (cfg.rcFc > 0) {
       g /= sqrt(1 + pow(fr / cfg.rcFc, 2));
       ph -= atan(fr / cfg.rcFc);
@@ -187,7 +195,7 @@ int main(int argc, char **argv) {
   };
   std::vector<Model> mod[pq::kCh];
   for (unsigned c = 0; c < pq::kCh; ++c)
-    for (auto &x : comp[c]) mod[c].push_back(model(x.freq, c >= pq::I1 ? delayUs : 0));
+    for (auto &x : comp[c]) mod[c].push_back(model(x.freq, c >= pq::I1 ? delayUs : 0, rog && c >= pq::I1));
 
   if (num("comp", 1) == 0) {  // o sinal passa pelo filtro, mas o núcleo não o corrige
     cfg.osr = 0;

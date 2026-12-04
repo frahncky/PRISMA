@@ -185,6 +185,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         current_range = QAction("Faixa das correntes do PRISMA ANALYZER…", self)
         current_range.triggered.connect(lambda _=False: self.choose_analyzer_range())
         acquisition.addAction(current_range)
+        sensor = QAction("Sensor das correntes do PRISMA ANALYZER…", self)
+        sensor.triggered.connect(lambda _=False: self.choose_analyzer_sensor())
+        acquisition.addAction(sensor)
         diagnosis = QAction("Diagnóstico do PRISMA ANALYZER…", self)
         diagnosis.triggered.connect(lambda _=False: self.show_analyzer_diagnosis())
         acquisition.addAction(diagnosis)
@@ -1025,6 +1028,34 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 "Nenhum problema encontrado na calibração, no relógio, na aquisição e na ligação.")
         QMessageBox.information(self, "Diagnóstico do PRISMA ANALYZER", text)
         return text
+
+    def choose_analyzer_sensor(self, choose: bool | None = None) -> bool | None:
+        """Tipo de sensor de I1–IN: TC (sinal proporcional) ou bobina de Rogowski (o aparelho integra)."""
+        config = self.analyzer_config
+        if config is None or not config.rogowski or not self._analyzer_fresh():
+            QMessageBox.information(self, "Sensor das correntes", "Conecte o PRISMA ANALYZER (firmware 0.5 ou mais "
+                                    "novo) e espere as primeiras janelas.")
+            return None
+        if not self._analyzer_by_usb():
+            QMessageBox.information(self, "Sensor das correntes", "O sensor só muda pela USB (acesso físico ao "
+                                    "aparelho). Conecte pelo cabo.")
+            return None
+        options = ["TC (saída proporcional à corrente)", "Bobina de Rogowski (o aparelho integra)"]
+        if choose is None:
+            item, ok = QInputDialog.getItem(self, "Sensor das correntes", "Sensor ligado em I1, I2, I3 e IN:",
+                                            options, 1 if config.rogowski[4] else 0, False)
+            if not ok:
+                return None
+            rogowski = options.index(item) == 1
+        else:
+            rogowski = choose
+        for ch in range(4, 8):
+            self.reader.send(analyzer_command("set", ch=ch, rogowski=int(rogowski)))
+        calibrated_as = config.cal_rogowski[4] if config.cal_rogowski else rogowski
+        self._log("Sensor das correntes: " + ("bobina de Rogowski" if rogowski else "TC") +
+                  ("." if calibrated_as == rogowski else
+                   ". A escala gravada foi medida com o outro sensor: recalibre e grave."))
+        return rogowski
 
     def choose_analyzer_range(self, choose=None) -> int | None:
         """Ganho do PGA das correntes (I1–IN): a faixa de medição. Só pela USB; a troca não para a leitura."""

@@ -266,3 +266,30 @@ def test_faixa_por_canal_e_ganho_da_calibracao(check):
     assert configs[1]["pga"][5] == 1                                    # ganho 3 não existe
     assert last["cal_pga"][4] == 8                                      # escala nova vale no ganho 8
     assert '"error":"pga deve ser 1, 2, 4 ... 128"' in out
+
+
+def test_sensor_rogowski_por_canal_e_tipo_da_calibracao(check):
+    out = check("cal",
+                '{"cmd":"set","ch":5,"rogowski":1}',
+                '{"cmd":"set","ch":1,"rogowski":1}',
+                '{"cmd":"set","ch":5,"rogowski":2}',
+                '{"cmd":"set","ch":5,"scale":3125}',
+                '{"cmd":"set","ch":5,"rogowski":0}')
+    acks = [json.loads(x) for x in out.splitlines() if '"pq_ack"' in x]
+    configs = [json.loads(x) for x in out.splitlines() if '"pq_config"' in x]
+    assert [a["ok"] for a in acks] == [1, 0, 0, 1, 1]         # rogowski=2 é malformado (ack sem cmd)
+    assert acks[1]["error"] == "rogowski so nas correntes (ch 4..7)"
+    assert configs[0]["rogowski"] == [0, 0, 0, 0, 0, 1, 0, 0] and configs[0]["cal_rogowski"][5] == 0
+    assert configs[2]["cal_rogowski"] == [0, 0, 0, 0, 0, 1, 0, 0]   # escala nova medida com a bobina
+    assert configs[3]["rogowski"][5] == 0 and configs[3]["cal_rogowski"][5] == 1  # trocou sem recalibrar
+
+
+def test_app_le_o_sensor_rogowski(check):
+    from prisma.core.analyzer import AnalyzerConfig, parse_analyzer
+
+    out = check("cal", '{"cmd":"set","ch":4,"rogowski":1}')
+    line = next(x for x in out.splitlines() if '"pq_config"' in x)
+    config = parse_analyzer(json.loads(line))
+    assert isinstance(config, AnalyzerConfig)
+    assert config.rogowski == (False, False, False, False, True, False, False, False)
+    assert config.sensor_mismatch() == [4]

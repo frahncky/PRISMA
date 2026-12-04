@@ -154,7 +154,7 @@ Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV
 - [x] Coeficientes de calibração no aparelho: escala, offset e atraso por canal, Udin, f nominal e ligação na flash, com CRC, limites e identificação; alteração só pela USB; assistente no app (testado no PC; falta bancada).
 - [x] Autodiagnóstico da §7 no que não depende de hardware novo: calibração, relógio, aquisição, saturação e ligação.
 - [ ] Coeficientes do sensor de corrente pela identificação no conector; deriva pela referência interna e temperatura (rev B: quadro de 10 palavras, dois SPI, calibração v3; ver REV_B.md).
-- [ ] Integrador digital para Rogowski passivo (vale também na rev A).
+- [x] Integrador digital para Rogowski passivo por canal (vale também na rev A): trapézio + passa-altas de 0,5 Hz, resposta trocada pela ideal raia a raia, erro < 3e-5 na bancada simulada; tipo de sensor gravado com a calibração (testado no PC; falta medir o tempo no ESP32-S3).
 - [x] Hora UTC pelo NTP ou pelo PC (USB), com fronteiras de 10 s, 10 min e 2 h no relógio e `utc` nas mensagens.
 - [ ] RTC com cristal de 32,768 kHz e bateria: hoje a hora se perde ao desligar e, sem NTP, deriva com o cristal X1 entre acertos.
 - [x] Protocolo próprio do ANALYZER ([protocolo.md](protocolo.md)), com 8 canais, grandezas agregadas, marcas, eventos e forma de onda sob demanda.

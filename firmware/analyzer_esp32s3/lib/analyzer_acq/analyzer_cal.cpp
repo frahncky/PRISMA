@@ -64,13 +64,26 @@ uint32_t crc32(const void *data, size_t len) {
 
 void seal(Settings &s) {
   s.version = kVersion;
-  s.reserved = 0;
   s.crc = crc32(&s, offsetof(Settings, crc));
 }
 
 bool intact(const Settings &s) {
   return s.version == kVersion && s.crc == crc32(&s, offsetof(Settings, crc)) && check(s) == nullptr;
 }
+
+bool rogowski(const Settings &s, unsigned ch) { return ch >= pq::I1 && ch < pq::kCh && (s.sensor >> (ch - pq::I1)) & 1; }
+
+bool calRogowski(const Settings &s, unsigned ch) {
+  return ch >= pq::I1 && ch < pq::kCh && (s.sensor >> (ch - pq::I1 + 4)) & 1;
+}
+
+void setRogowski(Settings &s, unsigned ch, bool on) {
+  if (ch < pq::I1 || ch >= pq::kCh) return;
+  const uint8_t bit = (uint8_t)(1u << (ch - pq::I1));
+  s.sensor = on ? (uint8_t)(s.sensor | bit) : (uint8_t)(s.sensor & ~bit);
+}
+
+bool sensorsMatch(const Settings &s) { return (s.sensor & 0x0F) == (s.sensor >> 4); }
 
 bool gainsMatch(const Settings &s) {
   for (unsigned c = 0; c < pq::kCh; ++c)
@@ -96,6 +109,7 @@ void apply(const Settings &s, pq::Config &cfg) {
   cfg.uDin = s.uDin;
   cfg.wiring = wiringOf(s.wiring);
   memcpy(cfg.cal, s.ch, sizeof cfg.cal);
+  cfg.integrate = (uint8_t)((s.sensor & 0x0F) << pq::I1);
 }
 
 }  // namespace cal

@@ -259,11 +259,15 @@ bool parseCommand(const char *line, Command &out) {
       if (!text(line, "id", out.id, sizeof out.id, present)) break;
       return true;
     case Cmd::Set: {
-      double scale, offset, delay, fNominal, uDin, pga;
+      double scale, offset, delay, fNominal, uDin, pga, rog;
       if (!number(line, "ch", v) || !number(line, "scale", scale) || !number(line, "offset", offset) ||
           !number(line, "delay_us", delay) || !number(line, "f_nominal", fNominal) || !number(line, "udin", uDin) ||
-          !number(line, "pga", pga))
+          !number(line, "pga", pga) || !number(line, "rogowski", rog))
         break;
+      if (!isnan(rog)) {
+        if (rog != 0 && rog != 1) break;
+        out.rogowski = (int8_t)rog;
+      }
       if (!isnan(pga)) {
         if (!(pga >= 1 && pga <= 128) || pga != floor(pga)) break;
         out.pga = (uint8_t)pga;
@@ -294,10 +298,11 @@ bool parseCommand(const char *line, Command &out) {
 
 const char *applySet(const Command &c, cal::Settings &s) {
   if (c.cmd != Cmd::Set) return "nao e set";
-  const bool channel = !isnan(c.scale) || !isnan(c.offset) || !isnan(c.delayUs) || c.pga;
+  const bool channel = !isnan(c.scale) || !isnan(c.offset) || !isnan(c.delayUs) || c.pga || c.rogowski >= 0;
   const bool measure = !isnan(c.fNominal) || !isnan(c.uDin) || c.wiring;
   if (!channel && !measure) return "nada para mudar";
   if (channel && c.ch < 0) return "falta ch";
+  if (c.rogowski >= 0 && c.ch < pq::I1) return "rogowski so nas correntes (ch 4..7)";
   cal::Settings next = s;
   if (channel) {
     pq::ChannelCal &k = next.ch[c.ch];
@@ -305,7 +310,14 @@ const char *applySet(const Command &c, cal::Settings &s) {
     if (!isnan(c.offset)) k.offset = c.offset;
     if (!isnan(c.delayUs)) k.delayUs = c.delayUs;
     if (c.pga) next.pga[c.ch] = c.pga;
-    if (!isnan(c.scale)) next.calPga[c.ch] = next.pga[c.ch];  // a escala nova vale para o ganho em uso
+    if (c.rogowski >= 0) cal::setRogowski(next, c.ch, c.rogowski);
+    if (!isnan(c.scale)) {  // a escala nova vale para o ganho e o sensor em uso
+      next.calPga[c.ch] = next.pga[c.ch];
+      if (c.ch >= pq::I1) {
+        const uint8_t bit = (uint8_t)(1u << (c.ch - pq::I1 + 4));
+        next.sensor = cal::rogowski(next, c.ch) ? (uint8_t)(next.sensor | bit) : (uint8_t)(next.sensor & ~bit);
+      }
+    }
   }
   if (!isnan(c.fNominal)) next.fNominal = c.fNominal;
   if (!isnan(c.uDin)) next.uDin = c.uDin;
@@ -334,6 +346,10 @@ size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity) {
   for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%u", c ? "," : "", (unsigned)s.pga[c]);
   o.f("],\"cal_pga\":[");
   for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%u", c ? "," : "", (unsigned)s.calPga[c]);
+  o.f("],\"rogowski\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", cal::rogowski(s, c) ? 1 : 0);
+  o.f("],\"cal_rogowski\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", cal::calRogowski(s, c) ? 1 : 0);
   o.f("]");
   for (unsigned c = 0; c < pq::kCh; ++c) v[c] = cal::rangeRms(s, c);
   o.arr("range", v, pq::kCh);

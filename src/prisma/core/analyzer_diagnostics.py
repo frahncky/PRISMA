@@ -170,6 +170,11 @@ class AnalyzerDiagnostics:
                 elif left < CAL_NOTICE_DAYS:
                     found["cal.expiring"] = Finding(INFO, "cal.expiring",
                                                     f"calibração {config.cal_id} vence em {left:.0f} dias")
+            sensor = config.sensor_mismatch()
+            if sensor:
+                names = ", ".join(CHANNELS[c] for c in sensor)
+                found["cal.sensor"] = Finding(WARNING, "cal.sensor", f"{names} com tipo de sensor (TC ou Rogowski) "
+                                                                     f"diferente do da calibração: recalibre")
             if mismatch:
                 names = ", ".join(CHANNELS[c] for c in mismatch)
                 found["cal.gain"] = Finding(WARNING, "cal.gain", f"{names} fora do ganho em que foram calibrados: "

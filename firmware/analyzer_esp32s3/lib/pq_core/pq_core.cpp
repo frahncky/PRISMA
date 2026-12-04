@@ -22,6 +22,10 @@ inline Cplx scale(Cplx a, double k) { return {a.re * k, a.im * k}; }
 inline Cplx add(Cplx a, Cplx b) { return {a.re + b.re, a.im + b.im}; }
 inline double norm2(Cplx a) { return a.re * a.re + a.im * a.im; }
 inline Cplx ofPhasor(Phasor p) { return {p.re, p.im}; }
+inline Cplx div(Cplx a, Cplx b) {
+  const double d = norm2(b);
+  return {(a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d};
+}
 
 }  // namespace
 
@@ -36,13 +40,15 @@ bool usable(const Config &c, uint32_t capacity) {
   for (unsigned k = 0; k < kCh; ++k)
     if (!std::isfinite(c.cal[k].scale) || !std::isfinite(c.cal[k].offset) || !std::isfinite(c.cal[k].delayUs))
       return false;
+  if (c.integrate && !(c.integHpHz > 0 && c.integHpHz < c.fNominal / 10)) return false;
   return capacity <= kMaxWindow && capacity >= nominalWindowOf(c) * 3 / 2;
 }
 
 bool sameExceptCalAndClock(const Config &a, const Config &b) {
   return a.fs == b.fs && a.osr == b.osr && a.rcFc == b.rcFc && a.fNominal == b.fNominal && a.uDin == b.uDin &&
          a.wiring == b.wiring && a.dipPct == b.dipPct && a.swellPct == b.swellPct &&
-         a.interruptPct == b.interruptPct && a.hysteresisPct == b.hysteresisPct;
+         a.interruptPct == b.interruptPct && a.hysteresisPct == b.hysteresisPct && a.integrate == b.integrate &&
+         a.integHpHz == b.integHpHz;
 }
 
 }  // namespace
@@ -118,6 +124,13 @@ void Engine::restart() {
   plausible_ = 0;
   memset(prevRow_, 0, sizeof prevRow_);
 
+  // Integrador: passa-altas de 1ª ordem (polo em integHpHz) e ganho 1 na nominal.
+  memset(integY_, 0, sizeof integY_);
+  memset(integX_, 0, sizeof integX_);
+  integA_ = exp(-2 * kPi * config.integHpHz / config.fs);
+  integG_ = 2 * kPi * config.fNominal / config.fs;
+  integSettleEnd_ = total_ + integratorSettle();
+
   memset(half2_, 0, sizeof half2_);
   memset(prevHalf2_, 0, sizeof prevHalf2_);
   halfN_ = prevHalfN_ = 0;
@@ -181,10 +194,19 @@ void Engine::push(const float volts[kCh], uint8_t flags) {
   }
 
   float *row = buf_ + (size_t)used_ * kCh;
-  for (unsigned c = 0; c < kCh; ++c) row[c] = (volts[c] - cfg_.cal[c].offset) * cfg_.cal[c].scale;
+  for (unsigned c = 0; c < kCh; ++c) {
+    double x = volts[c] - cfg_.cal[c].offset;
+    if (cfg_.integrate & (1u << c)) {
+      integY_[c] = integA_ * integY_[c] + integG_ * 0.5 * (x + integX_[c]);
+      integX_[c] = x;
+      x = integY_[c];
+    }
+    row[c] = (float)(x * cfg_.cal[c].scale);
+  }
   ++used_;
   ++total_;
   winFlags_ |= flags & (kFlagAdc | kFlagOverrange);
+  if (total_ <= integSettleEnd_) winFlags_ |= kFlagAdc;
 
   // Urms(1/2): soma dos quadrados do meio ciclo em curso (fase–N ou fase–fase).
   if (cfg_.wiring == Wiring::ThreePhase3W) {
@@ -464,11 +486,20 @@ void Engine::processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tSt
         common = scale(common, 1 / (hs * hs * hs));
       }
       if (cfg_.rcFc > 0) common = mul(common, Cplx{1, f / cfg_.rcFc});
+      // Integrador real → ideal (fNominal / jf): trapézio, passa-altas e ganho, exato na raia.
+      Cplx integ = {1, 0};
+      if (cfg_.integrate) {
+        const double th = 2 * kPi * f / fs;
+        const Cplx zi = {cos(th), -sin(th)};  // z⁻¹
+        const Cplx real = div(scale(Cplx{1 + zi.re, zi.im}, integG_ / 2), Cplx{1 - integA_ * zi.re, -integA_ * zi.im});
+        integ = div(Cplx{0, -cfg_.fNominal / f}, real);
+      }
       Cplx raw[kCh], cor[kCh];
       for (unsigned c = 0; c < kCh; ++c) {
         raw[c] = {re[c] * kNorm, im[c] * kNorm};
         const double th = 2 * kPi * f * cfg_.cal[c].delayUs * 1e-6;
         cor[c] = mul(mul(raw[c], common), Cplx{cos(th), sin(th)});
+        if (cfg_.integrate & (1u << c)) cor[c] = mul(cor[c], integ);
         h2[c][h] += norm2(cor[c]);
         d2[c] += norm2(cor[c]) - norm2(raw[c]);
       }
@@ -484,7 +515,17 @@ void Engine::processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tSt
     }
   }
   // RMS corrigido raia a raia pela mesma resposta (o resto do espectro fica como veio).
-  for (unsigned c = 0; c < kCh; ++c) w.rms[c] = (float)sqrt(s2[c] / T + d2[c]);
+  // Canal integrado: a CC é só o offset do integrador (a bobina não vê corrente contínua).
+  double integDc[kCh] = {0};
+  for (unsigned c = 0; c < kCh; ++c) {
+    double ms = s2[c] / T + d2[c];
+    if (cfg_.integrate & (1u << c)) {
+      integDc[c] = w.dc[c];
+      ms -= (double)w.dc[c] * w.dc[c];
+      w.dc[c] = 0;
+    }
+    w.rms[c] = (float)sqrt(ms > 0 ? ms : 0);
+  }
   for (unsigned k = 0; k < kPhases; ++k) w.rmsLL[k] = (float)sqrt(ll2[k] / T + dll[k]);
   for (unsigned c = 0; c < kCh; ++c) {
     w.harm[c][0] = w.dc[c];
@@ -500,7 +541,7 @@ void Engine::processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tSt
   const double dtH = T / fs / 3600.0;
   for (unsigned k = 0; k < kPhases; ++k) {
     const Phasor v = w.fund[k], i = w.fund[I1 + k];
-    w.p[k] = (float)(pr[k] / T + dp[k]);
+    w.p[k] = (float)(pr[k] / T + dp[k] - (double)w.dc[k] * integDc[I1 + k]);
     w.q1[k] = (float)((double)v.im * i.re - (double)v.re * i.im);
     w.s[k] = w.rms[k] * w.rms[I1 + k];
     if (w.p[k] >= 0) energy_.whImport[k] += w.p[k] * dtH;
@@ -536,6 +577,12 @@ void Engine::processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tSt
     out_->onWindow(w);
   }
   aggregate(w);
+}
+
+uint32_t Engine::integratorSettle() const {
+  // 6 constantes de tempo do passa-altas: o transitório da partida cai a 0,25 %.
+  if (!cfg_.integrate) return 0;
+  return (uint32_t)lround(6 * cfg_.fs / (2 * kPi * cfg_.integHpHz));
 }
 
 void Engine::accClear(Acc &a) { memset(&a, 0, sizeof a); }

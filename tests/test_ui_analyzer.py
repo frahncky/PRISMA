@@ -221,6 +221,20 @@ def test_faixa_das_correntes_pela_usb(window):
     assert "até 15.71 A RMS" in window.console.toPlainText() and "recalibre" in window.console.toPlainText()
 
 
+def test_sensor_das_correntes_pela_usb(window):
+    from dataclasses import replace
+    reader = FakeReader()
+    window.reader = reader
+    tc = replace(CONFIG_PGA, rogowski=(False,) * 8, cal_rogowski=(False,) * 8)
+    window._on_analyzer(tc)
+    window._on_analyzer(make_window(0))
+    assert window.choose_analyzer_sensor(choose=True) is True
+    assert reader.sent[-4:] == [command("set", ch=ch, rogowski=1) for ch in range(4, 8)]
+    assert "bobina de Rogowski. A escala gravada foi medida com o outro sensor" in window.console.toPlainText()
+    window._on_analyzer(replace(tc, rogowski=(False,) * 4 + (True,) * 4))
+    assert "I1, I2, I3, IN com tipo de sensor (TC ou Rogowski) diferente" in window.console.toPlainText()
+
+
 def test_aviso_de_ganho_diferente_do_calibrado(window):
     from dataclasses import replace
     window.reader = FakeReader()

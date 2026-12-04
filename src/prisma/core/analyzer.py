@@ -161,6 +161,12 @@ class AnalyzerConfig:
     pga: tuple[int, ...] = ()       # ganho do PGA em uso (firmware ≥ 0.4)
     cal_pga: tuple[int, ...] = ()   # ganho em que a escala de cada canal foi medida
     range: tuple[float, ...] = ()   # fundo de escala em RMS de seno (V ou A), com o ganho em uso
+    rogowski: tuple[bool, ...] = ()      # canal vem de bobina de Rogowski (firmware ≥ 0.5)
+    cal_rogowski: tuple[bool, ...] = ()  # era bobina quando a escala foi medida
+
+    def sensor_mismatch(self) -> list[int]:
+        """Canais cuja escala foi medida com outro tipo de sensor (TC × Rogowski)."""
+        return [c for c, (r, k) in enumerate(zip(self.rogowski, self.cal_rogowski)) if r != k]
 
     def gain_mismatch(self) -> list[int]:
         """Canais cuja escala foi medida em outro ganho: precisam de nova calibração."""
@@ -226,6 +232,15 @@ def _gains(payload: dict, key: str) -> tuple[int, ...]:
     if not isinstance(value, list) or len(value) != 8 or any(x not in GAINS or isinstance(x, bool) for x in value):
         raise ValueError(f"pq: '{key}' deve ter 8 ganhos (1, 2, 4 ... 128)")
     return tuple(value)
+
+
+def _flags(payload: dict, key: str) -> tuple[bool, ...]:
+    if key not in payload:
+        return ()
+    value = payload[key]
+    if not isinstance(value, list) or len(value) != 8 or any(x not in (0, 1) or isinstance(x, bool) for x in value):
+        raise ValueError(f"pq: '{key}' deve ter 8 valores 0 ou 1")
+    return tuple(bool(x) for x in value)
 
 
 def _common(payload: dict) -> dict:
@@ -300,7 +315,8 @@ def parse_analyzer(payload: dict):
                               _int(payload, "cal_utc", 0), _num(payload, "f_nominal"), _num(payload, "udin"), wiring,
                               _vec(payload, "scale", 8), _vec(payload, "offset", 8), _vec(payload, "delay_us", 8),
                               _gains(payload, "pga"), _gains(payload, "cal_pga"),
-                              _vec(payload, "range", 8) if "range" in payload else ())
+                              _vec(payload, "range", 8) if "range" in payload else (),
+                              _flags(payload, "rogowski"), _flags(payload, "cal_rogowski"))
     if kind == "pq_ack":
         return AnalyzerAck(_text(payload, "cmd", 16), bool(_int(payload, "ok", 0, 1)), _text(payload, "error", 80))
     raise ValueError(f"Mensagem do ANALYZER desconhecida: {kind}")
