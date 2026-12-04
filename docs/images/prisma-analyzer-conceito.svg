@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-label="Conceito do PRISMA ANALYZER com painel frontal totalmente touchscreen, sem botões físicos">
+<defs>
+ <linearGradient id="case" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#465263"/><stop offset=".45" stop-color="#222d3b"/><stop offset="1" stop-color="#111923"/></linearGradient>
+ <linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#111820"/><stop offset="1" stop-color="#05090e"/></linearGradient>
+ <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#10243a"/><stop offset="1" stop-color="#071321"/></linearGradient>
+ <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#20c8f5"/><stop offset="1" stop-color="#287bff"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="24"/></filter>
+</defs>
+<rect width="1200" height="760" rx="28" fill="#edf2f6"/>
+<ellipse cx="600" cy="650" rx="420" ry="35" fill="#8291a3" opacity=".28" filter="url(#shadow)"/>
+<!-- корпус compacto, sem controles físicos -->
+<path d="M170 125 Q170 94 205 88 L1015 88 Q1045 94 1045 125 L1045 585 Q1045 620 1015 628 L205 628 Q170 620 170 585Z" fill="url(#case)" stroke="#647386" stroke-width="3"/>
+<path d="M188 135 Q188 112 212 108 L1008 108 Q1027 112 1027 135 L1027 574 Q1027 598 1008 604 L212 604 Q188 598 188 574Z" fill="url(#bezel)" stroke="#0a111a" stroke-width="3"/>
+<rect x="215" y="132" width="785" height="450" rx="17" fill="#050a10" stroke="#758292" stroke-width="2"/>
+<rect x="228" y="145" width="759" height="424" rx="10" fill="url(#screen)"/>
+<!-- UI -->
+<rect x="228" y="145" width="759" height="48" rx="10" fill="#142b43"/>
+<text x="252" y="176" fill="#fff" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="3">PRISMA</text>
+<text x="358" y="176" fill="#20c8f5" font-family="Arial,sans-serif" font-size="14" letter-spacing="2">ANALYZER</text>
+<circle cx="954" cy="169" r="6" fill="#39d98a"/><text x="936" y="184" fill="#a9bacb" font-family="Arial,sans-serif" font-size="9" text-anchor="end">ONLINE</text>
+<!-- KPI cards -->
+<g font-family="Arial,sans-serif">
+ <g><rect x="248" y="211" width="170" height="83" rx="9" fill="#18324b" stroke="#27516d"/><text x="264" y="235" fill="#9eb7cc" font-size="13">TENSÃO RMS</text><text x="264" y="274" fill="#fff" font-size="30" font-weight="700">220.4 <tspan fill="#20c8f5" font-size="16">V</tspan></text></g>
+ <g><rect x="430" y="211" width="170" height="83" rx="9" fill="#18324b" stroke="#27516d"/><text x="446" y="235" fill="#9eb7cc" font-size="13">CORRENTE</text><text x="446" y="274" fill="#fff" font-size="30" font-weight="700">12.68 <tspan fill="#20c8f5" font-size="16">A</tspan></text></g>
+ <g><rect x="612" y="211" width="170" height="83" rx="9" fill="#18324b" stroke="#27516d"/><text x="628" y="235" fill="#9eb7cc" font-size="13">POTÊNCIA ATIVA</text><text x="628" y="274" fill="#fff" font-size="30" font-weight="700">7.84 <tspan fill="#20c8f5" font-size="16">kW</tspan></text></g>
+ <g><rect x="794" y="211" width="173" height="83" rx="9" fill="#18324b" stroke="#27516d"/><text x="810" y="235" fill="#9eb7cc" font-size="13">FATOR DE POTÊNCIA</text><text x="810" y="274" fill="#fff" font-size="30" font-weight="700">0.982</text></g>
+</g>
+<!-- waveform -->
+<rect x="248" y="311" width="465" height="220" rx="9" fill="#0b1a29" stroke="#28445e"/>
+<text x="266" y="338" fill="#dceaf6" font-family="Arial,sans-serif" font-size="15" font-weight="700">FORMAS DE ONDA · TRIFÁSICO</text>
+<g stroke="#294157" stroke-width="1" opacity=".8"><path d="M266 370H695 M266 414H695 M266 458H695 M266 502H695 M330 350V516 M395 350V516 M460 350V516 M525 350V516 M590 350V516 M655 350V516"/></g>
+<path d="M266 414 C285 360 305 360 330 414 S375 468 395 414 S440 360 460 414 S505 468 525 414 S570 360 590 414 S635 468 655 414 S680 360 695 414" fill="none" stroke="#20c8f5" stroke-width="3"/>
+<path d="M266 414 C285 468 305 468 330 414 S375 360 395 414 S440 468 460 414 S505 360 525 414 S570 468 590 414 S635 360 655 414 S680 468 695 414" fill="none" stroke="#ffc928" stroke-width="3"/>
+<path d="M266 370 C285 424 305 424 330 370 S375 316 395 370 S440 424 460 370 S505 316 525 370 S570 424 590 370 S635 316 655 370 S680 424 695 370" fill="none" stroke="#287bff" stroke-width="3"/>
+<!-- analysis -->
+<rect x="729" y="311" width="238" height="220" rx="9" fill="#0b1a29" stroke="#28445e"/>
+<text x="748" y="338" fill="#dceaf6" font-family="Arial,sans-serif" font-size="15" font-weight="700">QUALIDADE DE ENERGIA</text>
+<g font-family="Arial,sans-serif"><text x="748" y="374" fill="#9eb7cc" font-size="13">THD tensão</text><text x="948" y="374" fill="#fff" font-size="16" text-anchor="end">2.1%</text><text x="748" y="410" fill="#9eb7cc" font-size="13">Desequilíbrio</text><text x="948" y="410" fill="#fff" font-size="16" text-anchor="end">0.4%</text><text x="748" y="446" fill="#9eb7cc" font-size="13">Frequência</text><text x="948" y="446" fill="#fff" font-size="16" text-anchor="end">60.00 Hz</text><text x="748" y="482" fill="#9eb7cc" font-size="13">NILM</text><text x="948" y="482" fill="#20c8f5" font-size="16" text-anchor="end">EDGE ATIVO</text></g>
+<rect x="248" y="544" width="719" height="12" rx="6" fill="#18324b"/>
+<rect x="248" y="544" width="145" height="12" rx="6" fill="url(#cyan)"/>
+<!-- subtle vents -->
+<g stroke="#8995a3" stroke-width="4" stroke-linecap="round" opacity=".65"><path d="M1070 220v210 M1082 220v210 M1094 220v210 M1106 220v210 M1118 220v210"/></g>
+<text x="600" y="690" fill="#27394b" font-family="Arial,sans-serif" font-size="19" text-anchor="middle" font-weight="700">PAINEL FRONTAL 100% TOUCHSCREEN · SEM BOTÕES FÍSICOS</text>
+<text x="600" y="720" fill="#65778a" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">Conceito visual — gabinete e dimensões sujeitos à definição mecânica</text>
+</svg>
