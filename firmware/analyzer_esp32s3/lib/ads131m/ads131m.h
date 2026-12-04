@@ -43,7 +43,7 @@ constexpr uint16_t kStatusDrdyMask = 0x000F;  // DRDY3..DRDY0
 // OSR[2:0] do registrador CLOCK; taxa = fCLKIN / 2 / OSR (8,192 MHz -> 4..32 kSPS).
 enum class Osr : uint8_t { k128 = 0, k256 = 1, k512 = 2, k1024 = 3, k2048 = 4, k4096 = 5, k8192 = 6, k16384 = 7 };
 uint32_t osrValue(Osr osr);
-// Taxa em mHz (o protocolo PRISMA usa fs_mhz): 8,192 MHz / 2 / 512 = 8000 Hz -> 8 000 000.
+// Taxa em mHz: 8,192 MHz / 2 / 256 = 16 000 Hz -> 16 000 000.
 uint32_t dataRateMilliHz(Osr osr, uint32_t clkinHz);
 
 // RREG/WREG de count registradores a partir de addr.
@@ -58,10 +58,10 @@ constexpr uint16_t wregAck(uint8_t addr, uint8_t count) {
   return static_cast<uint16_t>(0x4000u | ((addr & 0x3Fu) << 7) | ((count - 1u) & 0x7Fu));
 }
 
-// MODE: palavra de 16 bits, timeout da SPI ligado, CRC CCITT, DRDY em nível, bit
-// RESET limpo. Com 16 bits o ADC entrega os 16 bits mais significativos.
-constexpr uint16_t kMode16 = 0x0010;
+// MODE: palavra de 24 bits (WLENGTH = 01), timeout da SPI ligado, CRC CCITT, DRDY
+// em nível, bit RESET limpo. kMode16 entrega só os 16 bits mais significativos.
 constexpr uint16_t kMode24 = 0x0110;
+constexpr uint16_t kMode16 = 0x0010;
 // CLOCK: canais da máscara (bit 0 = CH0), OSR e modo de alta resolução (PWR = 10b).
 uint16_t clockReg(uint8_t channelMask, Osr osr);
 // Código PGAGAIN para ganho 1, 2, 4 ... 128; -1 se o ganho não existe.
@@ -85,12 +85,5 @@ struct Frame {
 };
 // Lê um quadro de resposta de kFrameWords palavras (in tem 6 × wordBytes bytes).
 bool parseFrame(const uint8_t *in, uint8_t wordBytes, Frame &out);
-
-// Amostra de 16 bits em binário deslocado (0x8000 = zero), como as contagens da
-// DEMOEM que prisma_meter.h e o app esperam. Com palavra de 24 bits descarta 8 LSBs.
-inline uint16_t toOffsetBinary16(int32_t code, uint8_t wordBytes) {
-  const int32_t v = wordBytes == 2 ? code : (code >> 8);
-  return static_cast<uint16_t>(static_cast<uint16_t>(v) ^ 0x8000u);
-}
 
 }  // namespace ads131m

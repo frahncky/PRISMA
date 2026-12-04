@@ -1,34 +1,38 @@
-/* PRISMA ANALYZER — firmware do ESP32-S3 (placa 02_medição, rev A).
+/* PRISMA ANALYZER — firmware do ESP32-S3 (placa 02_medição).
  *
- *   ADS131M04 corrente (U4) ──SPI──┐
- *   ADS131M04 tensão (U1) ─ isoladores ─┤  ESP32-S3 ──USB CDC──> app PRISMA
- *                                       │          └─TCP 3333 (prisma.local)
+ *   ADS131M04 corrente (U4) ──SPI──────────────┐
+ *   ADS131M04 tensão (U1) ─ isoladores ─ SPI ──┤ ESP32-S3 ──USB CDC / TCP 3333──> host
  *   X1 8,192 MHz e ~SYNC comuns aos dois ADCs: amostragem simultânea.
  *
- * - Uma tarefa de aquisição (núcleo 1, prioridade máxima) acorda a cada ~DRDY do
- *   ADC de corrente, lê os dois ADCs (quadro de 6 palavras de 16 bits) e entrega
- *   as amostras ao núcleo portátil (lib/analyzer_core).
- * - O laço principal envia os resumos 0x02, as rajadas 0x01 e as respostas aos
- *   comandos, no mesmo protocolo v2 da DEMOEM (docs/protocolo.md): o app não muda.
- * - SCLK, MOSI e ~SYNC são comuns; cada ADC tem seu ~CS e seu MISO (a saída do
- *   isolador nunca fica em alta impedância). O MISO do periférico SPI é trocado
- *   pela matriz de GPIO antes de cada leitura.
+ * Três tarefas:
+ *   - aquisição (núcleo 1, prioridade máxima): a cada ~DRDY do ADC de corrente lê os
+ *     dois quadros de 24 bits, confere CRC e sincronismo e põe a amostra na fila;
+ *   - processamento (núcleo 0): tira da fila, converte para volts e alimenta o
+ *     núcleo de medição classe S (lib/pq_core). Os resultados viram linhas JSON
+ *     (lib/analyzer_acq/pq_json) num stream buffer;
+ *   - laço do Arduino (núcleo 1): manda as linhas e o estado pela USB e pela rede.
  *
- * Os pinos abaixo são os do conector J10 ligados a um ESP32-S3 DevKitC-1; ajuste
- * pelos build_flags. Sem validação em bancada: ver README.md.
+ * SCLK, MOSI e ~SYNC são comuns; cada ADC tem seu ~CS e seu MISO (a saída do
+ * isolador nunca fica em alta impedância): o MISO do periférico é trocado pela
+ * matriz de GPIO antes de cada leitura. Sem validação em bancada: ver README.md.
  */
 #include <Arduino.h>
-#include <atomic>
 #include <ESPmDNS.h>
 #include <WiFi.h>
 
+#include <atomic>
+
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
+#include "esp_heap_caps.h"
 #include "esp_rom_gpio.h"
+#include "freertos/stream_buffer.h"
 #include "soc/spi_periph.h"
 
 #include "ads131m.h"
-#include "analyzer_core.h"
+#include "analyzer_acq.h"
+#include "pq_core.h"
+#include "pq_json.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -62,28 +66,45 @@
 
 // ---------- aquisição ----------
 #ifndef ANALYZER_OSR
-#define ANALYZER_OSR 512  // 8 kSPS com 8,192 MHz; 256 = 16 kSPS (validar o tempo de leitura antes)
+#define ANALYZER_OSR 256  // 16 kSPS com 8,192 MHz (512 = 8 kSPS se a leitura não couber em 62,5 µs)
 #endif
 #ifndef ANALYZER_CLKIN_HZ
 #define ANALYZER_CLKIN_HZ 8192000
 #endif
 #ifndef ANALYZER_PGA_V
-#define ANALYZER_PGA_V 1  // tensões: divisor de 944:1 já cabe em ±1,2 V
+#define ANALYZER_PGA_V 1  // tensões: o divisor de 944:1 já cabe em ±1,2 V
 #endif
 #ifndef ANALYZER_PGA_I
 #define ANALYZER_PGA_I 1  // correntes: TC = 1; Rogowski = 8..128 conforme a bobina
 #endif
 #ifndef ANALYZER_SPI_HZ_I
-#define ANALYZER_SPI_HZ_I 8000000
+#define ANALYZER_SPI_HZ_I 16000000
 #endif
 #ifndef ANALYZER_SPI_HZ_V
-#define ANALYZER_SPI_HZ_V 4000000  // passa por dois isoladores (ida e volta)
+#define ANALYZER_SPI_HZ_V 8000000  // passa pelos isoladores (ADuM1400C/ADuM5402C, 90 Mbps)
 #endif
 #ifndef ANALYZER_ISO_DELAY_NS
 #define ANALYZER_ISO_DELAY_NS 150  // atraso SCLK -> isolador -> ADC -> isolador -> MISO
 #endif
-#ifndef ANALYZER_BURST_SAMPLES
-#define ANALYZER_BURST_SAMPLES 4096
+
+// ---------- medição (até a calibração ficar gravada no aparelho) ----------
+#ifndef ANALYZER_F_NOMINAL
+#define ANALYZER_F_NOMINAL 60
+#endif
+#ifndef ANALYZER_UDIN
+#define ANALYZER_UDIN 127  // fase–neutro (mono, 4 fios) ou fase–fase (3 fios)
+#endif
+#ifndef ANALYZER_WIRING
+#define ANALYZER_WIRING 4  // 1 = monofásico, 3 = trifásico 3 fios, 4 = trifásico 4 fios
+#endif
+#ifndef ANALYZER_V_SCALE
+#define ANALYZER_V_SCALE 943.857f  // divisor (1,98 MΩ + 2,10 kΩ) / 2,10 kΩ
+#endif
+#ifndef ANALYZER_I_SCALE
+#define ANALYZER_I_SCALE 148.148f  // TC 100 A:50 mA, carga 27 Ω, ÷2 → 6,75 mV/A
+#endif
+#ifndef ANALYZER_I_DELAY_US
+#define ANALYZER_I_DELAY_US 0.0f  // atraso de fase do sensor de corrente (calibração)
 #endif
 
 // ---------- rede (opcional, com include/secrets.h) ----------
@@ -110,16 +131,28 @@ constexpr ads131m::Osr osrCode() {
 static_assert(ANALYZER_OSR == 128 || ANALYZER_OSR == 256 || ANALYZER_OSR == 512 || ANALYZER_OSR == 1024,
               "ANALYZER_OSR deve ser 128, 256, 512 ou 1024");
 
-constexpr size_t kFrame16 = ads131m::kFrameWords * 2;  // 12 bytes
-constexpr size_t kFrame24 = ads131m::kFrameWords * 3;  // 18 bytes (só no primeiro quadro)
+constexpr size_t kFrame24 = ads131m::kFrameWords * 3;  // 18 bytes
+constexpr uint8_t kGains[pq::kCh] = {ANALYZER_PGA_V, ANALYZER_PGA_V, ANALYZER_PGA_V, ANALYZER_PGA_V,
+                                     ANALYZER_PGA_I, ANALYZER_PGA_I, ANALYZER_PGA_I, ANALYZER_PGA_I};
 
 spi_device_handle_t devI = nullptr, devV = nullptr;
-TaskHandle_t acqTask = nullptr;
+uint32_t spiHzI = 0, spiHzV = 0;
+TaskHandle_t acqTask = nullptr, procTask = nullptr;
 
-// Diagnóstico da aquisição (escrito pela tarefa, lido no laço).
-std::atomic<uint32_t> crcErrI{0}, crcErrV{0}, notReadyV{0}, missed{0}, drdyTimeouts{0}, acqMaxUs{0};
+// Aquisição → processamento.
+acq::Ring<acq::Raw> ring;
+acq::Counters acqCounters{};  // escrito só pela aquisição
+std::atomic<uint32_t> missed{0}, drdyTimeouts{0}, acqMaxUs{0}, ringOverflow{0};
 uint16_t adcIdI = 0, adcIdV = 0;
-bool adcOk = false;
+bool adcOk = false, psram = false, memoryOk = false;
+
+// Processamento → saída.
+StreamBufferHandle_t outStream = nullptr;
+std::atomic<uint32_t> procMaxUs{0}, outDropLines{0}, windows{0}, flaggedWindows{0};
+pq::Engine engine;
+float fs = 16000;
+
+// ---------- SPI dos dois ADCs ----------
 
 // MISO do SPI2: a matriz de GPIO liga o pino escolhido ao sinal de entrada.
 inline void routeMiso(int pin) { esp_rom_gpio_connect_in_signal(pin, spi_periph_signal[SPI2_HOST].spiq_in, false); }
@@ -134,10 +167,10 @@ void transfer(spi_device_handle_t dev, int misoPin, const uint8_t *tx, uint8_t *
   if (misoPin != ANALYZER_PIN_MISO_I) routeMiso(ANALYZER_PIN_MISO_I);
 }
 
-// Um quadro de comando em palavras de wordBytes; devolve a resposta ao comando anterior.
-uint16_t command(spi_device_handle_t dev, int misoPin, uint8_t wordBytes, const uint16_t *words, size_t nWords) {
+// Um quadro de comando (palavras de 24 bits); devolve a resposta ao comando anterior.
+uint16_t command(spi_device_handle_t dev, int misoPin, const uint16_t *words, size_t nWords) {
   uint8_t tx[kFrame24] = {}, rx[kFrame24] = {};
-  const size_t bytes = ads131m::buildFrame(wordBytes, words, nWords, ads131m::kFrameWords, tx, sizeof tx);
+  const size_t bytes = ads131m::buildFrame(3, words, nWords, ads131m::kFrameWords, tx, sizeof tx);
   transfer(dev, misoPin, tx, rx, bytes);
   return static_cast<uint16_t>((rx[0] << 8) | rx[1]);
 }
@@ -151,17 +184,35 @@ void pulseSync(uint32_t lowUs) {
 // Configura um ADC já resetado; devolve o registrador ID (0x24xx no ADS131M04).
 uint16_t configureAdc(spi_device_handle_t dev, int misoPin, unsigned pga) {
   using namespace ads131m;
-  const uint16_t mode[] = {wreg(kRegMode, 1), kMode16};
-  command(dev, misoPin, 3, mode, 2);  // depois do reset as palavras têm 24 bits
   const unsigned gains[kChannels] = {pga, pga, pga, pga};
+  const uint16_t mode[] = {wreg(kRegMode, 1), kMode24};
   const uint16_t clock[] = {wreg(kRegClock, 1), clockReg(0x0F, osrCode())};
   const uint16_t gain[] = {wreg(kRegGain, 1), gainReg(gains)};
   const uint16_t id[] = {rreg(kRegId, 1)};
   const uint16_t null[] = {kNull};
-  command(dev, misoPin, 2, clock, 2);
-  command(dev, misoPin, 2, gain, 2);
-  command(dev, misoPin, 2, id, 1);
-  return command(dev, misoPin, 2, null, 1);
+  command(dev, misoPin, mode, 2);
+  command(dev, misoPin, clock, 2);
+  command(dev, misoPin, gain, 2);
+  command(dev, misoPin, id, 1);
+  return command(dev, misoPin, null, 1);
+}
+
+// Acrescenta o ADC ao barramento na maior frequência que o driver aceitar (com o
+// atraso dos isoladores, o limite pode ficar abaixo do pedido).
+bool addDevice(int csPin, uint32_t hz, int inputDelayNs, spi_device_handle_t *dev, uint32_t *actual) {
+  for (; hz >= 1000000; hz /= 2) {
+    spi_device_interface_config_t cfg = {};
+    cfg.mode = 1;  // CPOL = 0, CPHA = 1
+    cfg.queue_size = 1;
+    cfg.clock_speed_hz = static_cast<int>(hz);
+    cfg.spics_io_num = csPin;
+    cfg.input_delay_ns = inputDelayNs;
+    if (spi_bus_add_device(SPI2_HOST, &cfg, dev) == ESP_OK) {
+      *actual = hz;
+      return true;
+    }
+  }
+  return false;
 }
 
 bool initAdcs() {
@@ -174,17 +225,8 @@ bool initAdcs() {
   bus.max_transfer_sz = 64;
   bus.flags = SPICOMMON_BUSFLAG_MASTER | SPICOMMON_BUSFLAG_GPIO_PINS;  // pela matriz: o MISO pode trocar
   if (spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_DISABLED) != ESP_OK) return false;
-
-  spi_device_interface_config_t dev = {};
-  dev.mode = 1;  // CPOL = 0, CPHA = 1
-  dev.queue_size = 1;
-  dev.clock_speed_hz = ANALYZER_SPI_HZ_I;
-  dev.spics_io_num = ANALYZER_PIN_CS_I;
-  if (spi_bus_add_device(SPI2_HOST, &dev, &devI) != ESP_OK) return false;
-  dev.clock_speed_hz = ANALYZER_SPI_HZ_V;
-  dev.spics_io_num = ANALYZER_PIN_CS_V;
-  dev.input_delay_ns = ANALYZER_ISO_DELAY_NS;
-  if (spi_bus_add_device(SPI2_HOST, &dev, &devV) != ESP_OK) return false;
+  if (!addDevice(ANALYZER_PIN_CS_I, ANALYZER_SPI_HZ_I, 0, &devI, &spiHzI)) return false;
+  if (!addDevice(ANALYZER_PIN_CS_V, ANALYZER_SPI_HZ_V, ANALYZER_ISO_DELAY_NS, &devV, &spiHzV)) return false;
 
   gpio_reset_pin(static_cast<gpio_num_t>(ANALYZER_PIN_MISO_V));
   gpio_set_direction(static_cast<gpio_num_t>(ANALYZER_PIN_MISO_V), GPIO_MODE_INPUT);
@@ -201,6 +243,8 @@ bool initAdcs() {
   return (adcIdI >> 8) == 0x24 && (adcIdV >> 8) == 0x24;
 }
 
+// ---------- tarefas ----------
+
 void IRAM_ATTR onDrdy() {
   BaseType_t woken = pdFALSE;
   vTaskNotifyGiveFromISR(acqTask, &woken);
@@ -208,8 +252,8 @@ void IRAM_ATTR onDrdy() {
 }
 
 void acquisition(void *) {
-  static const uint8_t zeros[kFrame16] = {};
-  static uint8_t rxI[kFrame16], rxV[kFrame16];
+  static const uint8_t zeros[kFrame24] = {};
+  static uint8_t rxI[kFrame24], rxV[kFrame24];
   for (;;) {
     const uint32_t pending = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));
     if (!pending) {  // sem ~DRDY: clock, alimentação ou cabo
@@ -217,43 +261,69 @@ void acquisition(void *) {
       continue;
     }
     const uint32_t start = micros();
-    uint8_t flags = 0;
-    if (pending > 1) {
-      flags |= analyzer::kFlagMissed;
-      missed.fetch_add(pending - 1, std::memory_order_relaxed);
-    }
-    transfer(devI, ANALYZER_PIN_MISO_I, zeros, rxI, kFrame16);
-    transfer(devV, ANALYZER_PIN_MISO_V, zeros, rxV, kFrame16);
+    if (pending > 1) missed.fetch_add(pending - 1, std::memory_order_relaxed);
+    transfer(devI, ANALYZER_PIN_MISO_I, zeros, rxI, kFrame24);
+    transfer(devV, ANALYZER_PIN_MISO_V, zeros, rxV, kFrame24);
     ads131m::Frame fi, fv;
-    ads131m::parseFrame(rxI, 2, fi);
-    ads131m::parseFrame(rxV, 2, fv);
-    if (!fi.crcOk) {
-      flags |= analyzer::kFlagAdcI;
-      ++crcErrI;
-    }
-    if (!fv.crcOk) {
-      flags |= analyzer::kFlagAdcV;
-      ++crcErrV;
-    } else if ((fv.response & ads131m::kStatusDrdyMask) != 0x0F) {
-      flags |= analyzer::kFlagAdcV;  // o ADC de tensão não tinha dado novo: fora de sincronismo
-      ++notReadyV;
-    }
-    uint16_t x[analyzer::kChannels], extra[analyzer::kExtra];
-    for (unsigned p = 0; p < 3; ++p) {
-      x[p] = ads131m::toOffsetBinary16(fv.data[p], 2);      // va vb vc = L1 L2 L3 (–N)
-      x[3 + p] = ads131m::toOffsetBinary16(fi.data[p], 2);  // ia ib ic
-    }
-    extra[0] = ads131m::toOffsetBinary16(fv.data[3], 2);  // PE–N
-    extra[1] = ads131m::toOffsetBinary16(fi.data[3], 2);  // IN
-    analyzer::sample(x, extra, flags);
+    ads131m::parseFrame(rxI, 3, fi);
+    ads131m::parseFrame(rxV, 3, fv);
+    acq::Raw raw;
+    acq::combine(fi, fv, pending > 1, raw, acqCounters);
+    if (!ring.push(raw)) ++ringOverflow;  // o processamento atrasou: a janela sai marcada
     const uint32_t busy = micros() - start;
     if (busy > acqMaxUs.load(std::memory_order_relaxed)) acqMaxUs.store(busy, std::memory_order_relaxed);
   }
 }
 
+// Resultados do núcleo → linhas JSON no stream buffer (uma linha inteira ou nada).
+class Output : public pq::Listener {
+ public:
+  void onWindow(const pq::Window &w) override {
+    ++windows;
+    if (w.flags) ++flaggedWindows;
+    send(pqjson::window(w, line_, sizeof line_));
+  }
+  void onAggregate(const pq::Aggregate &a) override { send(pqjson::aggregate(a, line_, sizeof line_)); }
+  void onEvent(const pq::Event &e) override { send(pqjson::event(e, fs, line_, sizeof line_)); }
+  void onFrequency(const pq::Frequency &f) override { send(pqjson::frequency(f, line_, sizeof line_)); }
+
+ private:
+  void send(size_t n) {
+    if (!n || xStreamBufferSpacesAvailable(outStream) < n) {
+      ++outDropLines;
+      return;
+    }
+    xStreamBufferSend(outStream, line_, n, 0);
+  }
+  char line_[pqjson::kMaxLine];
+};
+Output output;
+
+void processing(void *) {
+  acq::Raw raw;
+  float volts[pq::kCh];
+  uint32_t lostSeen = 0;
+  for (;;) {
+    bool any = false;
+    while (ring.pop(raw)) {
+      any = true;
+      // Amostras perdidas na fila: a janela em curso sai marcada.
+      const uint32_t lost = ringOverflow.load(std::memory_order_relaxed);
+      if (lost != lostSeen) {
+        lostSeen = lost;
+        raw.flags |= pq::kFlagAdc;
+      }
+      acq::toVolts(raw, kGains, volts);
+      const uint32_t t0 = micros();
+      engine.push(volts, raw.flags);
+      const uint32_t dt = micros() - t0;
+      if (dt > procMaxUs.load(std::memory_order_relaxed)) procMaxUs.store(dt, std::memory_order_relaxed);
+    }
+    if (!any) vTaskDelay(1);
+  }
+}
+
 // ---------- saída: USB CDC e um cliente TCP ----------
-uint8_t out[2048];
-size_t outLen = 0;
 uint32_t usbDropBytes = 0, tcpDropBytes = 0;
 
 #if ANALYZER_WIFI
@@ -262,31 +332,20 @@ WiFiClient tcpClient;
 bool netStarted = false;
 #endif
 
-void flushOut() {
-  if (!outLen) return;
+void writeOut(const uint8_t *data, size_t len) {
   if (Serial) {
-    if (Serial.availableForWrite() >= static_cast<int>(outLen)) Serial.write(out, outLen);
-    else usbDropBytes += outLen;  // o app descarta o quadro incompleto pelo CRC
+    if (Serial.availableForWrite() >= static_cast<int>(len)) Serial.write(data, len);
+    else usbDropBytes += len;  // host sem ler: a linha incompleta é descartada pelo parser
   }
 #if ANALYZER_WIFI
   if (tcpClient && tcpClient.connected()) {
-    const size_t sent = tcpClient.write(out, outLen);
-    if (sent < outLen) {  // cliente lento: derruba e deixa o app reconectar
-      tcpDropBytes += outLen - sent;
+    const size_t sent = tcpClient.write(data, len);
+    if (sent < len) {  // cliente lento: derruba e deixa reconectar
+      tcpDropBytes += len - sent;
       tcpClient.stop();
     }
   }
 #endif
-  outLen = 0;
-}
-
-void putByte(unsigned char value) {
-  out[outLen++] = value;
-  if (outLen == sizeof out) flushOut();
-}
-
-void putText(const char *text, size_t length) {
-  for (size_t i = 0; i < length; ++i) putByte(static_cast<unsigned char>(text[i]));
 }
 
 void serviceNetwork() {
@@ -304,51 +363,88 @@ void serviceNetwork() {
     tcpClient = incoming;
     tcpClient.setNoDelay(true);
   }
-  for (int budget = 256; budget-- && tcpClient && tcpClient.available();) {
-    analyzer::receive(static_cast<uint8_t>(tcpClient.read()), putByte);
-  }
+  // Comandos do host chegam com o protocolo do ANALYZER (pendente); por ora, descarta.
+  for (int budget = 256; budget-- && tcpClient && tcpClient.available();) tcpClient.read();
 #endif
+}
+
+void sendStatus() {
+  char line[640];
+  const uint32_t acqMax = acqMaxUs.exchange(0), procMax = procMaxUs.exchange(0);
+  const int n = snprintf(
+      line, sizeof line,
+      "{\"type\":\"status\",\"source\":\"PRISMA-ANALYZER\",\"message\":\"%s\",\"uptime_s\":%lu,\"fs\":%.0f,"
+      "\"adc\":{\"adc_id_i\":%u,\"adc_id_v\":%u,\"spi_hz_i\":%lu,\"spi_hz_v\":%lu,\"crc_err_i\":%lu,"
+      "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,"
+      "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
+      "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%s,\"psram\":%s,\"out_drop_lines\":%lu,"
+      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu}}\r\n",
+      !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
+      static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
+      adcIdI, adcIdV, static_cast<unsigned long>(spiHzI), static_cast<unsigned long>(spiHzV),
+      static_cast<unsigned long>(acqCounters.crcI), static_cast<unsigned long>(acqCounters.crcV),
+      static_cast<unsigned long>(acqCounters.notReadyV), static_cast<unsigned long>(acqCounters.overrange),
+      static_cast<unsigned long>(missed.load()), static_cast<unsigned long>(drdyTimeouts.load()),
+      static_cast<unsigned long>(acqMax), static_cast<unsigned long>(ring.capacity()),
+      static_cast<unsigned long>(ring.highWater()), static_cast<unsigned long>(ringOverflow.load()),
+      static_cast<unsigned long>(procMax), static_cast<unsigned long>(windows.load()),
+      static_cast<unsigned long>(flaggedWindows.load()), engine.synced() ? "true" : "false",
+      psram ? "true" : "false", static_cast<unsigned long>(outDropLines.load()),
+      static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
+      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+  if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
+}
+
+void *allocate(size_t bytes) {
+  void *p = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (p) {
+    psram = true;
+    return p;
+  }
+  return heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 
 uint32_t lastStatus = 0;
 
-void sendStatus() {
-  char line[320];
-  size_t n = analyzer::statusLine(line, sizeof line, millis() / 1000u);
-  putText(line, n);
-  const int m = snprintf(line, sizeof line,
-                         "{\"type\":\"status\",\"source\":\"PRISMA-ANALYZER\",\"message\":\"%s\",\"adc\":{"
-                         "\"adc_id_i\":%u,\"adc_id_v\":%u,\"crc_err_i\":%lu,\"crc_err_v\":%lu,\"v_not_ready\":%lu,"
-                         "\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"acq_max_us\":%lu,\"usb_drop_bytes\":%lu,"
-                         "\"tcp_drop_bytes\":%lu}}\r\n",
-                         adcOk ? "ADC OK" : "ADC NAO RESPONDE", adcIdI, adcIdV, static_cast<unsigned long>(crcErrI.load()),
-                         static_cast<unsigned long>(crcErrV.load()), static_cast<unsigned long>(notReadyV.load()),
-                         static_cast<unsigned long>(missed.load()), static_cast<unsigned long>(drdyTimeouts.load()),
-                         static_cast<unsigned long>(acqMaxUs.load()), static_cast<unsigned long>(usbDropBytes),
-                         static_cast<unsigned long>(tcpDropBytes));
-  if (m > 0 && static_cast<size_t>(m) < sizeof line) putText(line, static_cast<size_t>(m));
-}
-
 }  // namespace
 
 void setup() {
-  Serial.setTxBufferSize(16384);  // uma rajada de 6 canais tem ~49 KB: sai em pedaços
+  Serial.setTxBufferSize(16384);
   Serial.setRxBufferSize(1024);
   Serial.begin(115200);
   pinMode(ANALYZER_PIN_SYNC, OUTPUT);
   digitalWrite(ANALYZER_PIN_SYNC, HIGH);
   pinMode(ANALYZER_PIN_DRDY_I, INPUT_PULLUP);
 
-  analyzer::Config cfg;
-  cfg.fsMilliHz = ads131m::dataRateMilliHz(osrCode(), ANALYZER_CLKIN_HZ);
-  cfg.burstSamples = ANALYZER_BURST_SAMPLES;
-  cfg.burstEvery = 1;
-  cfg.firmwareRev = 1;
-  analyzer::begin(cfg);
+  fs = ads131m::dataRateMilliHz(osrCode(), ANALYZER_CLKIN_HZ) / 1000.0f;
+  pq::Config cfg;
+  cfg.fs = fs;
+  cfg.osr = ANALYZER_OSR;
+  cfg.fNominal = ANALYZER_F_NOMINAL;
+  cfg.uDin = ANALYZER_UDIN;
+  cfg.wiring = ANALYZER_WIRING == 1   ? pq::Wiring::OnePhase
+               : ANALYZER_WIRING == 3 ? pq::Wiring::ThreePhase3W
+                                      : pq::Wiring::ThreePhase4W;
+  for (unsigned c = 0; c < pq::kCh; ++c) {
+    const bool v = c < pq::I1;
+    cfg.cal[c].scale = v ? ANALYZER_V_SCALE : ANALYZER_I_SCALE;
+    cfg.cal[c].delayUs = v ? 0 : ANALYZER_I_DELAY_US;
+  }
+  // Buffer da janela (154 KB) e fila (≥ 0,5 s com PSRAM): na PSRAM se houver.
+  float *window = static_cast<float *>(allocate(pq::kMaxWindow * pq::kCh * sizeof(float)));
+  const uint32_t ringSize = psram ? 8192 : 1024;
+  acq::Raw *ringMem = static_cast<acq::Raw *>(allocate(ringSize * sizeof(acq::Raw)));
+  const bool ready = window && ringMem && ring.begin(ringMem, ringSize) &&
+                     engine.begin(cfg, window, pq::kMaxWindow, &output);
+  outStream = xStreamBufferCreate(psram ? 32768 : 16384, 1);
+  memoryOk = ready && outStream;
 
-  adcOk = initAdcs();
-  xTaskCreatePinnedToCore(acquisition, "aquisicao", 4096, nullptr, configMAX_PRIORITIES - 1, &acqTask, 1);
-  attachInterrupt(digitalPinToInterrupt(ANALYZER_PIN_DRDY_I), onDrdy, FALLING);
+  adcOk = memoryOk && initAdcs();
+  if (memoryOk) {
+    xTaskCreatePinnedToCore(processing, "processamento", 16384, nullptr, 5, &procTask, 0);
+    xTaskCreatePinnedToCore(acquisition, "aquisicao", 4096, nullptr, configMAX_PRIORITIES - 1, &acqTask, 1);
+    attachInterrupt(digitalPinToInterrupt(ANALYZER_PIN_DRDY_I), onDrdy, FALLING);
+  }
 
 #if ANALYZER_WIFI
   WiFi.mode(WIFI_STA);  // sem AP aberto
@@ -357,19 +453,30 @@ void setup() {
   WiFi.begin(PRISMA_WIFI_SSID, PRISMA_WIFI_PASSWORD);
 #endif
   sendStatus();
-  flushOut();
 }
 
 void loop() {
-  for (int budget = 256; budget-- && Serial.available();) {
-    analyzer::receive(static_cast<uint8_t>(Serial.read()), putByte);
-  }
+  while (Serial.available()) Serial.read();  // comandos: protocolo do ANALYZER (pendente)
   serviceNetwork();
-  analyzer::poll(putByte);
+  // Só linhas inteiras saem daqui, para a linha de estado nunca cair no meio de outra.
+  static uint8_t pending[pqjson::kMaxLine + 2048];
+  static size_t have = 0;
+  for (int budget = 8; budget-- && outStream;) {
+    const size_t n = xStreamBufferReceive(outStream, pending + have, sizeof pending - have, 0);
+    if (!n) break;
+    have += n;
+    size_t cut = have;
+    while (cut && pending[cut - 1] != 0x0A) --cut;  // até o último fim de linha
+    if (!cut && have == sizeof pending) cut = have;  // não acontece: linhas < kMaxLine
+    if (cut) {
+      writeOut(pending, cut);
+      memmove(pending, pending + cut, have - cut);
+      have -= cut;
+    }
+  }
   if (millis() - lastStatus >= 5000) {
     lastStatus = millis();
     sendStatus();
   }
-  flushOut();
   vTaskDelay(1);
 }

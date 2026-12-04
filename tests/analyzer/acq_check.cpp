@@ -1,0 +1,231 @@
+// Cadeia de aquisição do PRISMA ANALYZER no PC (lib/ads131m + lib/analyzer_acq +
+// lib/pq_core), compilada por tests/test_analyzer_firmware.py.
+//
+//   acq_check unit
+//       comandos, registradores e CRC do ADS131M04; combine, toVolts e a fila.
+//   acq_check chain chave=valor...
+//       simula os dois ADS131M04 (quadros SPI de 24 bits com CRC) com tensões e
+//       correntes senoidais, passa pelo mesmo caminho do firmware (parseFrame →
+//       combine → Ring → toVolts → pq::Engine → pq_json) e imprime as linhas JSON.
+//       sec (1.5)  vrms (127)  irms (50)  phi (30)  pga_i (1)  corrupt (s, estraga o
+//       CRC do ADC de tensão nesse instante)  vpeak_fs (amplitude extra em V1, em
+//       fração do fundo de escala, para testar a saturação)
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <map>
+#include <string>
+
+#include "ads131m.h"
+#include "analyzer_acq.h"
+#include "pq_core.h"
+#include "pq_json.h"
+
+namespace {
+
+int failures = 0;
+void expect(bool ok, const char *what) {
+  if (!ok) {
+    fprintf(stderr, "FALHOU: %s\n", what);
+    ++failures;
+  }
+}
+
+// Quadro de resposta de 24 bits como o ADS131M04 manda: STATUS, 4 canais, CRC.
+void adcFrame(uint16_t status, const int32_t data[4], uint8_t out[18]) {
+  memset(out, 0, 18);
+  out[0] = static_cast<uint8_t>(status >> 8);
+  out[1] = static_cast<uint8_t>(status & 0xFF);
+  for (int ch = 0; ch < 4; ++ch) {
+    const uint32_t v = static_cast<uint32_t>(data[ch]) & 0xFFFFFFu;
+    uint8_t *p = out + 3 * (1 + ch);
+    p[0] = static_cast<uint8_t>(v >> 16);
+    p[1] = static_cast<uint8_t>(v >> 8);
+    p[2] = static_cast<uint8_t>(v);
+  }
+  const uint16_t crc = ads131m::crc16(out, 15);
+  out[15] = static_cast<uint8_t>(crc >> 8);
+  out[16] = static_cast<uint8_t>(crc & 0xFF);
+}
+
+int unit() {
+  using namespace ads131m;
+  const uint8_t vector[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+  expect(crc16(vector, 9) == 0x29B1, "CRC-16/CCITT-FALSE de \"123456789\" = 0x29B1");
+  expect(wreg(kRegMode, 1) == 0x6100, "WREG MODE = 0x6100");
+  expect(wreg(kRegClock, 1) == 0x6180, "WREG CLOCK = 0x6180");
+  expect(wreg(kRegGain, 1) == 0x6200, "WREG GAIN = 0x6200");
+  expect(wregAck(kRegClock, 1) == 0x4180, "resposta ao WREG CLOCK = 0x4180");
+  expect(rreg(kRegId, 1) == 0xA000, "RREG ID = 0xA000");
+  expect(rreg(kRegStatus, 2) == 0xA081, "RREG STATUS, 2 registradores = 0xA081");
+  expect(kMode24 == 0x0110, "MODE: 24 bits, timeout, CRC CCITT");
+  expect(clockReg(0x0F, Osr::k1024) == 0x0F0E, "CLOCK padrão de fábrica = 0x0F0E");
+  expect(clockReg(0x0F, Osr::k256) == 0x0F06, "CLOCK 4 canais, OSR 256, HR = 0x0F06");
+  expect(dataRateMilliHz(Osr::k256, 8192000) == 16000000, "OSR 256 a 8,192 MHz = 16 kSPS");
+  expect(gainCode(1) == 0 && gainCode(128) == 7 && gainCode(3) == -1, "códigos de ganho");
+  const unsigned gains[4] = {1, 2, 32, 128};
+  expect(gainReg(gains) == 0x7510, "GAIN com 1, 2, 32, 128 = 0x7510");
+
+  const uint16_t cmd[] = {wreg(kRegMode, 1), kMode24};
+  uint8_t frame[18];
+  expect(buildFrame(3, cmd, 2, 6, frame, sizeof frame) == 18, "quadro de 24 bits tem 18 bytes");
+  expect(frame[0] == 0x61 && frame[1] == 0x00 && frame[2] == 0 && frame[3] == 0x01 && frame[4] == 0x10 &&
+             frame[5] == 0,
+         "palavras de 24 bits alinhadas pelo MSB");
+
+  const int32_t data[4] = {8388607, -8388608, -1, 1};
+  uint8_t in[18];
+  adcFrame(0x050F, data, in);
+  Frame f;
+  expect(parseFrame(in, 3, f) && f.crcOk, "quadro de 24 bits com CRC certo");
+  expect(f.response == 0x050F, "resposta (STATUS)");
+  expect(f.data[0] == 8388607 && f.data[1] == -8388608 && f.data[2] == -1 && f.data[3] == 1,
+         "dados de 24 bits com sinal");
+  in[4] ^= 0x01;
+  expect(parseFrame(in, 3, f) && !f.crcOk, "CRC errado é detectado");
+
+  // combine: ordem dos canais e marcas.
+  const int32_t dv[4] = {100, 200, 300, 400}, di[4] = {-1, -2, -3, -4};
+  uint8_t fvb[18], fib[18];
+  adcFrame(0x050F, dv, fvb);
+  adcFrame(0x050F, di, fib);
+  Frame fv, fi;
+  parseFrame(fvb, 3, fv);
+  parseFrame(fib, 3, fi);
+  acq::Raw raw;
+  acq::Counters cnt{};
+  acq::combine(fi, fv, false, raw, cnt);
+  expect(raw.code[0] == 100 && raw.code[3] == 400 && raw.code[4] == -1 && raw.code[7] == -4 && raw.flags == 0,
+         "V1..VPE do ADC de tensão, I1..IN do de corrente");
+  adcFrame(0x0507, dv, fvb);  // DRDY3 = 0: o ADC de tensão não tinha dado novo
+  parseFrame(fvb, 3, fv);
+  acq::combine(fi, fv, false, raw, cnt);
+  expect(raw.flags == pq::kFlagAdc && cnt.notReadyV == 1, "ADC de tensão fora de sincronismo é marcado");
+  const int32_t big[4] = {acq::kOverrange, 0, 0, 0};
+  adcFrame(0x050F, big, fvb);
+  parseFrame(fvb, 3, fv);
+  acq::combine(fi, fv, true, raw, cnt);
+  expect(raw.flags == (pq::kFlagAdc | pq::kFlagOverrange) && cnt.overrange == 1, "fundo de escala e DRDY perdido");
+
+  // toVolts: 2^23 contagens = 1,2 V / ganho.
+  raw.code[0] = 4194304;
+  raw.code[4] = -4194304;
+  const uint8_t g[8] = {1, 1, 1, 1, 4, 4, 4, 4};
+  float volts[8];
+  acq::toVolts(raw, g, volts);
+  expect(fabsf(volts[0] - 0.6f) < 1e-6f && fabsf(volts[4] + 0.15f) < 1e-6f, "contagens para volts com o PGA");
+
+  // Fila: potência de 2, cheia, ordem e ocupação máxima.
+  static int storage[8];
+  acq::Ring<int> ring;
+  expect(!ring.begin(storage, 6), "capacidade que não é potência de 2 é recusada");
+  expect(ring.begin(storage, 8), "fila de 8");
+  bool ok = true;
+  for (int i = 0; i < 8; ++i) ok = ok && ring.push(i);
+  expect(ok && !ring.push(99) && ring.highWater() == 8, "fila cheia recusa e registra a ocupação");
+  int v = -1;
+  ok = true;
+  for (int i = 0; i < 8; ++i) ok = ok && ring.pop(v) && v == i;
+  expect(ok && !ring.pop(v), "fila devolve na ordem e esvazia");
+  for (int round = 0; round < 100; ++round) ok = ok && ring.push(round) && ring.pop(v) && v == round;
+  expect(ok, "índices dão a volta");
+
+  if (failures) return 1;
+  printf("ok unit\n");
+  return 0;
+}
+
+class Print : public pq::Listener {
+ public:
+  explicit Print(float fs) : fs_(fs) {}
+  void onWindow(const pq::Window &w) override { put(pqjson::window(w, line_, sizeof line_)); }
+  void onAggregate(const pq::Aggregate &a) override { put(pqjson::aggregate(a, line_, sizeof line_)); }
+  void onEvent(const pq::Event &e) override { put(pqjson::event(e, fs_, line_, sizeof line_)); }
+  void onFrequency(const pq::Frequency &f) override { put(pqjson::frequency(f, line_, sizeof line_)); }
+
+ private:
+  void put(size_t n) {
+    if (!n) {
+      fprintf(stderr, "linha JSON nao coube\n");
+      exit(2);
+    }
+    fwrite(line_, 1, n, stdout);
+  }
+  float fs_;
+  char line_[pqjson::kMaxLine];
+};
+
+int chain(int argc, char **argv) {
+  std::map<std::string, double> arg = {{"sec", 1.5}, {"vrms", 127}, {"irms", 50},     {"phi", 30},
+                                       {"pga_i", 1}, {"corrupt", -1}, {"vpeak_fs", 0}};
+  for (int i = 2; i < argc; ++i) {
+    const char *eq = strchr(argv[i], '=');
+    if (eq) arg[std::string((const char *)argv[i], eq)] = atof(eq + 1);
+  }
+  const double pi = 3.14159265358979323846, fs = 16000, f0 = 60;
+  const double vScale = 943.857, iScale = 148.148, lsb = 1.2 / 8388608.0;
+  const unsigned pgaI = static_cast<unsigned>(arg["pga_i"]);
+  pq::Config cfg;
+  cfg.fs = static_cast<float>(fs);
+  cfg.osr = 0;  // o simulador não aplica o sinc3 nem o RC: o teste é da cadeia, não do filtro
+  cfg.rcFc = 0;
+  for (unsigned c = 0; c < pq::kCh; ++c) cfg.cal[c].scale = static_cast<float>(c < pq::I1 ? vScale : iScale);
+  static float window[pq::kMaxWindow * pq::kCh];
+  static pq::Engine engine;
+  Print print(static_cast<float>(fs));
+  if (!engine.begin(cfg, window, pq::kMaxWindow, &print)) return 1;
+  static acq::Raw ringMem[64];
+  acq::Ring<acq::Raw> ring;
+  ring.begin(ringMem, 64);
+  const uint8_t gains[8] = {1, 1, 1, 1, (uint8_t)pgaI, (uint8_t)pgaI, (uint8_t)pgaI, (uint8_t)pgaI};
+  acq::Counters cnt{};
+
+  const long total = lround(arg["sec"] * fs), corruptAt = lround(arg["corrupt"] * fs);
+  const double phi = arg["phi"] * pi / 180;
+  for (long k = 0; k < total; ++k) {
+    const double a = 2 * pi * f0 * k / fs;
+    int32_t v[4], i[4];
+    for (int p = 0; p < 3; ++p) {
+      const double sh = -2 * pi / 3 * p;
+      double vv = sqrt(2.0) * arg["vrms"] * cos(a + sh) / vScale;
+      if (p == 0) vv += arg["vpeak_fs"] * 1.2 * cos(a);
+      v[p] = static_cast<int32_t>(lround(vv / lsb));
+      i[p] = static_cast<int32_t>(lround(sqrt(2.0) * arg["irms"] * cos(a + sh - phi) / iScale * pgaI / lsb));
+      for (int32_t *x : {&v[p], &i[p]}) {  // o ADC satura no fundo de escala
+        if (*x > acq::kCodeMax) *x = acq::kCodeMax;
+        if (*x < -acq::kCodeMax - 1) *x = -acq::kCodeMax - 1;
+      }
+    }
+    v[3] = static_cast<int32_t>(lround(2.0 / vScale * cos(a) / lsb));  // PE–N: 2 V de pico
+    i[3] = static_cast<int32_t>(lround(5.0 / iScale * pgaI * cos(3 * a) / lsb));  // IN: 5 A de pico, 3ª
+    uint8_t fvb[18], fib[18];
+    adcFrame(0x050F, v, fvb);
+    adcFrame(0x050F, i, fib);
+    if (k == corruptAt) fvb[5] ^= 0x40;
+    ads131m::Frame fv, fi;
+    ads131m::parseFrame(fvb, 3, fv);
+    ads131m::parseFrame(fib, 3, fi);
+    acq::Raw raw;
+    acq::combine(fi, fv, false, raw, cnt);
+    ring.push(raw);
+    acq::Raw out;
+    while (ring.pop(out)) {
+      float volts[pq::kCh];
+      acq::toVolts(out, gains, volts);
+      engine.push(volts, out.flags);
+    }
+  }
+  printf("{\"type\":\"counters\",\"crc_v\":%u,\"crc_i\":%u,\"overrange\":%u}\n", cnt.crcV, cnt.crcI, cnt.overrange);
+  return 0;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "unit") == 0) return unit();
+  if (argc >= 2 && strcmp(argv[1], "chain") == 0) return chain(argc, argv);
+  fprintf(stderr, "uso: acq_check unit | chain chave=valor...\n");
+  return 2;
+}

@@ -1,25 +1,64 @@
 # PRISMA ANALYZER — firmware do ESP32-S3
 
-**Estado:** compila no PlatformIO (`pio run`). O driver e o núcleo foram testados no PC com ADCs simulados ([tests/test_analyzer_firmware.py](../../tests/test_analyzer_firmware.py)). **Ainda não foi gravado num ESP32-S3 nem ligado à placa 02_medição**, que também ainda não foi fabricada.
+**Estado:** compila no PlatformIO (`pio run`, ambientes `analyzer` e `analyzer_psram`). A cadeia inteira foi testada no PC com ADCs simulados: quadros de 24 bits, fila, conversão, medição e saída JSON. Ver [tests/test_analyzer_firmware.py](../../tests/test_analyzer_firmware.py) e [tests/test_pq_core.py](../../tests/test_pq_core.py). **Ainda não foi gravado num ESP32-S3 nem ligado à placa 02_medição**, que também ainda não foi fabricada.
 
-O ESP32-S3 lê os dois ADS131M04 da placa [02_medição](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) e manda ao app PRISMA os **mesmos quadros v2 da DEMOEM** ([protocolo](../../docs/protocolo.md)): resumos `0x02`, rajadas `0x01` de 6 canais e respostas aos comandos INFO e RAJADA. O app reconhece o ANALYZER sem nenhuma mudança, pela USB ou pela rede.
+O ESP32-S3 lê os dois ADS131M04 da placa [02_medição](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) e **mede ele mesmo** as grandezas pelo método da IEC 61000-4-30 classe S. Os resultados saem pela USB e pela rede (TCP 3333) como linhas JSON. Essa saída é provisória, de bancada: o protocolo próprio do ANALYZER e o suporte no app são o próximo passo.
 
 ## Fluxo
 
 ```
-X1 8,192 MHz + ~SYNC ─┬─ ADS131M04 corrente (ia ib ic, IN) ──MISO_I──┐
-                      └─ isoladores ─ ADS131M04 tensão (L1 L2 L3, PE) ──MISO_V──┤
-                                                                     ESP32-S3
-   tarefa de aquisição (núcleo 1): a cada ~DRDY_I lê os dois ADCs ──► lib/analyzer_core
-   laço: resumos 0x02 + rajadas 0x01 + respostas 0x11 + estado JSON ──► USB CDC / TCP 3333
+X1 8,192 MHz + ~SYNC ─┬─ ADS131M04 corrente (I1 I2 I3 IN) ──MISO_I──────────┐
+                      └─ isoladores ─ ADS131M04 tensão (V1 V2 V3 PE) ─MISO_V─┤ ESP32-S3
+                                                                            │
+ núcleo 1 · aquisição (prioridade máxima): a cada ~DRDY_I lê os 2 quadros de 24 bits,
+            confere CRC e sincronismo, marca saturação ──► fila (lib/analyzer_acq)
+ núcleo 0 · processamento: fila ──► volts ──► pq::Engine (lib/pq_core) ──► linhas JSON
+ núcleo 1 · laço: linhas JSON + estado a cada 5 s ──► USB CDC / TCP 3333
 ```
 
 - **Amostragem simultânea:** os dois ADCs usam o mesmo clock e recebem o mesmo pulso ~SYNC depois da configuração. A cada ~DRDY do ADC de corrente, o ESP lê os dois quadros. Se o ADC de tensão não tiver dado novo, a amostra é marcada.
-- **Palavra de 16 bits:** o ADC entrega os 16 bits mais significativos (WLENGTH = 00). O quadro tem 12 bytes, e as amostras saem em binário deslocado (0x8000 = zero), como as contagens da DEMOEM.
-- **Taxa:** 8 kSPS (OSR 512) por padrão, com 133 amostras/ciclo a 60 Hz. Harmônicas até a 50ª (3 kHz) ficam abaixo de Nyquist. 16 kSPS (`ANALYZER_OSR=256`) só depois de medir `acq_max_us` em bancada: a leitura tem de caber em 62,5 µs.
-- **Janelas:** `firmware/include/prisma_meter.h`, o mesmo acumulador da DEMOEM. Fecham no cruzamento ascendente de L1 depois de ~1 s, então cobrem ciclos inteiros.
-- **Rajadas:** 4096 amostras × 6 canais (0,51 s a 8 kSPS) logo depois de cada janela. Alimentam osciloscópio, fasores e harmônicas. `RAJADA N` pelo app muda a frequência; 0 desliga.
-- **Canais extras:** PE–N e IN não cabem no protocolo v2 (máximo de 6 canais). O RMS AC deles, em contagens, sai na linha de estado (`vpe_rms_counts`, `in_rms_counts`) a cada 5 s. Para entrarem nos gráficos, o protocolo precisa de 8 canais (pendente).
+- **24 bits, 16 kSPS** (OSR 256). A leitura dos dois ADCs tem de caber em 62,5 µs: 18 bytes a 16 MHz (corrente) + 18 bytes a 8 MHz pelos isoladores (tensão). Confira `acq_max_us` em bancada. Se não couber, use `ANALYZER_OSR=512` (8 kSPS): o núcleo funciona igual, com 133 amostras por ciclo.
+- **Nada some em silêncio:** toda falha marca a janela em que aconteceu. Isso vale para CRC errado, ADC de tensão fora de sincronismo, DRDY perdido, fila cheia e saturação (≥ 98 % do fundo de escala). As marcas seguem para as agregações.
+
+## Núcleo de medição classe S (`lib/pq_core`)
+
+O ESP32-S3 mede pelo método da IEC 61000-4-30 classe S, com as metas de [docs/analyzer/especificacao-metrologica.md](../../docs/analyzer/especificacao-metrologica.md). Testes: [tests/test_pq_core.py](../../tests/test_pq_core.py).
+
+O que mede, a partir de 8 canais simultâneos em volts no pino do ADC:
+
+| Saída | Como |
+|---|---|
+| Janela base de 10 ciclos (50 Hz) ou 12 ciclos (60 Hz) | Contígua. Vai de cruzamento a cruzamento interpolado da tensão de referência (L1 passada por um passa-baixas de 2ª ordem). Integra pela regra do trapézio com as bordas fracionárias, então cobre exatamente os ciclos inteiros, sem o erro de ±1 amostra e sem reamostragem. |
+| RMS (com CC), CC, fase–fase | Somas ponderadas da janela, corrigidas raia a raia pela resposta do filtro. |
+| Harmônicas 1ª–50ª, THD | DFT nas frequências exatas da janela, subgrupos da IEC 61000-4-7. Cada raia é corrigida pelo sinc3 do ADS131M04, pelo polo RC da entrada e pelo atraso de fase do canal (calibração). |
+| P, Q1, S, energia | P = média de v·i com a mesma correção por raia; Q1 da fundamental; energia importada e exportada por fase. |
+| Desequilíbrio u2, u0 | Componentes simétricas das fundamentais (fase–fase em 3 fios). |
+| Eventos | Urms(1/2) de um ciclo a cada meio ciclo. Afundamento, elevação e interrupção com a regra polifásica e histerese. As janelas que tiveram evento saem marcadas (flagging). |
+| Frequência | A cada 10 s do relógio: ciclos inteiros ÷ duração deles. |
+| Agregação | 150/180 ciclos, 10 min e 2 h, alinhadas ao relógio (`epochMsAtSample0`), com as marcas propagadas. Intervalos incompletos saem como parciais. |
+| Sem tensão | Janelas de duração nominal, marcadas. Nenhuma amostra fica de fora: a sequência de janelas é contígua mesmo em interrupções. |
+
+Erro do algoritmo medido na bancada simulada, com sinc3, RC, offset e quantização de 24 bits modelados, entre 59,87 e 61,3 Hz:
+
+| Grandeza | Erro |
+|---|---|
+| RMS | < 0,002 % |
+| 5ª e 7ª harmônicas | < 0,02 % |
+| 49ª harmônica | < 0,2 % |
+| P e Q1, inclusive com 120 µs de atraso compensado | < 0,005 % |
+| Frequência de 10 s | < 1 mHz |
+
+São de 2 a 3 ordens de grandeza abaixo das metas: o orçamento de incerteza fica todo para o hardware.
+
+Recursos no ESP32-S3:
+
+| Recurso | Uso |
+|---|---|
+| Código | ~16 KB |
+| Estado (`pq::Engine`) | ~13 KB |
+| Buffer da janela | 4800 × 8 floats = 154 KB, na PSRAM |
+| Pilha de `push()` | ~4 KB (a tarefa de processamento tem 16 KB) |
+| Processamento por janela | DFT de 150 raias × 8 canais × ~3200 amostras, em float. O tempo real no ESP32-S3 sai em `proc_max_us` e ainda precisa ser medido. |
 
 ## Pinos (J10 da placa 02_medição → ESP32-S3 DevKitC-1)
 
@@ -38,60 +77,77 @@ X1 8,192 MHz + ~SYNC ─┬─ ADS131M04 corrente (ia ib ic, IN) ──MISO_I─
 
 Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM. O SPI passa pela matriz de GPIO, porque o MISO do periférico é trocado entre MISO_I e MISO_V a cada leitura.
 
-## Configuração (`platformio.ini`)
+## Configuração (`platformio.ini` / `build_flags`)
 
 | Flag | Padrão | Uso |
 |---|---|---|
-| `ANALYZER_OSR` | 512 | 128, 256, 512 ou 1024 → 32, 16, 8 ou 4 kSPS |
-| `ANALYZER_PGA_V` | 1 | ganho do ADC de tensão |
-| `ANALYZER_PGA_I` | 1 | ganho do ADC de corrente: TC = 1; Rogowski = 8 a 128 |
-| `ANALYZER_SPI_HZ_I` / `_V` | 8 MHz / 4 MHz | SCLK de cada ADC (o de tensão passa por isoladores) |
+| `ANALYZER_OSR` | 256 | 128, 256, 512 ou 1024 → 32, 16, 8 ou 4 kSPS |
+| `ANALYZER_PGA_V` / `ANALYZER_PGA_I` | 1 / 1 | ganho do PGA (tensão / corrente): TC = 1; Rogowski = 8 a 128 |
+| `ANALYZER_SPI_HZ_I` / `_V` | 16 MHz / 8 MHz | SCLK de cada ADC. Se o driver recusar (atraso dos isoladores), cai pela metade até aceitar. O valor usado sai em `spi_hz_*` |
 | `ANALYZER_ISO_DELAY_NS` | 150 | atraso de ida e volta pelos isoladores, compensado na leitura do MISO_V |
+| `ANALYZER_F_NOMINAL` | 60 | 50 → janela de 10 ciclos; 60 → 12 ciclos |
+| `ANALYZER_UDIN` | 127 | tensão declarada (fase–N; fase–fase em 3 fios): base dos eventos |
+| `ANALYZER_WIRING` | 4 | 1 = monofásico, 3 = trifásico 3 fios, 4 = trifásico 4 fios |
+| `ANALYZER_V_SCALE` | 943,857 | V na rede por V no pino (divisor 1,98 MΩ + 2,10 kΩ) |
+| `ANALYZER_I_SCALE` | 148,148 | A por V no pino (TC 100 A:50 mA, carga 27 Ω, ÷2) |
+| `ANALYZER_I_DELAY_US` | 0 | atraso de fase do sensor de corrente |
 
-Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arquivo, o firmware fala só pela USB.
+Escalas e atraso são **nominais e provisórios**: a calibração por canal, gravada no próprio aparelho, é um passo pendente. Ver a §8 da especificação.
 
-## Ganhos para o perfil de calibração do app
+**Ambientes:**
 
-Com palavra de 16 bits e ganho G, 1 contagem = 2,4 V / 65536 / G = 36,62 µV / G no pino do ADC.
+- `analyzer`: ESP32-S3 sem PSRAM. A janela (154 KB), uma fila de 1024 amostras (64 ms) e a saída ficam na RAM interna. Com Wi-Fi ligado a memória fica justa: confira `heap_free` e a mensagem "MEMORIA INSUFICIENTE".
+- `analyzer_psram`: módulos N8R8 / N16R8. A fila passa a 8192 amostras (0,5 s).
 
-| Entrada | Conta | Ganho aproximado |
+Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arquivo, o firmware fala só pela USB. Os comandos do host ainda são ignorados até o protocolo do ANALYZER existir.
+
+## Saída (linhas JSON, provisórias)
+
+| `type` | Quando | Conteúdo |
 |---|---|---|
-| Tensão (divisor 1,98 MΩ / 2,10 kΩ, ×943,9) | 36,62 µV × 943,9 | **0,03457 V/contagem** |
-| TC 100 A:50 mA com carga de 27 Ω (jumper fechado) e ÷2 | 1 A → 6,75 mV no ADC | **0,005425 A/contagem** |
-| TC de saída em tensão, X A por 1 V, com ÷2 | X A → 0,5 V | **X × 73,2 µA/contagem** (ex.: 30 A/1 V → 0,002197) |
+| `pq_window` | a cada 10/12 ciclos (~200 ms) | `v` e `i` (V1 V2 V3 PE / I1 I2 I3 IN, RMS), `vll`, `thd_v`, `thd_i`, `p`, `q1`, `s`, `u2`, `u0`, `hz`, `flags` |
+| `pq_agg` | 150/180 ciclos (3 s), 10 min, 2 h | o mesmo, agregado, mais `h_v` e `h_i`: harmônicas 1..50 (RMS) de cada fase |
+| `pq_event` | fim de um evento | `kind` (dip, swell, interruption), `duration_ms`, `extreme_pct` de Udin, canal |
+| `pq_freq` | a cada 10 s | frequência pelo método da norma |
+| `status` | a cada 5 s | diagnóstico, abaixo |
 
-Esses ganhos são nominais. A calibração do app com instrumento de referência corrige ganho, offset (≈ 32768) e atraso de fase (`delay_us`) de cada canal.
+`flags`: 1 = sem sincronismo, 2 = evento, 4 = falha de aquisição, 8 = saturação, 16 = intervalo parcial. Os campos `start` contam amostras desde a partida. O horário UTC entra com o relógio (pendente).
 
-## Linha de estado (JSON, a cada 5 s)
+## Linha de estado (a cada 5 s)
 
-Duas linhas `{"type":"status","source":"PRISMA-ANALYZER",...}`, mostradas na aba Hardware do app:
+`{"type":"status","source":"PRISMA-ANALYZER","message":...,"adc":{...}}`
 
-- `adc_id_i`, `adc_id_v`: registrador ID (0x24xx = 9216 a 9471). Com outro valor, a mensagem fica "ADC NAO RESPONDE".
-- `crc_err_i`, `crc_err_v`, `v_not_ready`: quadros com CRC errado e leituras em que o ADC de tensão não tinha dado novo (perdeu o sincronismo).
+- `message`: "ADC OK", "ADC NAO RESPONDE" ou "MEMORIA INSUFICIENTE".
+- `adc_id_i`, `adc_id_v`: registrador ID, de 0x2400 a 0x24FF (9216 a 9471) se o ADC responde.
+- `spi_hz_i`, `spi_hz_v`: frequência SPI aceita pelo driver.
+- `crc_err_i`, `crc_err_v`, `v_not_ready`, `overrange`: quadros com CRC errado, leituras sem dado novo no ADC de tensão e amostras saturadas.
 - `drdy_missed`, `drdy_timeouts`: ~DRDY perdidos (a leitura atrasou) e ausência de ~DRDY (sem clock, sem 3,3 V ou cabo solto).
-- `acq_max_us`: o maior tempo de leitura dos dois ADCs. Precisa ficar abaixo do período (125 µs a 8 kSPS).
-- `usb_drop_bytes`, `tcp_drop_bytes`, `windows_dropped`, `bursts_skipped`: perdas de saída.
+- `acq_max_us`: maior tempo de leitura dos dois ADCs nos últimos 5 s. Tem de ficar abaixo de 62,5 µs a 16 kSPS.
+- `ring`, `ring_high`, `ring_overflow`: tamanho da fila, maior ocupação e amostras perdidas por fila cheia.
+- `proc_max_us`: maior tempo de `pq::Engine::push` nos últimos 5 s, ou seja, o processamento de uma janela. Tem de ficar bem abaixo da duração de uma fila cheia.
+- `windows`, `flagged_windows`, `synced`: janelas, janelas marcadas e sincronismo com a rede.
+- `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída.
 
 ## Primeira ligação em bancada
 
-1. Grave o ESP **sem a placa 02**. O app deve receber a cada 5 s a linha de estado "ADC NAO RESPONDE" e nada mais.
-2. Ligue a placa 02 pelo J10, **sem nada nas entradas**. Confira `adc_id_*` = 0x24xx, `crc_err_*` = 0, `drdy_timeouts` parado e `acq_max_us` < 125. No app, os resumos devem chegar com RMS próximo de zero.
-3. Aplique um sinal de **baixa tensão** de gerador (ex.: 0,5 V pico, 60 Hz) diretamente num canal de corrente. Confira forma de onda, frequência e RMS no app.
+1. Grave o ESP **sem a placa 02** (`pio run -t upload`, monitor a 115200). Chega a linha de estado com "ADC NAO RESPONDE" a cada 5 s.
+2. Ligue a placa 02 pelo J10, **sem nada nas entradas**. Confira:
+   - `adc_id_*` = 0x24xx;
+   - `crc_err_*` = 0 e `drdy_timeouts` parado;
+   - `acq_max_us` < 62;
+   - `ring_overflow` = 0, e `proc_max_us` estável.
+
+   Saem `pq_window` marcadas com flag 1 (sem tensão), com RMS perto de zero, e um evento de interrupção aberto.
+3. Aplique um sinal de **baixa tensão** de gerador (ex.: 0,5 V de pico, 60 Hz) num canal de corrente. Confira RMS, `hz` e as harmônicas em `pq_agg`.
 4. Só depois de revisar a isolação (ver LEIAME da placa 02), teste as tensões, com transformador isolador e fonte limitada.
 
 ## Testes
 
-`tests/test_analyzer_firmware.py` compila `lib/ads131m`, `lib/analyzer_core` e `tests/analyzer/analyzer_check.cpp` com g++. O executável simula os quadros SPI dos dois ADCs com tensões e correntes senoidais. O teste decodifica a saída com o `StreamDecoder` do app e confere:
-
-- comandos e registradores do ADS131M04 contra o datasheet, e o CRC-16;
-- RMS, potência ativa e frequência dos resumos;
-- rajadas de 6 canais, com início no cruzamento de L1;
-- respostas a INFO e RAJADA;
-- linha de estado com os canais extras;
-- marcação da janela quando um quadro chega com CRC errado.
-
 ```bash
-uv run pytest tests/test_analyzer_firmware.py
-cd firmware/analyzer_esp32s3 && pio run            # compila
-pio run -t upload                                   # grava o ESP32-S3
+uv run pytest tests/test_analyzer_firmware.py tests/test_pq_core.py
+cd firmware/analyzer_esp32s3 && pio run            # compila os dois ambientes
+pio run -e analyzer_psram -t upload                 # grava (escolha o ambiente do seu módulo)
 ```
+
+- `test_analyzer_firmware.py` compila no PC `lib/ads131m`, `lib/analyzer_acq`, `lib/pq_core` e `tests/analyzer/acq_check.cpp`. Confere o driver (comandos, registradores, CRC), a fila, a conversão com o PGA e a cadeia completa com quadros de 24 bits: medições, marcas de CRC e de saturação, e as linhas JSON.
+- `test_pq_core.py` mede a exatidão do núcleo com sinais conhecidos que passam pelo modelo do filtro do ADC.
