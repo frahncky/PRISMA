@@ -124,7 +124,7 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 
 1. **Onde ficam os coeficientes:** no próprio medidor (flash do ESP32-S3, com CRC e número de série), não no app. O app só lê e exibe esses coeficientes.
 2. **Ganho, offset e fase de cada canal**, em pelo menos 3 pontos de amplitude (10 %, 100 % e 150 % Udin; 10 %, 50 % e 100 % FS na corrente) e 2 temperaturas (correção térmica).
-3. **Padrão de referência:** um calibrador de potência trifásico com incerteza ≤ ¼ da meta (≤ 0,05 % em tensão e corrente). Como alternativa, comparação com um analisador classe A calibrado, usando transformador isolador e variac.
+3. **Padrão de referência:** um calibrador de potência trifásico com incerteza ≤ ¼ da meta (≤ 0,05 % em tensão e corrente). Como alternativa, comparação com um analisador classe A calibrado, usando transformador isolador e variac. As três rotas (laboratório RBC, calibrador próprio, comparação) estão comparadas em [calibracao.md](calibracao.md).
 4. **Ensaio de validação**, seguindo a IEC 62586-2 nas grandezas acima:
    - Frequência, tensão, harmônicas, desequilíbrio, eventos e corrente.
    - Grandezas de influência: temperatura, tensão de alimentação, harmônicas presentes e desequilíbrio.
@@ -135,13 +135,15 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 
 **Placa 02 · medição**
 
-- [ ] Divisor de tensão: rede de filme fino HV com razão casada (TCR de razão ≤ 5 ppm/°C, VCR < 0,1 ppm/V, CAT III 600 V), substituindo os 6× 330 kΩ 1206.
-- [ ] Atenuadores e resistores de carga com TCR especificado (≤ 10/25 ppm/°C).
-- [ ] Sensor de temperatura junto aos ADCs e ao divisor.
-- [ ] Fonte de referência de precisão para o autoteste, chaveada num canal.
-- [ ] Identificação do sensor de corrente no conector (EEPROM 1-Wire ou resistor de código). O jack P2 deve ser trocado por um conector com mais pinos e travamento.
-- [ ] Isolação reforçada (isoladores reforçados, escoamento conforme IEC 61010 para CAT III 600 V) e bornes de segurança.
-- [ ] Roteamento analógico simétrico, longe do clock e do SPI (já listado no LEIAME).
+Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md) (ERC limpo; sem PCB nem protótipo). "Esquema" abaixo quer dizer projetado, ainda não fabricado.
+
+- [ ] Divisor de tensão. **Esquema:** 4 × 499 kΩ MELF 0207 filme fino de pulso + 2,10 kΩ 10 ppm/°C, com correção térmica pelo NTC. Falta escolher uma rede HV de razão casada (TCR de razão ≤ 5 ppm/°C) se houver peça.
+- [ ] Atenuadores e resistores de carga com TCR especificado. **Esquema:** sem atenuador nem carga na placa; a carga do TC fica no plugue e é calibrada com ele.
+- [ ] Sensor de temperatura junto aos ADCs e ao divisor. **Esquema:** NTC num canal de cada ADS131M08, razão-métrico à referência.
+- [ ] Fonte de referência de precisão para o autoteste. **Esquema:** ADR4525 num canal dedicado de cada ADC, medida o tempo todo, sem interromper a medição.
+- [ ] Identificação do sensor de corrente no conector. **Esquema:** M8 4 pinos com trava, EEPROM DS28E07 no plugue, DS2484 + TMUX1108 + PCA9536 no I2C; formato do registro definido.
+- [ ] Isolação reforçada. **Esquema:** ISOW7741 + ISO7762. Falta conferir o escoamento exigido pela IEC 61010-1 e, se preciso, usar encapsulamento extra-largo.
+- [ ] Roteamento analógico simétrico, longe do clock e do SPI (PCB da rev B).
 
 **Firmware (ESP32-S3)**
 
@@ -151,7 +153,8 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 - [x] Janelas 10/12 ciclos exatas, harmônicas IEC 61000-4-7, eventos Urms(1/2), frequência de 10 s, agregação com marcas (`lib/pq_core`, testado no PC e ligado ao `main.cpp`; falta medir o tempo no ESP32-S3).
 - [x] Coeficientes de calibração no aparelho: escala, offset e atraso por canal, Udin, f nominal e ligação na flash, com CRC, limites e identificação; alteração só pela USB; assistente no app (testado no PC; falta bancada).
 - [x] Autodiagnóstico da §7 no que não depende de hardware novo: calibração, relógio, aquisição, saturação e ligação.
-- [ ] Coeficientes do sensor de corrente pela identificação no conector; deriva pela referência interna e temperatura (rev B).
+- [ ] Coeficientes do sensor de corrente pela identificação no conector; deriva pela referência interna e temperatura (rev B: quadro de 10 palavras, dois SPI, calibração v3; ver REV_B.md).
+- [ ] Integrador digital para Rogowski passivo (vale também na rev A).
 - [x] Hora UTC pelo NTP ou pelo PC (USB), com fronteiras de 10 s, 10 min e 2 h no relógio e `utc` nas mensagens.
 - [ ] RTC com cristal de 32,768 kHz e bateria: hoje a hora se perde ao desligar e, sem NTP, deriva com o cristal X1 entre acertos.
 - [x] Protocolo próprio do ANALYZER ([protocolo.md](protocolo.md)), com 8 canais, grandezas agregadas, marcas, eventos e forma de onda sob demanda.

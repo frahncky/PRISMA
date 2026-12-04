@@ -2,6 +2,8 @@
 
 Placa de aquisição: amostra 4 tensões e 4 correntes ao mesmo tempo, em 24 bits, e entrega as amostras cruas ao ESP32-S3. Com isso o sistema calcula RMS, forma de onda instantânea, fasores, potências, energia e harmônicas (até a 50ª com 256 amostras/ciclo).
 
+**Rev B proposta** (esquema gerado, sem PCB): [REV_B.md](REV_B.md). Ela resolve as pendências de isolação, sensor de corrente e autoteste abaixo.
+
 Arquivos: [02_medição.kicad_sch](02_medição.kicad_sch) (ERC sem erros nem avisos) e [02_medição.pdf](02_medição.pdf). PCB em [02_medição.kicad_pcb](02_medição.kicad_pcb): rascunho roteado, DRC sem erros (ver "PCB" no fim).
 
 ## Arquitetura

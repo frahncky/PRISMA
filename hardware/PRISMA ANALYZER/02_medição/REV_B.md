@@ -1,0 +1,213 @@
+# PRISMA ANALYZER · 02 Medição — rev B (proposta)
+
+**Estado:** esquema proposto, 2026-12-04. ERC sem erros nem avisos (`kicad-cli`). Ainda não há PCB nem protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar.
+
+O esquema é gerado por [ferramentas/esquema_02b.py](../ferramentas/esquema_02b.py) em `ferramentas/saida/02_medição_revB/`. O esquema do projeto (rev A) **não** foi tocado:
+
+```powershell
+cd "hardware/PRISMA ANALYZER/ferramentas"
+python esquema_02b.py "saida/02_medição_revB/02_medição.kicad_sch"
+```
+
+A rev B leva a placa ao que a [especificação metrológica](../../../docs/analyzer/especificacao-metrologica.md) pede para a classe S com alta confiabilidade:
+- **A cadeia se autoverifica:** referência externa e temperatura medidas o tempo todo.
+- **O sensor de corrente é identificado:** os coeficientes vêm do próprio sensor.
+- **A isolação é reforçada:** serve para CAT III 600 V em campo.
+
+As decisões de sensor estão em [Decisões do usuário](#decisões-do-usuário).
+
+## O que muda em relação à rev A
+
+| Item | Rev A | Rev B | Por quê |
+|---|---|---|---|
+| ADCs | 2 × ADS131M04 (4 canais) | 2 × **ADS131M08** (8 canais), mesmo clock e ~SYNC | 4 canais livres por ADC para autoteste sem interromper a medição |
+| Canais 4–7 de cada ADC | — | 4 = referência ADR4525, 5 = NTC, 6–7 em curto | deriva de ganho, temperatura, offset e ruído medidos a cada amostra |
+| Divisor de tensão | 6 × 330 kΩ 1206 (TCR não especificado) | 4 × 499 kΩ **MELF 0207 filme fino** de pulso + 2,10 kΩ 0,1 % 10 ppm/°C | tensão de pulso, VCR e TCR especificados |
+| Filtro antialiasing | 1k + 1k / 10 nF (fc ≈ 3,9 kHz na tensão) | 470 + 470 / **2,2 nF** C0G (fc ≈ 24 kHz na tensão, 77 kHz na corrente) | harmônicas até a 50ª sem queda relevante; o RC vira um atraso fixo |
+| Entrada de corrente | jack P2, carga 27 Ω + jumper, ÷2 | **M8 4 pinos com trava**, só entrada em tensão, polarização 100k | sem jumper, sem secundário de TC aberto, sensor identificado |
+| Identificação do sensor | — | EEPROM 1-Wire DS28E07 no plugue; DS2484 + TMUX1108 + PCA9536 no I2C | razão, fase, classe e número de série vêm do sensor |
+| Isoladores | ADuM5402 + ADuM1400 (**básica**, 2,5 kV) | **ISOW7741** (isoPower + SPI) + **ISO7762** (clock, ~SYNC, ~DRDY), reforçados | CAT III 600 V em campo |
+| Interface com o ESP | J10 2×6, um SPI | J10 **2×8**: dois SPI independentes + I2C | ADS131M08 tem 10 palavras por amostra: em série não cabe no período |
+
+## Mapa de canais
+
+| Canal | U1 — tensão (isolado, GND_ISO) | U_I — corrente (sistema, GND) |
+|---|---|---|
+| 0–3 | L1–N, L2–N, L3–N, PE–N | IA, IB, IC, IN |
+| 4 | REF_V: ADR4525 ÷ 3 = 0,833 V | REF_I: ADR4525 ÷ 3 = 0,833 V |
+| 5 | NTC junto ao divisor HV | NTC junto às entradas de corrente |
+| 6, 7 | entradas em curto no AGND | entradas em curto no GND |
+
+Os canais 0–3 seguem a numeração atual do firmware e do protocolo. A ordem das 8 grandezas não muda; os canais 4–7 são novos e só de diagnóstico.
+
+## Tensão
+
+| Item | Valor |
+|---|---|
+| Divisor | 4 × 499 kΩ 0,1 % MELF 0207 (filme fino, pulso) + 2,10 kΩ 0,1 % 10 ppm/°C. Razão 951,5 : 1 |
+| Faixa | 600 V rms → 0,89 V pico; 120 % → 1,07 V pico (FS ±1,2 V, ganho 1) |
+| Dissipação | 0,18 W na cadeia a 600 V (45 mW por resistor) |
+| Pulso | 6 kV (CAT III 600 V) divididos por 4 resistores ≈ 1,5 kV cada; a série MELF escolhida tem que suportar **[conferir]** |
+| Filtro | 470 + 470 Ω / 2,2 nF C0G. Com a perna baixa (2,1 kΩ) em série, τ ≈ 6,7 µs e fc ≈ 24 kHz |
+
+**Por que o filtro mudou.** Na rev A a perna baixa do divisor somava 2,1 kΩ ao filtro e deixava fc perto de 3,9 kHz. Isso derruba a 50ª harmônica (2,5 kHz a 50 Hz; 3 kHz a 60 Hz) em vários por cento. Com fc ≈ 24 kHz:
+- A queda a 3 kHz é de 0,8 %.
+- Abaixo de 3 kHz o RC se comporta como um atraso constante de ≈ 6,7 µs. O `delay_us` da calibração já compensa esse atraso.
+- O sinc3 do ADS131M08, com modulador a 4,096 MHz, cuida do resto do antialiasing.
+
+**Carga do ADC.** A impedância de entrada do ADS131M08 (da ordem de 330 kΩ com ganho 1 **[conferir]**) fica em série com ≈ 3,0 kΩ. Isso dá ≈ 0,9 % de erro de ganho fixo, que a calibração absorve. A deriva térmica dessa impedância entra no orçamento como ≤ 0,01 % **[conferir]**.
+
+**Deriva do divisor.** A razão deriva com a diferença de TCR entre a cadeia de 499 kΩ (25 ppm/°C) e a perna baixa (10 ppm/°C): até 35 ppm/°C no pior caso, ou 0,07 % em 20 °C. Há dois caminhos para reduzir:
+1. **Compensar:** o NTC do canal 5 fica junto ao divisor, e o coeficiente medido na calibração em 2 temperaturas corrige a razão.
+2. **Trocar a peça:** usar uma rede HV de razão casada (TCR de razão ≤ 5 ppm/°C) quando houver peça definida **[conferir]**, como pede a especificação.
+
+O esquema já aceita os dois caminhos: os footprints MELF podem ser trocados pela rede.
+
+## Corrente
+
+**Decisão: a placa só recebe tensão.** Toda a configuração por canal vem do sensor:
+
+| Sensor | Como liga | Sinal típico | Ganho do PGA | Firmware |
+|---|---|---|---|---|
+| TC com saída em tensão (333 mV, 1 V) | direto | 333 mV rms a In | 1 ou 2 | razão e fase da EEPROM |
+| TC com saída em corrente (5 A, 1 A, mA) | **com a carga dentro do plugue** | o da carga | 1 | razão e fase da EEPROM; a carga faz parte do sensor calibrado |
+| Rogowski passivo | direto (bobina) | ≈ 50–100 µV/A a 50 Hz | 8–128 | **integração digital** e constante da EEPROM |
+| Rogowski com integrador | direto (saída do integrador) | 333 mV / 1 V a In | 1 ou 2 | como TC em tensão |
+
+Por que não há carga nem jumper na placa:
+- **Segurança.** Um TC de corrente desligado com a carga na placa fica com o secundário aberto, o que gera alta tensão. Com a carga no plugue, o secundário nunca abre.
+- **Metrologia.** A carga é calibrada junto com o TC, como um só sensor, e o erro da carga entra no certificado do sensor.
+- **Configuração.** O modo de cada canal é escolhido pelo sensor. Não sobra jumper para esquecer.
+
+Cada canal tem:
+- **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. O footprint no esquema é provisório (barra de pinos): trocar pelo do conector comprado.
+- **Supressores ESD9B5.0ST5G nos três pinos:** bidirecionais, com capacitância baixa **[conferir]**. TVS grandes (SMAJ) teriam capacitância de nF, que varia com a tensão e distorce o sinal de uma bobina.
+- **Polarização:** 100 kΩ por perna ao GND, que fixa o modo comum de um sensor flutuante. Com a fonte da bobina na faixa de 100–400 Ω, a carga de 200 kΩ diferencial vale 0,2 %, que a calibração absorve.
+- **Filtro:** 470 + 470 Ω 0,1 % / 2,2 nF C0G, com fc ≈ 77 kHz e τ ≈ 2 µs.
+
+### Integração do Rogowski (firmware, a fazer)
+
+A bobina entrega `v = M · di/dt`, e o firmware precisa reconstruir `i`:
+- **Valor eficaz e forma de onda.** Integrador trapezoidal em ponto flutuante com passa-altas de 1ª ordem em ≈ 0,5 Hz, para não acumular offset. Ganho e fase desse par na frequência fundamental são conhecidos e corrigidos em forma fechada (`scale` e `delay_us`).
+- **Harmônicas.** Na DFT de cada janela, cada raia h é dividida por `j·2π·h·f1` antes do grupamento IEC 61000-4-7. É exato por raia e não depende do passa-altas.
+- **Constante.** `M` vem da EEPROM em V/(A·Hz), ou em V/A a 50 Hz. A calibração do sistema (escala por canal) continua por cima, como hoje.
+
+### Identificação do sensor (EEPROM)
+
+Peças:
+- **No plugue:** DS28E07, com 1024 bits e ROM de 64 bits única. A ROM serve de número de série eletrônico.
+- **Na placa:**
+  - DS2484: mestre 1-Wire, I2C 0x18;
+  - TMUX1108: escolhe o conector (S1–S4);
+  - PCA9536: I2C 0x41, comanda A0–A2 e EN do multiplexador. O EN tem pull-down, então na partida nenhum conector fica ligado.
+
+O pulso de presença do 1-Wire diz se há sensor no conector.
+
+Registro gravado no sensor (128 bytes, little-endian, versão 1):
+
+| Bytes | Campo | Tipo | Nota |
+|---|---|---|---|
+| 0–3 | `"PRS"` + versão (1) | char[3] + u8 | |
+| 4 | tipo | u8 | 1 TC tensão, 2 TC corrente com carga, 3 Rogowski passivo, 4 Rogowski com integrador |
+| 5 | ganho do PGA recomendado | u8 | 1…128 |
+| 6–7 | frequência de referência | u16 | Hz (50 ou 60) para `M` e a fase |
+| 8–11 | razão | f32 | A por V no conector (TC) ou V/(A·Hz) (Rogowski passivo) |
+| 12–15 | atraso de fase | f32 | µs na frequência de referência (positivo = sensor atrasa) |
+| 16–19 | corrente nominal | f32 | A rms |
+| 20–23 | corrente máxima | f32 | A rms |
+| 24–25 | classe | u16 | em 0,01 % (50 = classe 0,5) |
+| 26–27 | reservado | | |
+| 28–43 | modelo | char[16] | |
+| 44–47 | data da calibração | u32 | UTC, s |
+| 48–63 | identificação do certificado | char[16] | |
+| 64–111 | correção por corrente (até 8 pontos) | 8 × {u16 % de In ×10, i16 erro de razão ppm ×10, i16 fase ns ×10} | opcional, pontos com % = 0 são vazios |
+| 112–123 | reservado | | |
+| 124–127 | CRC-32 dos bytes 0–123 | u32 | o mesmo CRC da calibração do aparelho |
+
+Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nesse caso:
+- o canal usa a calibração do aparelho;
+- o diagnóstico acusa o sensor não identificado;
+- o `pq_info` informa o canal fora da calibração.
+
+## Autoteste contínuo (canais 4–7)
+
+- **Referência (canal 4).** O ADR4525 (2,5 V, 0,02 %, 2 ppm/°C classe B **[conferir]**) passa por um divisor de razão casada (3 resistores iguais de uma rede de 4) e entrega 0,833 V. Na calibração o firmware grava a leitura `r_cal` desse canal. Em operação, depois de um filtro de minutos, calcula `g = r_cal / r`. O que `g` mostra:
+  - a deriva da referência interna e do ganho do ADC, que vale para os canais 0–3 do mesmo ADC no ganho 1;
+  - com |g − 1| > 0,05 %, um aviso; com > 0,2 %, uma falha de diagnóstico, porque a referência externa ou o ADC está fora;
+  - a correção é aplicada só depois de validada em bancada: primeiro registrar, depois corrigir.
+- **Temperatura (canal 5).** O NTC de 10 kΩ (B 3435) vai com 47 kΩ 0,1 % a partir da mesma referência, então a medida é razão-métrica e não depende da deriva da referência. A leitura é 0,44 V a 25 °C e fica abaixo de 1,2 V acima de −10 °C. Ela serve para três coisas:
+  - corrigir o TCR do divisor;
+  - registrar a temperatura em cada intervalo;
+  - indicar quando a calibração é usada fora da faixa de temperatura em que foi feita.
+- **Curto (canais 6 e 7).** Medem o offset e o ruído do ADC a cada janela. Ruído acima do normal indica placa contaminada, EMI ou ADC danificado.
+- **Comparação cruzada.** As duas referências (uma em cada domínio) e os dois NTCs têm que concordar. Se uma referência divergir, a falha é localizada no lado dela.
+
+## Barreira de isolação
+
+| Sinal | Isolador | Sentido |
+|---|---|---|
+| alimentação 3,3 V → VISO | ISOW7741 (isoPower) | → rede |
+| SCLK_V, MOSI_V, CS_V | ISOW7741 A, B, C | → rede |
+| MISO_V | ISOW7741 D | ← rede |
+| CLK 8,192 MHz, ~SYNC | ISO7762 A, B (C e D reservas, entradas no GND) | → rede |
+| ~DRDY_V | ISO7762 E (F reserva) | ← rede |
+
+- **Isolação reforçada.** Os dois isoladores são de isolação reforçada (família ISO77xx/ISOW77xx). O escoamento externo dos encapsulamentos SOIC-16W/20W é de ≈ 8 mm. Para CAT III 600 V, a IEC 61010-1 (com a 61010-2-030) pode exigir mais, da ordem de 8 mm de isolação e 8 a 12 mm de escoamento conforme o grupo do material **[conferir]**. Se 8 mm não bastar, usar as versões extra-largas (≈ 14,5 mm) e alargar a faixa na PCB.
+- **PCB.** A faixa sem cobre da rev A (6,8 mm) passa a ser no mínimo igual ao escoamento exigido, com a ranhura fresada no meio. As constantes `XB` e `BAR` de `placa_02.py` e `rota.py` mudam juntas.
+- **ISOW7741.** O VSEL em GND2 dá VISO de 3,3 V **[conferir]**. O EN/FLT tem pull-up e pode ser lido pelo ESP para detectar a falha do conversor isolado. A saída do isoPower passa por uma ferrite (EMI) antes do VISO. A potência disponível de 3,3 V para 3,3 V precisa cobrir o ADS131M08, o ADR4525 e o lado 2 do ISO7762, que somam menos de 25 mA **[conferir]**.
+- **EMI.** O conversor do ISOW chaveia em dezenas de MHz. É preciso seguir o leiaute do datasheet: capacitância de costura entre GND e GND_ISO pela PCB (camadas sobrepostas na barreira) e ferrites. Medir o ruído nos canais 6–7 em bancada.
+
+## Interface com o ESP32-S3 (J10, 2×8)
+
+| Pino | Sinal | Pino | Sinal |
+|---|---|---|---|
+| 1 | +3V3 (placa 01) | 2 | GND |
+| 3 | SCLK_I | 4 | SCLK_V |
+| 5 | MOSI_I | 6 | MOSI_V |
+| 7 | MISO_I | 8 | MISO_V |
+| 9 | ~CS_I | 10 | ~CS_V |
+| 11 | ~DRDY_I | 12 | ~DRDY_V |
+| 13 | ~SYNC/~RESET | 14 | SDA |
+| 15 | SCL | 16 | GND |
+
+- **Dois SPI.** O ADS131M08 manda 10 palavras de 24 bits por amostra (status, 8 canais, CRC), ou seja, 240 bits. A 8 MHz cada ADC leva 30 µs:
+  - em série, os dois somam ≈ 64 µs, mais que o período de 62,5 µs;
+  - com SPI2 e SPI3 do ESP32-S3 lendo em paralelo, ≈ 32 µs.
+- **I2C.** DS2484 (0x18) e PCA9536 (0x41), com pull-ups de 2,2 kΩ na placa 02.
+
+## Impacto no firmware
+
+1. `analyzer_acq`:
+   - quadro de 10 palavras;
+   - dois hosts SPI com transação simultânea;
+   - canais 4–7 de cada ADC num bloco de diagnóstico, fora do anel principal.
+2. Novo `sensor_id`: varredura 1-Wire na partida e a cada 2 s, leitura e validação do registro, evento quando o sensor é trocado.
+3. Calibração v3:
+   - `r_cal` de cada referência;
+   - temperatura da calibração;
+   - coeficiente térmico do divisor;
+   - a ROM de cada sensor usado na calibração (calibrar com um sensor e medir com outro vira diagnóstico).
+4. Integrador do Rogowski (tipo 3).
+5. `pq_info`: temperaturas, `g` das referências, ruído dos canais em curto, sensores identificados.
+
+Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a identificação pode ser simulada no app.
+
+## Decisões do usuário
+
+- **Sensor de corrente:** TC classe 0,5 **e** Rogowski classe 1. Entrada configurável por canal, identificação no conector (2026-12-04).
+- **Padrão de calibração:** ainda não definido. O projeto não depende dele; as rotas estão em [calibracao.md](../../../docs/analyzer/calibracao.md).
+
+## Pendências da rev B
+
+- [ ] Confirmar os itens **[conferir]**:
+  - REFIN sem uso no ADS131M08;
+  - impedância de entrada do ADS131M08;
+  - VSEL e potência do ISOW7741;
+  - capacitância do ESD9B5.0;
+  - pulso dos MELF;
+  - escoamento e isolação da IEC 61010-1 para CAT III 600 V.
+- [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
+- [ ] Escolher a rede casada de 4 resistores do divisor da referência (ex.: LT5400 ou ACAS AT) **[conferir]**.
+- [ ] PCB (`placa_02b.py`): barreira mais larga, monitores perto dos ADCs, NTC de tensão junto ao divisor, roteamento simétrico P/N.
+- [ ] Firmware: itens 1–5 acima.
+- [ ] RTC com bateria (fica na placa 01 ou no ESP; não está neste esquema).

@@ -27,6 +27,7 @@ python gerar_pcb.py 02                 # gera em saida/02_medição/ e mostra o 
 python gerar_pcb.py 01 --instalar      # gera e, com DRC limpo, substitui a PCB do projeto
 
 python esquema_01.py saida/01_alimentação.kicad_sch   # esquema da placa 01, do zero
+python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # proposta da rev B da placa 02
 ```
 
 `gerar_pcb.py` leva ~2 min (placa 02) ou ~5 min (placa 01), quase tudo no Freerouting. As etapas são:
@@ -49,6 +50,7 @@ python esquema_01.py saida/01_alimentação.kicad_sch   # esquema da placa 01, d
 | `kicad_env.py` | — | caminhos do KiCad e do Freerouting |
 | `sch_lib.py` | Python | símbolos das bibliotecas do KiCad, fios, rótulos, GND, PWR_FLAG e escrita do `.kicad_sch` |
 | `esquema_01.py`, `esquema_02.py` | Python | o desenho de cada esquema (blocos, valores, ligações) |
+| `esquema_02b.py` | Python | rev B proposta da placa 02 ([REV_B.md](../02_medição/REV_B.md)); ainda sem `placa_02b.py` |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
 | `placa_01.py`, `placa_02.py` | Python do KiCad | montagem e posicionamento de cada placa |
 | `rota.py` | Python do KiCad | importa a rota e enche o GND externo |
