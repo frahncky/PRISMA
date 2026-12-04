@@ -1,0 +1,264 @@
+"""Autodiagnóstico do PRISMA ANALYZER (especificação metrológica, §7), no app.
+
+Junta o que o aparelho informa (``pq_info``, ``pq_config``, ``pq_window`` e a linha
+de estado) e aponta o que deixa a medição duvidosa:
+
+- calibração: ausente, em outro ganho, sem data, vencida ou perto de vencer;
+- relógio não acertado;
+- aquisição: CRC, DRDY, confirmação de ganho, fila e saída perdendo dados, tempo
+  de leitura perto do limite;
+- ligação: fase ausente, sequência invertida, sensor de corrente invertido ou na
+  fase errada, soma das correntes diferente do neutro, tensão neutro–terra alta e
+  saturação.
+
+Os achados de ligação só aparecem depois de ``CONFIRM`` janelas seguidas e só somem
+depois de ``CONFIRM`` janelas sem eles: uma janela de transitório não pisca na tela.
+"""
+from __future__ import annotations
+
+import cmath
+from dataclasses import dataclass
+import math
+
+from .analyzer import (CHANNELS, FLAG_NO_SYNC, FLAG_OVERRANGE, AnalyzerConfig, AnalyzerInfo, AnalyzerWindow)
+
+ERROR, WARNING, INFO = "erro", "aviso", "info"
+LEVEL_ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
+
+CONFIRM = 5                      # janelas seguidas para um achado de ligação aparecer ou sumir
+CAL_VALID_DAYS = 365             # validade da calibração (§7: ex.: 12 meses)
+CAL_NOTICE_DAYS = 30             # aviso antes de vencer
+VOLTAGE_PRESENT = 0.10           # fração de Udin: abaixo disso a fase está ausente
+CURRENT_PRESENT = 0.01           # fração do fundo de escala: abaixo disso, sem corrente para julgar ângulo
+CURRENT_FLOOR_A = 0.05           # sem fundo de escala informado
+NEUTRAL_EARTH_V = 10.0           # tensão PE–N acima disso é suspeita
+NEUTRAL_MISMATCH = 0.10          # |I1+I2+I3 ∓ IN| acima de 10 % da maior corrente
+ACQ_LIMIT = 0.8                  # leitura acima de 80 % do período de amostragem
+DAY_MS = 86_400_000
+
+
+@dataclass(frozen=True)
+class Finding:
+    level: str
+    code: str   # identificador estável (para histerese e testes)
+    text: str
+
+    def line(self) -> str:
+        return f"[{self.level}] {self.text}"
+
+
+def _angle(z: complex) -> float:
+    return math.degrees(cmath.phase(z))
+
+
+def _wrap(deg: float) -> float:
+    return (deg + 180.0) % 360.0 - 180.0
+
+
+class AnalyzerDiagnostics:
+    def __init__(self) -> None:
+        self.info: AnalyzerInfo | None = None
+        self.config: AnalyzerConfig | None = None
+        self._static: dict[str, Finding] = {}    # calibração, relógio (valem até a próxima mensagem)
+        self._status: dict[str, Finding] = {}    # da última linha de estado
+        self._last_status: dict | None = None
+        self._streak: dict[str, int] = {}        # ligação: janelas seguidas com (>0) ou sem (<0) o achado
+        self._wiring: dict[str, Finding] = {}    # confirmados
+        self._candidates: dict[str, Finding] = {}
+        self._reported: dict[str, Finding] = {}  # o que changes() já entregou
+
+    # ---------- entradas ----------
+
+    def update_info(self, info: AnalyzerInfo, now_ms: float) -> None:
+        self.info = info
+        self._recheck_static(now_ms)
+
+    def update_config(self, config: AnalyzerConfig, now_ms: float) -> None:
+        self.config = config
+        self._recheck_static(now_ms)
+
+    def update_status(self, adc: dict, fs: float | None = None) -> None:
+        """Contadores da linha de estado: o que subiu desde a anterior é problema novo."""
+        previous, self._last_status = self._last_status, dict(adc)
+        found: dict[str, Finding] = {}
+
+        def rose(key: str) -> float:
+            now = float(adc.get(key, 0) or 0)
+            before = float(previous.get(key, 0) or 0) if previous else 0.0
+            return now - before if now >= before else now  # contador zerado: o aparelho reiniciou
+
+        checks = (
+            ("crc", ERROR, rose("crc_err_i") + rose("crc_err_v"), "quadros SPI com CRC errado"),
+            ("drdy", ERROR, rose("drdy_timeouts"), "ADC sem ~DRDY (clock, alimentação ou cabo)"),
+            ("sync", ERROR, rose("v_not_ready"), "ADC de tensão fora de sincronismo"),
+            ("gain", ERROR, rose("gain_err"), "troca de faixa sem confirmação do ADC: ganho incerto"),
+            ("missed", WARNING, rose("drdy_missed"), "amostras perdidas na leitura (DRDY atrasado)"),
+            ("ring", WARNING, rose("ring_overflow"), "fila cheia: o processamento não acompanhou"),
+            ("out", WARNING, rose("out_drop_lines") + rose("usb_drop_bytes") + rose("tcp_drop_bytes"),
+             "saída descartou dados (host lento ou desconectado)"),
+        )
+        for code, level, count, text in checks:
+            if previous is not None and count > 0:
+                found[f"status.{code}"] = Finding(level, f"status.{code}", f"{text}: {count:g} desde o último estado")
+        if fs and adc.get("acq_max_us"):
+            period_us = 1e6 / fs
+            if float(adc["acq_max_us"]) > ACQ_LIMIT * period_us:
+                found["status.acq_time"] = Finding(
+                    WARNING, "status.acq_time",
+                    f"leitura dos ADCs levou {float(adc['acq_max_us']):.0f} µs de {period_us:.1f} µs por amostra: "
+                    "perto do limite (considere OSR 512)")
+        if adc.get("synced") == 0:
+            found["status.nosync"] = Finding(WARNING, "status.nosync", "sem sincronismo com a tensão de referência (V1)")
+        self._status = found
+
+    def update_window(self, w: AnalyzerWindow) -> None:
+        present = self._wiring_checks(w)
+        for code in set(self._streak) | set(present):
+            if code in present:
+                self._streak[code] = max(self._streak.get(code, 0), 0) + 1
+                self._candidates[code] = present[code]
+                if self._streak[code] >= CONFIRM:
+                    self._wiring[code] = present[code]  # texto atualizado com os valores da janela
+            else:
+                self._streak[code] = min(self._streak.get(code, 0), 0) - 1
+                if self._streak[code] <= -CONFIRM:
+                    self._wiring.pop(code, None)
+                    self._candidates.pop(code, None)
+                    del self._streak[code]
+
+    # ---------- saídas ----------
+
+    def findings(self) -> list[Finding]:
+        items = list(self._static.values()) + list(self._status.values()) + list(self._wiring.values())
+        return sorted(items, key=lambda f: (LEVEL_ORDER[f.level], f.code))
+
+    def changes(self) -> tuple[list[Finding], list[Finding]]:
+        """(novos, resolvidos) desde a última chamada, por código."""
+        now = {f.code: f for f in self.findings()}
+        new = [f for code, f in now.items() if code not in self._reported]
+        gone = [f for code, f in self._reported.items() if code not in now]
+        self._reported = now
+        return sorted(new, key=lambda f: (LEVEL_ORDER[f.level], f.code)), gone
+
+    def worst(self) -> str | None:
+        items = self.findings()
+        return items[0].level if items else None
+
+    # ---------- regras ----------
+
+    def _recheck_static(self, now_ms: float) -> None:
+        found: dict[str, Finding] = {}
+        info, config = self.info, self.config
+        if info is not None:
+            if info.clock == "none":
+                found["clock"] = Finding(INFO, "clock", "hora do aparelho não acertada: médias de 10 min e 2 h "
+                                                        "contadas a partir da partida, sem hora UTC")
+        if config is not None:
+            mismatch = config.gain_mismatch()
+            if not config.cal_id and not (info and info.calibrated):
+                found["cal.none"] = Finding(WARNING, "cal.none", "aparelho sem calibração gravada: valores pelas "
+                                                                 "escalas nominais")
+            elif config.cal_utc_ms <= 0:
+                found["cal.date"] = Finding(WARNING, "cal.date", "calibração gravada sem data (relógio não acertado "
+                                                                 "na gravação): validade desconhecida")
+            else:
+                age = (now_ms - config.cal_utc_ms) / DAY_MS
+                left = CAL_VALID_DAYS - age
+                if left < 0:
+                    found["cal.expired"] = Finding(WARNING, "cal.expired",
+                                                   f"calibração {config.cal_id} vencida há {-left:.0f} dias")
+                elif left < CAL_NOTICE_DAYS:
+                    found["cal.expiring"] = Finding(INFO, "cal.expiring",
+                                                    f"calibração {config.cal_id} vence em {left:.0f} dias")
+            if mismatch:
+                names = ", ".join(CHANNELS[c] for c in mismatch)
+                found["cal.gain"] = Finding(WARNING, "cal.gain", f"{names} fora do ganho em que foram calibrados: "
+                                                                 "recalibre esses canais")
+            if not config.saved:
+                found["cal.unsaved"] = Finding(INFO, "cal.unsaved", "calibração alterada e não gravada: volta à "
+                                                                    "gravada se o aparelho reiniciar")
+        self._static = found
+
+    def _current_floor(self, ch: int) -> float:
+        if self.config is not None and self.config.range:
+            return CURRENT_PRESENT * self.config.range[ch]
+        return CURRENT_FLOOR_A
+
+    def _wiring_checks(self, w: AnalyzerWindow) -> dict[str, Finding]:
+        out: dict[str, Finding] = {}
+
+        def add(level: str, code: str, text: str) -> None:
+            out[code] = Finding(level, code, text)
+
+        if w.flags & FLAG_OVERRANGE:
+            add(ERROR, "wire.overrange", "saturação: algum canal passou de 98 % do fundo de escala (reduza o ganho "
+                                         "ou confira o sensor)")
+        wiring = self.info.wiring if self.info else "4w"
+        udin = self.info.udin if self.info else max(w.v[:3])
+        phases = 1 if wiring == "1p" else 3
+        # Em 3 fios, Udin é fase–fase; os canais V medem contra o ponto comum (≈ Udin/√3).
+        v_ref = udin / math.sqrt(3) if wiring == "3w" else udin
+        has_v = [w.v[k] > VOLTAGE_PRESENT * v_ref for k in range(phases)]
+        for k in range(phases):
+            if not has_v[k] and any(has_v):
+                add(ERROR, f"wire.v{k + 1}", f"tensão V{k + 1} ausente ({w.v[k]:.1f} V): fase desligada ou ponta solta")
+        if not any(has_v) or w.flags & FLAG_NO_SYNC:
+            return out  # sem tensão não há referência para o resto
+        if phases == 3 and all(has_v):
+            a12 = _wrap(_angle(w.fund[1] / w.fund[0]))
+            a13 = _wrap(_angle(w.fund[2] / w.fund[0]))
+            if abs(a12 - 120) < 30 and abs(a13 + 120) < 30:
+                add(WARNING, "wire.sequence", "sequência de fases invertida (V1-V3-V2): troque duas fases das "
+                                              "pontas de tensão, ou confirme que a rede é assim")
+            elif not (abs(a12 + 120) < 30 and abs(a13 - 120) < 30):
+                add(WARNING, "wire.angles", f"ângulos entre as tensões fora de 120° (V2 {a12:.0f}°, V3 {a13:.0f}°): "
+                                            "ponta de tensão trocada com neutro ou rede muito desequilibrada")
+        if wiring in ("4w", "1p") and w.v[3] > NEUTRAL_EARTH_V:
+            add(WARNING, "wire.pe", f"tensão neutro–terra alta ({w.v[3]:.1f} V): neutro solto ou carga no neutro")
+        # Correntes: ângulo de cada corrente contra a tensão da mesma fase (positivo = atrasada).
+        angles: dict[int, float] = {}
+        for k in range(phases):
+            if has_v[k] and w.i[k] > self._current_floor(4 + k) and abs(w.fund[4 + k]) > 0:
+                angles[k] = _wrap(-_angle(w.fund[4 + k] / w.fund[k]))
+        if wiring == "3w":
+            return out  # em 3 fios as tensões são contra um ponto comum: o ângulo por fase não é o da carga
+        # Cada corrente contra as outras (que concordam entre si): ~180° = sensor invertido,
+        # ~120° = sensor em outra fase. Comparar entre fases não depende do fator de potência.
+        odd: set[int] = set()
+        for k, a in angles.items():
+            others = [angles[j] for j in angles if j != k]
+            if not others or max(abs(_wrap(x - others[0])) for x in others) > 30:
+                continue
+            ref = others[0] + sum(_wrap(x - others[0]) for x in others) / len(others)
+            off = _wrap(a - ref)
+            if abs(off) > 150:
+                odd.add(k)
+                add(ERROR, f"wire.i{k + 1}.reverse",
+                    f"I{k + 1} oposta às outras correntes ({off:.0f}°): sensor de corrente invertido "
+                    "(seta do TC ao contrário)")
+            elif abs(abs(off) - 120) < 30:
+                odd.add(k)
+                add(WARNING, f"wire.i{k + 1}.phase",
+                    f"I{k + 1} defasada {off:.0f}° das outras correntes: sensor provavelmente em outra fase")
+        normal = [a for k, a in angles.items() if k not in odd]
+        if (len(normal) >= 2 or (phases == 1 and normal)) and all(abs(a) > 90 for a in normal):
+            add(INFO, "wire.export", "potência ativa negativa em todas as fases: geração/exportação, ou "
+                                     "sensor(es) de corrente invertido(s)")
+        if wiring == "4w":
+            total = sum(w.fund[4 + k] for k in range(3))
+            neutral = w.fund[7]
+            biggest = max(w.i[:3])
+            floor = self._current_floor(7)
+            if biggest > self._current_floor(4):
+                mismatch = min(abs(total - neutral), abs(total + neutral))  # o sentido do sensor de neutro varia
+                if w.i[3] > floor and mismatch > NEUTRAL_MISMATCH * biggest:
+                    add(WARNING, "wire.neutral",
+                        f"I1+I2+I3 = {abs(total):.3g} A e IN mede {abs(neutral):.3g} A (fundamental): sensor de "
+                        "neutro ou de fase com escala, sentido ou posição errados")
+                elif w.i[3] <= floor and abs(total) > NEUTRAL_MISMATCH * biggest + floor:
+                    add(INFO, "wire.neutral_missing",
+                        f"corrente de neutro esperada {abs(total):.3g} A, mas IN mede ~0: sensor de neutro ausente?")
+        return out
+
+
+__all__ = ["AnalyzerDiagnostics", "CONFIRM", "ERROR", "Finding", "INFO", "WARNING"]

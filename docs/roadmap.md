@@ -89,6 +89,7 @@
 - [x] Protocolo `pq_*` e app: o app exibe o que o aparelho mede, com marcas, perdas e eventos
 - [x] Calibração guardada no aparelho (flash com CRC, só pela USB) e assistente no app; relógio UTC pelo NTP ou pelo PC
 - [ ] RTC com bateria
+- [x] Autodiagnóstico: calibração (validade, ganho), relógio, aquisição e ligação (fase ausente, sequência, TC invertido ou em outra fase, neutro, PE–N)
 - [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
 - [ ] Rev B da placa 02 (divisor de filme fino, temperatura, referência de autoteste, sensor de corrente definido)
 - [ ] Gravação no ESP32-S3 e medição dos tempos de aquisição e processamento

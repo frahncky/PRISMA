@@ -23,9 +23,10 @@ from prisma import __version__
 from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIMIT_UNBALANCE_PERCENT, MeterStats, SignalBuffer, analyze,
                                      sequence_components, three_phase, with_wiring, WIRINGS, WIRING_LABELS)
 from prisma.core.protocol import CMD_INFO, Sample
-from prisma.core.analyzer import (CHANNELS, GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
+from prisma.core.analyzer import (GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
                                   AnalyzerFrequency, AnalyzerInfo, AnalyzerWave, AnalyzerWindow,
                                   analyzer_measurement, command as analyzer_command, flag_text)
+from prisma.core.analyzer_diagnostics import AnalyzerDiagnostics
 from prisma.core.recording import CsvRecorder
 from prisma.core.link import link_label, network_address, network_url
 from prisma.core.serial_reader import SerialReader
@@ -126,6 +127,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._analyzer_asked = False
         self.analyzer_config: AnalyzerConfig | None = None
         self.analyzer_recent: deque[AnalyzerWindow] = deque(maxlen=50)  # ~10 s, para a calibração
+        self.analyzer_diag = AnalyzerDiagnostics()
         self._analyzer_time_sent: float | None = None  # relógio do PC no último acerto da hora do aparelho
         self.energy = self.stats.energy
         self.reader: SerialReader | None = None
@@ -183,6 +185,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         current_range = QAction("Faixa das correntes do PRISMA ANALYZER…", self)
         current_range.triggered.connect(lambda _=False: self.choose_analyzer_range())
         acquisition.addAction(current_range)
+        diagnosis = QAction("Diagnóstico do PRISMA ANALYZER…", self)
+        diagnosis.triggered.connect(lambda _=False: self.show_analyzer_diagnosis())
+        acquisition.addAction(diagnosis)
         self.record_label = QLabel("CSV: inativo")
         self.statusBar().addPermanentWidget(self.record_label)
 
@@ -721,7 +726,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         reader = self.reader
         self.reader.connected.connect(lambda: self._on_connected(port) if self.reader is reader else None)
         self.reader.sample_received.connect(lambda sample: self._on_sample(sample) if self.reader is reader else None)
-        self.reader.status_received.connect(lambda status: self._on_hardware_status(status) if self.reader is reader else None)
+        self.reader.status_received.connect(lambda status: self._on_status(status) if self.reader is reader else None)
         self.reader.block_received.connect(lambda block: self._on_block(block) if self.reader is reader else None)
         self.reader.summary_received.connect(lambda summary: self._on_summary(summary) if self.reader is reader else None)
         self.reader.reply_received.connect(lambda reply: self._on_command_reply(reply) if self.reader is reader else None)
@@ -732,6 +737,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._analyzer_time_sent = None
         self.analyzer_config = None
         self.analyzer_recent.clear()
+        self.analyzer_diag = AnalyzerDiagnostics()
         self.board_info = None
         self.reader.message.connect(self._log)
         self.reader.disconnected.connect(lambda: self._on_disconnected() if self.reader is reader else None)
@@ -926,6 +932,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
                           f"{item.f_nominal:.0f} Hz · Udin {item.udin:g} V · ligação {item.wiring} · "
                           f"medição no aparelho (IEC 61000-4-30 classe S) · {calibration} · {clock}.")
             self.analyzer_info = item
+            self.analyzer_diag.update_info(item, time.time() * 1000)
             self._set_analyzer_time(item)
         elif isinstance(item, AnalyzerWindow):
             self._on_analyzer_window(item)
@@ -943,18 +950,16 @@ class MainWindow(FeaturesMixin, QMainWindow):
         elif isinstance(item, AnalyzerFrequency):
             self.analyzer_frequency = item
         elif isinstance(item, AnalyzerConfig):
-            mismatch = item.gain_mismatch()
-            if mismatch and (self.analyzer_config is None or self.analyzer_config.gain_mismatch() != mismatch):
-                names = ", ".join(CHANNELS[c] for c in mismatch)
-                self._log(f"Atenção: {names} com ganho diferente do da calibração. A escala vale para o ganho "
-                          f"calibrado: recalibre esses canais (Aquisição → Calibrar o PRISMA ANALYZER…).")
             self.analyzer_config = item
+            self.analyzer_diag.update_config(item, time.time() * 1000)
         elif isinstance(item, AnalyzerAck):
             if not item.ok:
                 self._log(f"O aparelho recusou o comando {item.cmd or '(inválido)'}: {item.error}")
             elif item.cmd == "save":
                 self._log("Calibração gravada no aparelho.")
-        elif isinstance(item, AnalyzerWave):
+        if isinstance(item, (AnalyzerInfo, AnalyzerConfig, AnalyzerWindow)):
+            self._report_diagnosis()
+        if isinstance(item, AnalyzerWave):
             # Cada forma de onda começa no cruzamento de V1: o osciloscópio mostra a última.
             self.buffer.clear()
             for k, row in enumerate(item.values):
@@ -1000,6 +1005,27 @@ class MainWindow(FeaturesMixin, QMainWindow):
                   f"{dialog.proposal.windows} janelas.")
         return True
 
+    def _on_status(self, status) -> None:
+        self._on_hardware_status(status)
+        if "proc_max_us" in status.adc:  # linha de estado do PRISMA ANALYZER
+            fs = self.analyzer_info.fs if self.analyzer_info else None
+            self.analyzer_diag.update_status(status.adc, fs)
+            self._report_diagnosis()
+
+    def _report_diagnosis(self) -> None:
+        new, gone = self.analyzer_diag.changes()
+        for finding in new:
+            self._log(f"Diagnóstico {finding.level}: {finding.text}.")
+        for finding in gone:
+            self._log(f"Diagnóstico resolvido: {finding.text}.")
+
+    def show_analyzer_diagnosis(self) -> str:
+        items = self.analyzer_diag.findings()
+        text = ("\n".join(f.line() for f in items) if items else
+                "Nenhum problema encontrado na calibração, no relógio, na aquisição e na ligação.")
+        QMessageBox.information(self, "Diagnóstico do PRISMA ANALYZER", text)
+        return text
+
     def choose_analyzer_range(self, choose=None) -> int | None:
         """Ganho do PGA das correntes (I1–IN): a faixa de medição. Só pela USB; a troca não para a leitura."""
         config = self.analyzer_config
@@ -1034,6 +1060,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._analyzer_seq = window.seq
         self.analyzer_window = window
         self.analyzer_recent.append(window)
+        self.analyzer_diag.update_window(window)
         self._analyzer_clock = self._clock()
         if self._analyzer_t is None:
             self._analyzer_t = self._analyzer_clock
@@ -1045,6 +1072,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         problems = [flag_text(window.flags)] if window.flags else []
         if self.summaries_lost:
             problems.append(f"{self.summaries_lost} janela(s) perdida(s)")
+        diagnosis = [f for f in self.analyzer_diag.findings() if f.level != "info"]
+        if diagnosis:
+            problems.append(f"{len(diagnosis)} diagnóstico(s): {diagnosis[0].text}")
         self.continuous_label.setText(
             f"<b>PRISMA ANALYZER</b> · janela {window.seq}: {window.cycles} ciclos ({window.duration_s:.4f} s) · "
             f"f = {window.frequency_hz:.3f} Hz · RMS {values}"

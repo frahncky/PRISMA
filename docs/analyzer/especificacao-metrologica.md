@@ -116,6 +116,9 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 | Saturação | amostra no fundo de escala | marca a janela, sobe a faixa (corrente) |
 | Validade da calibração | data e identificação do último ensaio no aparelho | aviso de calibração vencida (ex.: 12 meses) |
 | Relógio | estado do NTP/GPS e deriva do RTC | marca de tempo como "não sincronizado" |
+| Ligação | fasores fundamentais de cada janela: fase ausente, sequência, corrente oposta (~180°) ou deslocada (~120°) das outras, soma I1+I2+I3 contra IN, tensão PE–N | aviso com a causa provável, depois de 5 janelas seguidas |
+
+**Implementado no app** (`prisma.core.analyzer_diagnostics`, menu Aquisição → Diagnóstico do PRISMA ANALYZER): validade da calibração (ausente, sem data, vencida em 12 meses, aviso 30 dias antes, ganho diferente do calibrado, não gravada), relógio, contadores da linha de estado (CRC, DRDY, sincronismo, confirmação de ganho, fila, saída, tempo de leitura acima de 80 % do período), saturação e ligação. Os achados de ligação têm histerese de 5 janelas. Dependem da rev B: deriva de ganho pela referência interna e temperatura.
 
 ## 8. Calibração e rastreabilidade
 
@@ -147,7 +150,8 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 - Troca **automática** do PGA: descartada. Com 24 bits e ganho 1 a gama dinâmica já cobre de 1 % a 120 % do fundo de escala com ruído desprezível no RMS da janela. Cada troca suja 4 amostras no sinc3, e a troca automática exigiria calibração em todos os ganhos. Reavaliar só se um sensor exigir mais de 40 dB de faixa.
 - [x] Janelas 10/12 ciclos exatas, harmônicas IEC 61000-4-7, eventos Urms(1/2), frequência de 10 s, agregação com marcas (`lib/pq_core`, testado no PC e ligado ao `main.cpp`; falta medir o tempo no ESP32-S3).
 - [x] Coeficientes de calibração no aparelho: escala, offset e atraso por canal, Udin, f nominal e ligação na flash, com CRC, limites e identificação; alteração só pela USB; assistente no app (testado no PC; falta bancada).
-- [ ] Coeficientes do sensor de corrente pela identificação no conector; autodiagnóstico da §7.
+- [x] Autodiagnóstico da §7 no que não depende de hardware novo: calibração, relógio, aquisição, saturação e ligação.
+- [ ] Coeficientes do sensor de corrente pela identificação no conector; deriva pela referência interna e temperatura (rev B).
 - [x] Hora UTC pelo NTP ou pelo PC (USB), com fronteiras de 10 s, 10 min e 2 h no relógio e `utc` nas mensagens.
 - [ ] RTC com cristal de 32,768 kHz e bateria: hoje a hora se perde ao desligar e, sem NTP, deriva com o cristal X1 entre acertos.
 - [x] Protocolo próprio do ANALYZER ([protocolo.md](protocolo.md)), com 8 canais, grandezas agregadas, marcas, eventos e forma de onda sob demanda.

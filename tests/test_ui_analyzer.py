@@ -226,7 +226,7 @@ def test_aviso_de_ganho_diferente_do_calibrado(window):
     window.reader = FakeReader()
     window._on_analyzer(replace(CONFIG_PGA, pga=(1,) * 4 + (8,) * 4))
     text = window.console.toPlainText()
-    assert "I1, I2, I3, IN com ganho diferente do da calibração" in text
+    assert "I1, I2, I3, IN fora do ganho em que foram calibrados" in text
     assert replace(CONFIG_PGA, pga=(1,) * 4 + (8,) * 4).range_at(4, 1) == pytest.approx(125.7 * 8)
 
 
@@ -235,3 +235,35 @@ def test_referencia_acima_do_fundo_de_escala_e_recusada():
     config = replace(CONFIG_PGA, range=(800.0,) * 4 + (40.0,) * 4)
     with pytest.raises(ValueError, match="fundo de escala"):
         propose_calibration([scaled_window(k) for k in range(12)], config, V, I)  # 50 A > 95 % de 40 A
+
+
+def test_diagnostico_de_ligacao_no_console_e_na_linha(window, monkeypatch):
+    from dataclasses import replace
+    from PySide6.QtWidgets import QMessageBox
+    window.reader = FakeReader()
+    window._on_analyzer(AnalyzerInfo("0.4.0", 1, 16000, 60, 127, "4w", 1, 1, "ntp", True, "C"))
+    w = scaled_window(0)
+    fund = list(w.fund)
+    fund[5] = -fund[5]                      # sensor de I2 invertido
+    bad = replace(w, fund=tuple(fund))
+    for k in range(6):
+        window._on_analyzer(replace(bad, seq=k))
+    assert "Diagnóstico erro: I2 oposta às outras correntes" in window.console.toPlainText()
+    assert "diagnóstico(s): I2 oposta às outras correntes" in window.continuous_label.text()
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: shown.append(a[2]))
+    assert "sensor de corrente invertido" in window.show_analyzer_diagnosis()
+    for k in range(6, 12):
+        window._on_analyzer(replace(w, seq=k))
+    assert "Diagnóstico resolvido: I2 oposta" in window.console.toPlainText()
+
+
+def test_linha_de_estado_alimenta_o_diagnostico(window):
+    from prisma.core.protocol import parse_message
+    window.reader = FakeReader()
+    window._on_analyzer(AnalyzerInfo("0.4.0", 1, 16000, 60, 127, "4w", 1, 1, "ntp", True, "C"))
+    base = ('{"type":"status","source":"PRISMA-ANALYZER","message":"ADC OK","adc":{"crc_err_i":0,"crc_err_v":%d,'
+            '"drdy_timeouts":0,"gain_err":0,"ring_overflow":0,"acq_max_us":30,"proc_max_us":20000,"synced":1}}')
+    window._on_status(parse_message(base % 0))
+    window._on_status(parse_message(base % 4))
+    assert "quadros SPI com CRC errado: 4 desde o último estado" in window.console.toPlainText()
