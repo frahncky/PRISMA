@@ -43,6 +43,32 @@ A nova visão do projeto é uma família de instrumentos independentes — **PRI
 
 Consulte o [catálogo da linha](docs/linha-produtos.md) e a [arquitetura de hardware do PRISMA ANALYZER para KiCad](cad/prisma-analyzer/README.md). A família está em fase de definição; conectividade, OTA, classe de precisão e conformidade só serão declaradas após implementação e ensaios.
 
+### PRISMA ANALYZER — conceito do equipamento
+
+<p align="center">
+  <img src="docs/images/prisma-analyzer-conceito.svg" alt="Conceito do PRISMA ANALYZER: instrumento industrial com painel frontal totalmente touchscreen e sem botões físicos" width="92%">
+  <br>
+  <sub>Conceito visual do equipamento · painel frontal integralmente touchscreen · sem botões físicos</sub>
+</p>
+
+O ANALYZER está sendo concebido como um instrumento dedicado, com interface operada exclusivamente pela tela. A referência atual considera:
+
+| Conjunto | Componentes / materiais previstos |
+| --- | --- |
+| Painel frontal | TFT de 5″, 800 × 480, touch capacitivo; vidro frontal |
+| Gabinete | Carcaça de material isolante de engenharia, com acabamento grafite; material e processo de fabricação ainda a definir |
+| Processamento | STM32H753IIT6, SDRAM externa x16 de 16 MB |
+| Medição | ADE9430, com três canais de tensão e até quatro canais de corrente |
+| Armazenamento | eMMC industrial, 16 GB inicial, com opção de 32 GB |
+| Comunicação | Ethernet 10/100, Wi-Fi e RS-485 isolado |
+| Construção eletrônica | Placas separadas para metrologia, CORE, HMI e alimentação |
+
+A tela concentrará navegação, configuração e visualização de medições, formas de onda, fasores, harmônicas, qualidade de energia, histórico e NILM. **Não há botões físicos no painel frontal.**
+
+> [!IMPORTANT]
+> A imagem é uma representação conceitual, não um render CAD nem uma especificação mecânica fechada. O display exato, material definitivo do gabinete, dimensões, conectores e solução de montagem serão definidos na etapa mecânica. A arquitetura eletrônica permanece em revisão e **não está liberada para fabricação**. Consulte a [especificação de hardware](cad/prisma-analyzer/README.md).
+
+
 > [!NOTE]
 > **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem placa. A DEMOEM já foi gravada e lida em bancada (CodeWarrior + PEmicro, telemetria via CH340). As leituras de ADC ainda são contagens brutas: a calibração metrológica está pendente. A primeira **interface de seis canais em KiCad (AFE-LV A0)** está disponível na [proposta de alteração #2](https://github.com/frahncky/PRISMA/pull/2), ainda sem liberação para fabricação.
 
