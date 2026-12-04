@@ -1,0 +1,165 @@
+# PRISMA ANALYZER · Especificação metrológica (classe S)
+
+**Estado:** rascunho 1, 2026-12-04. Define o alvo do produto e o que a rev B das placas, o firmware e a calibração precisam cumprir. Os valores marcados **[conferir]** vêm de memória das normas e precisam ser confirmados no texto oficial antes de qualquer declaração de conformidade.
+
+## 1. Alvo
+
+| Item | Decisão |
+|---|---|
+| Método de medição | **IEC 61000-4-30, classe S** |
+| Classe de produto e ensaios | IEC 62586-1 (PQI-S, portátil) e IEC 62586-2 (ensaios funcionais) |
+| Harmônicas | IEC 61000-4-7, classe II, até a 50ª ordem (a classe S pede no mínimo a 40ª [conferir]) |
+| Flicker | IEC 61000-4-15, classe F3 [conferir] |
+| Energia e potência | IEC 61557-12, objetivo PMD classe 0,5 (sem os sensores) |
+| Segurança | IEC 61010-1 e IEC 61010-2-030, **CAT III 600 V** (isolação reforçada) |
+| Sistemas | monofásico, bifásico, trifásico 3 ou 4 fios; Udin de 127 a 480 V |
+
+**Princípio de projeto:** o instrumento (placa de medição + firmware, **sem os sensores de corrente**) deve ficar com **pelo menos 2× de margem** sobre o limite da classe S em toda a faixa de temperatura de operação. A margem cobre envelhecimento, a incerteza do calibrador e as tolerâncias de produção.
+
+## 2. Requisitos por grandeza
+
+Os limites da norma são os da classe S. A coluna "Meta PRISMA" é o que o projeto persegue.
+
+| Grandeza | Faixa | Limite classe S | Meta PRISMA | Janela / agregação |
+|---|---|---|---|---|
+| Frequência | 42,5–69 Hz | ±50 mHz | ±10 mHz | 10 s (ciclos inteiros) |
+| Tensão RMS (fase–N e fase–fase) | 10–150 % Udin | ±0,5 % Udin | **±0,2 % Udin** | 10/12 ciclos → 150/180 ciclos → 10 min → 2 h |
+| Afundamento, elevação, interrupção | 0–150 % Udin | ±1 % Udin, duração ±2 ciclos [conferir] | ±0,5 % Udin, ±1 ciclo | Urms(1/2): 1 ciclo atualizado a cada ½ ciclo |
+| Desequilíbrio u2, u0 | 0,5–5 % | ±0,3 % [conferir] | ±0,15 % | 10/12 ciclos |
+| Harmônicas de tensão (2ª–50ª) | até 2× os níveis de compatibilidade classe 3 | IEC 61000-4-7 classe II | ±5 % da leitura (≥ 1 % Unom); ±0,05 % Unom abaixo | 10/12 ciclos, grupos e subgrupos |
+| THD de tensão | 0–30 % | derivado das harmônicas | ±0,3 % absoluto | 10/12 ciclos |
+| Corrente RMS (instrumento) | 1–120 % do fundo de escala do sensor | ±1 % FS [conferir] | ±0,2 % da leitura (10–120 % FS) | 10/12 ciclos |
+| Harmônicas de corrente | idem | IEC 61000-4-7 classe II | ±5 % da leitura (≥ 3 % FS) | 10/12 ciclos |
+| P, Q, S, FP | FP 0,5i–1–0,8c | — | P ±0,5 % (instrumento) | 10/12 ciclos |
+| Energia ativa | — | — | classe 0,5 (instrumento) | integração contínua |
+| Flicker Pst, Plt | 0,2–10 | F3 [conferir] | F3 | 10 min, 2 h |
+| Relógio | — | ±5 s / 24 h [conferir] | ±1 s / 24 h sem rede; ±20 ms com NTP/GPS | — |
+
+**Exigências de método da norma que o firmware tem de seguir:**
+
+- **Janela base de 10 ciclos (50 Hz) ou 12 ciclos (60 Hz)**, contígua, sem lacuna nem sobreposição. A agregação é feita a partir dela.
+- **Sincronismo da janela com a fundamental:** o desvio entre a duração da janela e os 10/12 ciclos reais deve ser no máximo ±0,03 % [conferir], ou o algoritmo usa reamostragem síncrona.
+- **Marcação (flagging):** toda agregação que contém um afundamento, elevação ou interrupção recebe a marca. A marca também vai para a frequência, a tensão, o desequilíbrio, as harmônicas e o flicker do mesmo intervalo.
+- **Medição contínua:** nenhum ciclo pode ficar de fora. Quando o processamento atrasar, o aparelho marca a janela, mas não a descarta em silêncio.
+
+## 3. Cadeia de medição
+
+```
+borne ─ divisor HV ─ filtro RC ─ ADS131M04 (24 bits, Σ∆, simultâneo) ─ isolador ─ ESP32-S3 ─ registro / app
+sensor ─ carga ─ atenuador ─ filtro RC ─ ADS131M04 ──────────────────────────────┘
+```
+
+Cada elo tem a sua contribuição de erro. As seções 4 e 5 somam essas contribuições e comparam com a meta.
+
+## 4. Orçamento de incerteza: canal de tensão
+
+Condições: depois da calibração a 23 °C, operação de 0 a 45 °C (ΔT = 22 °C), tensão de 10 a 150 % Udin. Soma quadrática (RSS), cobertura k = 2.
+
+| Fonte | Rev A (hoje) | Rev B (proposta) | Comentário |
+|---|---|---|---|
+| Razão do divisor, temperatura | 6× 330 kΩ 1 % HV + 2,10 kΩ 0,1 %, TCR não casados: até ~±100 ppm/°C de razão → **±0,22 %** | rede de filme fino HV com razão casada ≤ 5 ppm/°C → ±0,011 % | maior erro da rev A |
+| Razão do divisor, coeficiente de tensão | filme espesso, ~140 V em cada resistor: dezenas a centenas de ppm/V → **até décimos de %**, dependente do nível | filme fino ou divisor HV dedicado, < 0,1 ppm/V → desprezível | não se corrige por calibração de um ponto |
+| Referência e ganho do ADC (deriva) | interna, sem compensação: tip. ~8 ppm/°C [conferir datasheet] → ±0,018 % (pior caso ~3×) | idem + sensor de temperatura na placa e correção por tabela → ±0,01 % | |
+| Ruído e quantização | palavra de 16 bits (36,6 µV) | **24 bits** completos | 16 bits limita harmônicas pequenas e correntes baixas |
+| Não-linearidade do ADC | < 0,01 % [conferir] | idem | |
+| Filtro anti-aliasing (amplitude a 60 Hz) | RC 8 kHz: −0,003 % | idem, corrigido no software | relevante nas harmônicas, ver §6 |
+| Calibração (padrão) | inexistente | calibrador com ±0,02–0,05 % | |
+| Repetibilidade, 10 ciclos | — | ±0,01 % | medir em bancada |
+| **Total (k = 2)** | **> ±0,3 %, sem garantia de linearidade** | **≈ ±0,06 %** | meta ±0,2 % → margem ~3× |
+
+## 5. Orçamento de incerteza: canal de corrente
+
+O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4-30 faz.
+
+### 5.1 Instrumento (sem o sensor)
+
+| Fonte | Rev A | Rev B | Comentário |
+|---|---|---|---|
+| Atenuador ÷2 (1k/1k) | 0,1 %, TCR não especificado | 0,1 %, **TCR ≤ 10 ppm/°C** casados ou rede de resistores | |
+| Resistor de carga 27 Ω (TC de corrente) | sem TCR especificado | **≤ 25 ppm/°C**, potência com folga (auto-aquecimento) | erro de ganho direto |
+| Ganho e referência do ADC | como na tensão | como na tensão | |
+| Faixa dinâmica | ganho fixo, 16 bits | 24 bits + **troca automática do PGA** (1/4/16) | mantém ±0,2 % de 10 a 120 % FS |
+| **Total (k = 2)** | não determinado | **≈ ±0,08 %** | meta ±0,2 % |
+
+### 5.2 Sensores
+
+| Sensor | Erro típico | Serve para a classe S? |
+|---|---|---|
+| SCT-013 (rev A) | 1–3 % e fase variável com a corrente | **Não**: domina o erro e não tem classe declarada |
+| TC de núcleo partido classe 0,5 / 0,2 (com certificado) | 0,5 / 0,2 % e fase especificada | Sim |
+| Garra de precisão para analisador (ex.: saída em mV/A ou mA/A, classe 0,5 ou 1) | 0,5–1 % | Sim, com a classe da garra declarada |
+| Rogowski flexível de qualidade | 1 % típico, sensível à posição do condutor | Sim, com a classe declarada; integrador digital no firmware |
+
+**Requisito:** o PRISMA ANALYZER deve **identificar o sensor ligado** e aplicar os coeficientes dele: razão, erro de fase e ganho por faixa. Isso pode ser feito com um EEPROM 1-Wire ou um resistor de código no conector, ou por seleção no aparelho. A incerteza do sistema completo é a do instrumento somada à do sensor, e as duas aparecem no relatório.
+
+## 6. Amostragem, filtro e algoritmos
+
+| Item | Rev A | Rev B / firmware novo |
+|---|---|---|
+| Taxa | 8 kSPS | **16 kSPS** (OSR 256): Nyquist em 8 kHz; a 50ª a 60 Hz (3 kHz) fica longe do limite e o filtro anti-aliasing tem espaço para atuar |
+| Filtro RC | 1k+1k / 10 nF, fc ≈ 8 kHz | mantido; a resposta (amplitude e fase) é **corrigida por harmônica** no software (a 3 kHz o RC atenua ~0,6 dB, e isso não é desprezível) |
+| Defasagem V × I | filtros iguais, não verificado | filtros idênticos nos dois lados (0,1 %, C0G) e correção de fase por canal na calibração; meta < 0,05° a 60 Hz |
+| Janela | ~1 s até o cruzamento de L1 | **10/12 ciclos** contíguos, de cruzamento a cruzamento interpolado, integrados com as bordas fracionárias (duração exata, sem reamostragem). **Implementado** em `lib/pq_core` |
+| Harmônicas | FFT no app a partir de rajadas esporádicas | DFT **em todas as janelas**, nas frequências exatas, subgrupos da IEC 61000-4-7, com correção do sinc3 e do RC. **Implementado** |
+| Eventos | não detecta | Urms(1/2), regra polifásica, limiares e histerese configuráveis. **Implementado** (o carimbo de tempo UTC depende do relógio, pendente) |
+| Agregação | — | 150/180 ciclos, 10 min (alinhado ao relógio), 2 h; com marcas. **Implementado** |
+| Flicker | — | filtro IEC 61000-4-15 (fase posterior) |
+| Integridade | CRC por quadro | CRC + contador de amostras + marca de janela inválida; nada é descartado em silêncio |
+
+## 7. Autodiagnóstico
+
+| Verificação | Como | Ação se falhar |
+|---|---|---|
+| ADCs respondendo e sincronizados | ID, CRC, DRDY e contador de amostras dos dois ADCs | marca as janelas e avisa |
+| Deriva de ganho | **sinal de referência interno** (ex.: tensão de precisão chaveada num canal no autoteste) | aviso "fora de calibração" |
+| Temperatura | sensor na placa 02, perto do divisor e dos ADCs | correção por tabela; aviso fora de 0–45 °C |
+| Saturação | amostra no fundo de escala | marca a janela, sobe a faixa (corrente) |
+| Validade da calibração | data e identificação do último ensaio no aparelho | aviso de calibração vencida (ex.: 12 meses) |
+| Relógio | estado do NTP/GPS e deriva do RTC | marca de tempo como "não sincronizado" |
+
+## 8. Calibração e rastreabilidade
+
+1. **Onde ficam os coeficientes:** no próprio medidor (flash do ESP32-S3, com CRC e número de série), não no app. O app só lê e exibe esses coeficientes.
+2. **Ganho, offset e fase de cada canal**, em pelo menos 3 pontos de amplitude (10 %, 100 % e 150 % Udin; 10 %, 50 % e 100 % FS na corrente) e 2 temperaturas (correção térmica).
+3. **Padrão de referência:** um calibrador de potência trifásico com incerteza ≤ ¼ da meta (≤ 0,05 % em tensão e corrente). Como alternativa, comparação com um analisador classe A calibrado, usando transformador isolador e variac.
+4. **Ensaio de validação**, seguindo a IEC 62586-2 nas grandezas acima:
+   - Frequência, tensão, harmônicas, desequilíbrio, eventos e corrente.
+   - Grandezas de influência: temperatura, tensão de alimentação, harmônicas presentes e desequilíbrio.
+   - O resultado é um relatório com a incerteza medida, por número de série.
+5. **Firmware rastreável:** versão e hash do firmware gravados em cada registro; mudança de algoritmo exige novo ensaio.
+
+## 9. O que muda na rev B (resumo)
+
+**Placa 02 · medição**
+
+- [ ] Divisor de tensão: rede de filme fino HV com razão casada (TCR de razão ≤ 5 ppm/°C, VCR < 0,1 ppm/V, CAT III 600 V), substituindo os 6× 330 kΩ 1206.
+- [ ] Atenuadores e resistores de carga com TCR especificado (≤ 10/25 ppm/°C).
+- [ ] Sensor de temperatura junto aos ADCs e ao divisor.
+- [ ] Fonte de referência de precisão para o autoteste, chaveada num canal.
+- [ ] Identificação do sensor de corrente no conector (EEPROM 1-Wire ou resistor de código). O jack P2 deve ser trocado por um conector com mais pinos e travamento.
+- [ ] Isolação reforçada (isoladores reforçados, escoamento conforme IEC 61010 para CAT III 600 V) e bornes de segurança.
+- [ ] Roteamento analógico simétrico, longe do clock e do SPI (já listado no LEIAME).
+
+**Firmware (ESP32-S3)**
+
+- [x] 24 bits, 16 kSPS, fila entre aquisição e processamento, marcação de CRC, sincronismo, DRDY perdido e saturação (compila; falta bancada).
+- [ ] Troca automática do PGA nas correntes.
+- [x] Janelas 10/12 ciclos exatas, harmônicas IEC 61000-4-7, eventos Urms(1/2), frequência de 10 s, agregação com marcas (`lib/pq_core`, testado no PC e ligado ao `main.cpp`; falta medir o tempo no ESP32-S3).
+- [ ] Coeficientes de calibração e do sensor no aparelho; autodiagnóstico da §7.
+- [ ] RTC com cristal de 32,768 kHz e sincronismo NTP/GPS.
+- [ ] Protocolo próprio do ANALYZER, com 8 canais, grandezas agregadas, marcas, eventos e forma de onda sob demanda.
+
+**Sensores**
+
+- [ ] Escolher a linha de sensores com classe declarada (TC classe 0,5 e/ou Rogowski classe 1) e abandonar o SCT-013 como sensor de medição.
+
+**Ensaios**
+
+- [ ] Definir o padrão de referência disponível (calibrador próprio, laboratório RBC/Inmetro ou analisador classe A para comparação).
+
+## 10. Pendências desta especificação
+
+- [ ] Confirmar no texto da IEC 61000-4-30 Ed. 3 + Amd. 1 todos os valores marcados [conferir]. Isso inclui a incerteza de corrente da classe S, os limites de desequilíbrio e de eventos, a ordem mínima de harmônica e o relógio.
+- [ ] Confirmar no datasheet do ADS131M04 a deriva da referência interna, a deriva de ganho e o INL.
+- [ ] Escolher a peça do divisor HV e recalcular a §4 com os valores reais.
+- [ ] Definir a faixa de temperatura de operação do produto (0–45 °C assumido) e a categoria ambiental da IEC 62586-1.
