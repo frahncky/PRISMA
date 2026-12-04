@@ -29,11 +29,11 @@ work/
 prisma-host.exe
 
 # Gateway ESP32-S3: credenciais, chaves e build local
-/gateway/esp32s3/include/secrets.h
+/arquivo/demoem/gateway/esp32s3/include/secrets.h
 /firmware/analyzer_esp32s3/include/secrets.h
-/gateway/esp32s3/.pio/
+/arquivo/demoem/gateway/esp32s3/.pio/
 /firmware/analyzer_esp32s3/.pio/
-/gateway/esp32s3/.vscode/
+/arquivo/demoem/gateway/esp32s3/.vscode/
 
 # CodeWarrior: artefatos e estado local da IDE
 arquivo/demoem/firmware/codewarrior/**/bin/
