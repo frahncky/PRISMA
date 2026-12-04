@@ -13,6 +13,8 @@
 //   intr "início_s:duração_s" (todas as tensões a zero)  swell "início_s:duração_s:%" (V1..V3)
 //   epoch (0, ms)  wiring (4w | 3w | 1p)  osr (256)  rc (7958)  noise (0, V rms no pino)
 //   comp (1; 0 = o núcleo não corrige a resposta do filtro)
+//   clock "t_s:epoch_ms" (acerta o relógio no instante t)  recal "t_s:fator" (multiplica as escalas
+//   informadas à calibração no instante t)  renom "t_s:fnom" (troca a frequência nominal no instante t)
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -192,6 +194,12 @@ int main(int argc, char **argv) {
     cfg.rcFc = 0;
   }
   const auto dip = triple("dip"), intr = triple("intr"), swell = triple("swell");
+  const auto clock = triple("clock"), recal = triple("recal"), renom = triple("renom");
+  const long clockAt = clock.size() == 2 ? lround(clock[0] * cfg.fs) : -1;
+  const long recalAt = recal.size() == 2 ? lround(recal[0] * cfg.fs) : -1;
+  const long renomAt = renom.size() == 2 ? lround(renom[0] * cfg.fs) : -1;
+  pq::ChannelCal sim[pq::kCh];  // calibração verdadeira, usada para gerar o sinal
+  memcpy(sim, cfg.cal, sizeof sim);
   std::mt19937 rng(1234);
   std::normal_distribution<double> gauss(0, 1);
 
@@ -205,6 +213,14 @@ int main(int argc, char **argv) {
   const long total = lround(seconds * cfg.fs);
   for (long i = 0; i < total; ++i) {
     const double t = i / (double)cfg.fs;
+    if (i == clockAt) engine.setClock((int64_t)clock[1]);
+    if (i == recalAt || i == renomAt) {
+      pq::Config next = cfg;
+      if (i == recalAt)
+        for (unsigned c = 0; c < pq::kCh; ++c) next.cal[c].scale = (float)(cfg.cal[c].scale * recal[1]);
+      if (i == renomAt) next.fNominal = (float)renom[1];
+      if (!engine.reconfigure(next)) return 2;
+    }
     float volts[pq::kCh];
     for (unsigned c = 0; c < pq::kCh; ++c) {
       double x = 0;
@@ -217,7 +233,7 @@ int main(int argc, char **argv) {
         if (swell.size() == 3 && t >= swell[0] && t < swell[0] + swell[1]) x *= swell[2] / 100;
         if (intr.size() == 2 && t >= intr[0] && t < intr[0] + intr[1]) x = 0;
       }
-      double v = x / cfg.cal[c].scale + cfg.cal[c].offset + noise * gauss(rng);
+      double v = x / sim[c].scale + sim[c].offset + noise * gauss(rng);
       const double q = lround(v / 1.2 * 8388608.0);  // 24 bits, ±1,2 V
       volts[c] = (float)(q * 1.2 / 8388608.0);
     }

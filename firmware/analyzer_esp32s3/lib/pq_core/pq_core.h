@@ -40,6 +40,8 @@ constexpr uint8_t kFlagAdc = 0x04;        // o driver marcou alguma amostra (CRC
 constexpr uint8_t kFlagOverrange = 0x08;  // o driver viu fundo de escala
 constexpr uint8_t kFlagPartial = 0x10;    // intervalo de agregação incompleto
 
+constexpr double kClockStepMs = 1000;  // ajuste de relógio acima disso é um salto
+
 struct ChannelCal {
   float scale = 1;    // unidade física (V ou A) por volt no pino do ADC
   float offset = 0;   // volts no pino que correspondem a zero
@@ -133,6 +135,18 @@ class Engine {
   // buffer: capacity × kCh floats (capacity ≤ kMaxWindow e ≥ 1,5 janela nominal).
   // Devolve false se a configuração não couber.
   bool begin(const Config &config, float *buffer, uint32_t capacity, Listener *listener);
+  // Troca a configuração sem zerar a contagem de amostras, a numeração das janelas
+  // nem a energia. Só calibração (cal[]) mudou: vale a partir da próxima amostra.
+  // Mudou outra coisa: a janela em curso é descartada (salto em start), as
+  // agregações abertas saem como parciais e a medição recomeça. O relógio
+  // (epochMsAtSample0) não muda aqui: ver setClock. false se não couber.
+  bool reconfigure(const Config &config);
+  // Acerta o relógio: hora (ms UTC) da amostra 0. Um ajuste menor que kClockStepMs
+  // só corrige a hora; um salto fecha as agregações abertas como parciais e
+  // realinha as fronteiras de 10 s, 10 min e 2 h.
+  void setClock(int64_t epochMsAtSample0);
+  // Hora (ms UTC) de uma amostra, pelo relógio atual.
+  double utcMs(uint64_t sample) const { return msAt(sample); }
   // Uma amostra dos 8 canais, em volts no pino do ADC. flags: kFlagAdc, kFlagOverrange.
   void push(const float volts[kCh], uint8_t flags);
 
@@ -156,6 +170,9 @@ class Engine {
   void closeWindow(uint64_t boundary, uint8_t cycles, uint8_t flags, double tEnd);
   void processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tStart, double tEnd);
   void aggregate(const Window &w);
+  void restart();
+  void closeIntervals();
+  void alignIntervals();
   void frequencyTick();
   double msAt(uint64_t sample) const;
   uint64_t sampleAtMs(double ms) const;
@@ -200,6 +217,7 @@ class Engine {
 
   // frequência de 10 s
   uint64_t freqEnd_ = 0, freqStart_ = 0;
+  double freqEndMs_ = 0;  // fronteira de 10 s do relógio que freqEnd_ representa
   double freqFirst_ = 0, freqLast_ = 0;
   uint16_t freqCount_ = 0;
   uint8_t freqFlags_ = kFlagPartial;

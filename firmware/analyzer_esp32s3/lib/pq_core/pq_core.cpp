@@ -1,6 +1,8 @@
 #include "pq_core.h"
 
 #include <math.h>
+
+#include <cmath>
 #include <string.h>
 
 namespace pq {
@@ -23,22 +25,81 @@ inline Cplx ofPhasor(Phasor p) { return {p.re, p.im}; }
 
 }  // namespace
 
+namespace {
+
+uint32_t nominalWindowOf(const Config &c) {
+  return (uint32_t)lround((c.fNominal < 55 ? 10 : 12) * c.fs / c.fNominal);
+}
+
+bool usable(const Config &c, uint32_t capacity) {
+  if (!(c.fs > 0) || !(c.fNominal >= 40 && c.fNominal <= 70) || !(c.uDin > 0)) return false;
+  for (unsigned k = 0; k < kCh; ++k)
+    if (!std::isfinite(c.cal[k].scale) || !std::isfinite(c.cal[k].offset) || !std::isfinite(c.cal[k].delayUs))
+      return false;
+  return capacity <= kMaxWindow && capacity >= nominalWindowOf(c) * 3 / 2;
+}
+
+bool sameExceptCalAndClock(const Config &a, const Config &b) {
+  return a.fs == b.fs && a.osr == b.osr && a.rcFc == b.rcFc && a.fNominal == b.fNominal && a.uDin == b.uDin &&
+         a.wiring == b.wiring && a.dipPct == b.dipPct && a.swellPct == b.swellPct &&
+         a.interruptPct == b.interruptPct && a.hysteresisPct == b.hysteresisPct;
+}
+
+}  // namespace
+
 bool Engine::begin(const Config &config, float *buffer, uint32_t capacity, Listener *listener) {
-  if (config.fs <= 0 || config.fNominal < 40 || config.fNominal > 70 || config.uDin <= 0 || !buffer) return false;
+  if (!buffer || !usable(config, capacity)) return false;
   cfg_ = config;
   out_ = listener;
   buf_ = buffer;
   cap_ = capacity;
-  cyclesPerWindow_ = config.fNominal < 55 ? 10 : 12;
-  nominalWindow_ = (uint32_t)lround(cyclesPerWindow_ * config.fs / config.fNominal);
-  nominalHalf_ = config.fs / (2 * config.fNominal);
-  if (capacity > kMaxWindow || capacity < nominalWindow_ * 3 / 2) return false;
+  total_ = 0;
+  seq_ = 0;
+  memset(&energy_, 0, sizeof energy_);
+  restart();
+  return true;
+}
 
-  total_ = bufStart_ = 0;
+bool Engine::reconfigure(const Config &config) {
+  if (!buf_ || !usable(config, cap_)) return false;
+  if (sameExceptCalAndClock(config, cfg_)) {
+    memcpy(cfg_.cal, config.cal, sizeof cfg_.cal);
+    return true;
+  }
+  closeIntervals();
+  const int64_t epoch = cfg_.epochMsAtSample0;
+  cfg_ = config;
+  cfg_.epochMsAtSample0 = epoch;
+  restart();
+  return true;
+}
+
+void Engine::setClock(int64_t epochMsAtSample0) {
+  const double before = msAt(total_);
+  cfg_.epochMsAtSample0 = epochMsAtSample0;
+  if (fabs(msAt(total_) - before) < kClockStepMs) {
+    // Correção pequena (deriva do cristal): as fronteiras do relógio continuam as
+    // mesmas, só mudam de amostra.
+    freqEnd_ = sampleAtMs(freqEndMs_);
+    if (freqEnd_ <= freqStart_) freqEnd_ = freqStart_ + 1;
+    return;
+  }
+  closeIntervals();
+  alignIntervals();
+  freqFlags_ |= kFlagPartial;
+}
+
+// Recomeça a medição na amostra total_ (begin e reconfigure).
+void Engine::restart() {
+  const Config &config = cfg_;
+  cyclesPerWindow_ = config.fNominal < 55 ? 10 : 12;
+  nominalWindow_ = nominalWindowOf(config);
+  nominalHalf_ = config.fs / (2 * config.fNominal);
+
+  bufStart_ = total_;
   used_ = 0;
   windowOpen_ = synced_ = false;
   crossings_ = winFlags_ = 0;
-  seq_ = 0;
 
   // Passa-baixas Butterworth de 2ª ordem em 1,5 × fNominal: a referência fica
   // praticamente só com a fundamental, e o atraso dele é o mesmo em todos os ciclos.
@@ -55,6 +116,7 @@ bool Engine::begin(const Config &config, float *buffer, uint32_t capacity, Liste
   armed_ = kUnknown;
   lastRise_ = -1e18;
   plausible_ = 0;
+  memset(prevRow_, 0, sizeof prevRow_);
 
   memset(half2_, 0, sizeof half2_);
   memset(prevHalf2_, 0, sizeof prevHalf2_);
@@ -62,21 +124,41 @@ bool Engine::begin(const Config &config, float *buffer, uint32_t capacity, Liste
   havePrevHalf_ = false;
   dip_ = swell_ = interr_ = eventInWindow_ = false;
 
-  const double ms0 = (double)config.epochMsAtSample0;
-  freqStart_ = 0;
-  freqEnd_ = sampleAtMs(floor(ms0 / 10000) * 10000 + 10000);
-  freqCount_ = 0;
-  freqFlags_ = fmod(ms0, 10000) == 0 ? 0 : kFlagPartial;
-
   accClear(acc150_);
   accClear(acc10_);
   accClear(acc2h_);
-  idx10_ = (int64_t)floor(ms0 / 600000);
-  idx2h_ = (int64_t)floor(ms0 / 7200000);
-  first10_ = fmod(ms0, 600000) != 0;
-  first2h_ = fmod(ms0, 7200000) != 0;
-  memset(&energy_, 0, sizeof energy_);
-  return true;
+  alignIntervals();
+}
+
+// Fronteiras de 10 s, 10 min e 2 h a partir da amostra total_, pelo relógio atual.
+// Um intervalo que começa fora da fronteira sai marcado como parcial.
+void Engine::alignIntervals() {
+  const double ms = msAt(total_);
+  freqStart_ = total_;
+  freqEndMs_ = floor(ms / 10000) * 10000 + 10000;
+  freqEnd_ = sampleAtMs(freqEndMs_);
+  freqCount_ = 0;
+  freqFlags_ = fmod(ms, 10000) == 0 ? 0 : kFlagPartial;
+  idx10_ = (int64_t)floor(ms / 600000);
+  idx2h_ = (int64_t)floor(ms / 7200000);
+  first10_ = fmod(ms, 600000) != 0;
+  first2h_ = fmod(ms, 7200000) != 0;
+}
+
+// Fecha como parciais as agregações abertas (salto do relógio ou nova configuração).
+void Engine::closeIntervals() {
+  if (acc150_.open) {
+    acc150_.flags |= kFlagPartial;
+    accEmit(acc150_, Level::Cycles150);
+  }
+  if (acc10_.open) {
+    acc10_.flags |= kFlagPartial;
+    accEmit(acc10_, Level::Min10);  // também soma no de 2 h
+  }
+  if (acc2h_.open) {
+    acc2h_.flags |= kFlagPartial;
+    accEmit(acc2h_, Level::Hour2);
+  }
 }
 
 double Engine::msAt(uint64_t sample) const {
@@ -516,7 +598,7 @@ void Engine::accEmit(Acc &a, Level level) {
 void Engine::aggregate(const Window &w) {
   const double ms = msAt(w.start);
   const int64_t i10 = (int64_t)floor(ms / 600000);
-  if (i10 != idx10_) {
+  if (i10 > idx10_) {  // um ajuste pequeno do relógio para trás não volta o intervalo
     // Fronteira de 10 min do relógio: o intervalo de 150/180 ciclos recomeça nela.
     if (acc150_.open) {
       acc150_.flags |= kFlagPartial;
@@ -529,7 +611,7 @@ void Engine::aggregate(const Window &w) {
     first10_ = false;
     idx10_ = i10;
     const int64_t i2h = (int64_t)floor(ms / 7200000);
-    if (i2h != idx2h_) {
+    if (i2h > idx2h_) {
       if (acc2h_.open) {
         if (first2h_) acc2h_.flags |= kFlagPartial;
         accEmit(acc2h_, Level::Hour2);
@@ -553,9 +635,10 @@ void Engine::frequencyTick() {
   }
   if (out_) out_->onFrequency(f);
   freqStart_ = freqEnd_;
-  // Recalcula a fronteira pelo relógio, sem acumular arredondamento.
-  const double next = floor((msAt(freqStart_) + 1) / 10000) * 10000 + 10000;
-  freqEnd_ = sampleAtMs(next);
+  // Próxima fronteira do relógio, sem acumular arredondamento.
+  freqEndMs_ += 10000;
+  freqEnd_ = sampleAtMs(freqEndMs_);
+  if (freqEnd_ <= freqStart_) freqEnd_ = freqStart_ + 1;
   freqCount_ = 0;
   freqFlags_ = synced_ ? 0 : kFlagNoSync;
 }

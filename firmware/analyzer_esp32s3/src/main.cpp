@@ -10,7 +10,11 @@
  *   - processamento (núcleo 0): tira da fila, converte para volts e alimenta o
  *     núcleo de medição classe S (lib/pq_core). Os resultados viram linhas JSON
  *     (lib/analyzer_acq/pq_json) num stream buffer;
- *   - laço do Arduino (núcleo 1): manda as linhas e o estado pela USB e pela rede.
+ *   - laço do Arduino (núcleo 1): manda as linhas e o estado pela USB e pela rede,
+ *     atende os comandos do host e acerta o relógio (host ou NTP).
+ *
+ * A calibração fica na flash (NVS, lib/analyzer_acq/analyzer_cal). Comandos que
+ * mudam o aparelho (calibração, relógio) só valem pela USB: exigem acesso físico.
  *
  * SCLK, MOSI e ~SYNC são comuns; cada ADC tem seu ~CS e seu MISO (a saída do
  * isolador nunca fica em alta impedância): o MISO do periférico é trocado pela
@@ -18,19 +22,23 @@
  */
 #include <Arduino.h>
 #include <ESPmDNS.h>
+#include <Preferences.h>
 #include <WiFi.h>
+#include <sys/time.h>
 
 #include <atomic>
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_heap_caps.h"
+#include "esp_sntp.h"
 #include "esp_rom_gpio.h"
 #include "freertos/stream_buffer.h"
 #include "soc/spi_periph.h"
 
 #include "ads131m.h"
 #include "analyzer_acq.h"
+#include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
 
@@ -87,7 +95,7 @@
 #define ANALYZER_ISO_DELAY_NS 150  // atraso SCLK -> isolador -> ADC -> isolador -> MISO
 #endif
 
-// ---------- medição (até a calibração ficar gravada no aparelho) ----------
+// ---------- medição: valores nominais, usados enquanto não houver calibração gravada ----------
 #ifndef ANALYZER_F_NOMINAL
 #define ANALYZER_F_NOMINAL 60
 #endif
@@ -108,7 +116,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.2.0"
+#define ANALYZER_FIRMWARE "0.3.0"
 #endif
 
 // ---------- rede (opcional, com include/secrets.h) ----------
@@ -117,6 +125,9 @@
 #endif
 #ifndef PRISMA_HOSTNAME
 #define PRISMA_HOSTNAME "prisma"
+#endif
+#ifndef PRISMA_NTP_SERVER
+#define PRISMA_NTP_SERVER "pool.ntp.org"
 #endif
 #if defined(PRISMA_WIFI_SSID) && defined(PRISMA_WIFI_PASSWORD)
 #define ANALYZER_WIFI 1
@@ -149,6 +160,27 @@ acq::Counters acqCounters{};  // escrito só pela aquisição
 std::atomic<uint32_t> missed{0}, drdyTimeouts{0}, acqMaxUs{0}, ringOverflow{0};
 uint16_t adcIdI = 0, adcIdV = 0;
 bool adcOk = false, psram = false, memoryOk = false;
+std::atomic<uint32_t> acqCount{0};  // amostras postas na fila (= numeração do núcleo, módulo 2^32)
+
+// Calibração: `settings` é do laço (comandos); o processamento recebe uma cópia.
+cal::Settings settings;
+bool settingsSaved = false;  // em uso = gravado na flash
+Preferences prefs;
+pq::Config baseCfg;  // fs, OSR, filtro: fixos desde a partida
+portMUX_TYPE handoff = portMUX_INITIALIZER_UNLOCKED;
+cal::Settings pendingSettings;
+std::atomic<bool> settingsPending{false};
+
+// Relógio: hora UTC (ms) numa amostra contada por acqCount.
+enum ClockSource : uint8_t { kClockNone, kClockHost, kClockNtp };
+std::atomic<uint8_t> clockSource{kClockNone};
+struct ClockMark {
+  int64_t unixMs;
+  uint32_t count;
+};
+ClockMark pendingClock{}, lastClock{};
+std::atomic<bool> clockPending{false}, ntpSynced{false};
+bool clockValid = false;  // só a tarefa de processamento lê e escreve
 
 // Processamento → saída.
 StreamBufferHandle_t outStream = nullptr;
@@ -274,7 +306,8 @@ void acquisition(void *) {
     ads131m::parseFrame(rxV, 3, fv);
     acq::Raw raw;
     acq::combine(fi, fv, pending > 1, raw, acqCounters);
-    if (!ring.push(raw)) ++ringOverflow;  // o processamento atrasou: a janela sai marcada
+    if (ring.push(raw)) acqCount.fetch_add(1, std::memory_order_release);
+    else ++ringOverflow;  // o processamento atrasou: a janela sai marcada
     const uint32_t busy = micros() - start;
     if (busy > acqMaxUs.load(std::memory_order_relaxed)) acqMaxUs.store(busy, std::memory_order_relaxed);
   }
@@ -290,13 +323,14 @@ class Output : public pq::Listener {
   void onWindow(const pq::Window &w) override {
     ++windows;
     if (w.flags) ++flaggedWindows;
-    send(pqjson::window(w, fs, line_, sizeof line_));
+    send(pqjson::window(w, fs, line_, sizeof line_, utc(w.start)));
   }
-  void onAggregate(const pq::Aggregate &a) override { send(pqjson::aggregate(a, line_, sizeof line_)); }
-  void onEvent(const pq::Event &e) override { send(pqjson::event(e, fs, line_, sizeof line_)); }
-  void onFrequency(const pq::Frequency &f) override { send(pqjson::frequency(f, line_, sizeof line_)); }
+  void onAggregate(const pq::Aggregate &a) override { send(pqjson::aggregate(a, line_, sizeof line_, utc(a.start))); }
+  void onEvent(const pq::Event &e) override { send(pqjson::event(e, fs, line_, sizeof line_, utc(e.start))); }
+  void onFrequency(const pq::Frequency &f) override { send(pqjson::frequency(f, line_, sizeof line_, utc(f.start))); }
 
  private:
+  static double utc(uint64_t sample) { return clockValid ? engine.utcMs(sample) : -1; }
   void send(size_t n) {
     if (!n || xStreamBufferSpacesAvailable(outStream) < n) {
       ++outDropLines;
@@ -308,11 +342,38 @@ class Output : public pq::Listener {
 };
 Output output;
 
+// Calibração e relógio novos, vindos do laço (entre duas amostras).
+void takeHandoff() {
+  if (settingsPending.load(std::memory_order_acquire)) {
+    cal::Settings s;
+    portENTER_CRITICAL(&handoff);
+    s = pendingSettings;
+    settingsPending.store(false, std::memory_order_relaxed);
+    portEXIT_CRITICAL(&handoff);
+    pq::Config c = baseCfg;
+    cal::apply(s, c);
+    engine.reconfigure(c);
+  }
+  if (clockPending.load(std::memory_order_acquire)) {
+    ClockMark m;
+    portENTER_CRITICAL(&handoff);
+    m = pendingClock;
+    clockPending.store(false, std::memory_order_relaxed);
+    portEXIT_CRITICAL(&handoff);
+    // Índice (64 bits) da amostra contada em m.count: perto do que o núcleo já viu.
+    const uint64_t total = engine.samples();
+    const int64_t index = static_cast<int64_t>(total) + static_cast<int32_t>(m.count - static_cast<uint32_t>(total));
+    engine.setClock(m.unixMs - llround(static_cast<double>(index) * 1000.0 / fs));
+    clockValid = true;
+  }
+}
+
 void processing(void *) {
   acq::Raw raw;
   float volts[pq::kCh];
   uint32_t lostSeen = 0;
   for (;;) {
+    takeHandoff();
     bool any = false;
     while (ring.pop(raw)) {
       any = true;
@@ -358,18 +419,130 @@ void writeOut(const uint8_t *data, size_t len) {
 }
 
 void sendInfo() {
-  static char line[512];
-  pqjson::Info i{ANALYZER_FIRMWARE, fs, ANALYZER_F_NOMINAL, ANALYZER_UDIN,
-                 ANALYZER_WIRING == 1   ? pq::Wiring::OnePhase
-                 : ANALYZER_WIRING == 3 ? pq::Wiring::ThreePhase3W
-                                        : pq::Wiring::ThreePhase4W,
+  static char line[640];
+  static const char *clocks[] = {"none", "host", "ntp"};
+  pqjson::Info i{ANALYZER_FIRMWARE, fs, settings.fNominal, settings.uDin, cal::wiringOf(settings.wiring),
                  ANALYZER_PGA_V, ANALYZER_PGA_I};
+  i.clock = clocks[clockSource.load() % 3];
+  i.calibrated = settingsSaved && settings.id[0];
+  i.calId = settings.id;
   const size_t n = pqjson::info(i, line, sizeof line);
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
+void sendConfig() {
+  static char line[1024];
+  const size_t n = pqjson::config(settings, settingsSaved, line, sizeof line);
+  if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
+}
+
+void sendAck(pqjson::Cmd cmd, const char *error) {
+  char line[160];
+  const size_t n = pqjson::ack(pqjson::cmdName(cmd), error, line, sizeof line);
+  if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
+}
+
+void postSettings() {
+  portENTER_CRITICAL(&handoff);
+  pendingSettings = settings;
+  settingsPending.store(true, std::memory_order_release);
+  portEXIT_CRITICAL(&handoff);
+}
+
+void postClock(int64_t unixMs, ClockSource source) {
+  const ClockMark m{unixMs, acqCount.load(std::memory_order_acquire)};
+  portENTER_CRITICAL(&handoff);
+  pendingClock = m;
+  clockPending.store(true, std::memory_order_release);
+  portEXIT_CRITICAL(&handoff);
+  lastClock = m;
+  clockSource.store(source);
+}
+
+// Hora UTC agora (ms), pela última marca do relógio; 0 sem relógio.
+int64_t nowUtcMs() {
+  if (clockSource.load() == kClockNone) return 0;
+  const uint32_t elapsed = acqCount.load(std::memory_order_acquire) - lastClock.count;
+  return lastClock.unixMs + llround(elapsed * 1000.0 / fs);
+}
+
+bool saveSettings(const char *id) {
+  cal::Settings s = settings;
+  if (id && id[0]) cal::setId(s, id);
+  s.whenMs = nowUtcMs();
+  cal::seal(s);
+  if (prefs.putBytes("cal", &s, sizeof s) != sizeof s) return false;
+  cal::Settings back;
+  if (prefs.getBytes("cal", &back, sizeof back) != sizeof back || memcmp(&back, &s, sizeof s) != 0) return false;
+  settings = s;
+  settingsSaved = true;
+  return true;
+}
+
+void loadSettings() {
+  settings = cal::defaults(ANALYZER_F_NOMINAL, ANALYZER_UDIN, ANALYZER_WIRING, ANALYZER_V_SCALE, ANALYZER_I_SCALE,
+                           ANALYZER_I_DELAY_US);
+  settingsSaved = false;
+  if (!prefs.begin("analyzer", false)) return;
+  cal::Settings stored;
+  if (prefs.getBytesLength("cal") == sizeof stored && prefs.getBytes("cal", &stored, sizeof stored) == sizeof stored &&
+      cal::intact(stored)) {
+    settings = stored;
+    settingsSaved = true;
+  }
+}
+
+// Um comando do host. usb: veio pela USB (acesso físico).
+void handle(const pqjson::Command &cmd, bool usb) {
+  using pqjson::Cmd;
+  switch (cmd.cmd) {
+    case Cmd::Info: sendInfo(); return;
+    case Cmd::Wave: waveEvery.store(cmd.every, std::memory_order_relaxed); return;
+    case Cmd::Config: sendConfig(); return;
+    default: break;
+  }
+  if (!usb) {
+    sendAck(cmd.cmd, "so pela USB");
+    return;
+  }
+  switch (cmd.cmd) {
+    case Cmd::Set: {
+      const char *error = pqjson::applySet(cmd, settings);
+      sendAck(cmd.cmd, error);
+      if (error) return;
+      settingsSaved = false;
+      postSettings();
+      break;
+    }
+    case Cmd::Defaults:
+      settings = cal::defaults(ANALYZER_F_NOMINAL, ANALYZER_UDIN, ANALYZER_WIRING, ANALYZER_V_SCALE, ANALYZER_I_SCALE,
+                               ANALYZER_I_DELAY_US);
+      settingsSaved = false;
+      sendAck(cmd.cmd, nullptr);
+      postSettings();
+      break;
+    case Cmd::Save:
+      sendAck(cmd.cmd, saveSettings(cmd.id) ? nullptr : "falha ao gravar na flash");
+      break;
+    case Cmd::Time:
+      if (clockSource.load() == kClockNtp) {
+        sendAck(cmd.cmd, "relogio pelo NTP");
+        return;
+      }
+      postClock(cmd.unixMs, kClockHost);
+      sendAck(cmd.cmd, nullptr);
+      sendInfo();
+      return;
+    default:
+      return;
+  }
+  sendConfig();
+  sendInfo();
+}
+
 // Comandos do host: uma linha JSON por comando, pela USB ou pelo TCP.
 struct LineIn {
+  bool usb;
   char buf[128];
   size_t len = 0;
   void feed(int c) {
@@ -377,10 +550,7 @@ struct LineIn {
       if (len) {
         buf[len] = 0;
         pqjson::Command cmd;
-        if (pqjson::parseCommand(buf, cmd)) {
-          if (cmd.cmd == pqjson::Cmd::Info) sendInfo();
-          if (cmd.cmd == pqjson::Cmd::Wave) waveEvery.store(cmd.every, std::memory_order_relaxed);
-        }
+        if (pqjson::parseCommand(buf, cmd)) handle(cmd, usb);
       }
       len = 0;
     } else if (len < sizeof buf - 1) {
@@ -390,7 +560,10 @@ struct LineIn {
     }
   }
 };
-LineIn usbIn, tcpIn;
+LineIn usbIn{true};
+#if ANALYZER_WIFI
+LineIn tcpIn{false};
+#endif
 void serviceNetwork() {
 #if ANALYZER_WIFI
   if (WiFi.status() != WL_CONNECTED) return;
@@ -398,7 +571,15 @@ void serviceNetwork() {
     tcpServer.begin();
     tcpServer.setNoDelay(true);
     if (MDNS.begin(PRISMA_HOSTNAME)) MDNS.addService("prisma", "tcp", PRISMA_TCP_PORT);
+    sntp_set_time_sync_notification_cb([](struct timeval *) { ntpSynced.store(true); });
+    configTime(0, 0, PRISMA_NTP_SERVER);  // UTC; o SNTP ressincroniza sozinho (1 h)
     netStarted = true;
+  }
+  if (ntpSynced.exchange(false)) {
+    struct timeval tv;
+    gettimeofday(&tv, nullptr);
+    postClock(static_cast<int64_t>(tv.tv_sec) * 1000 + tv.tv_usec / 1000, kClockNtp);
+    sendInfo();
   }
   WiFiClient incoming = tcpServer.accept();
   if (incoming) {  // um cliente por vez: o novo substitui o anterior
@@ -461,19 +642,11 @@ void setup() {
   pinMode(ANALYZER_PIN_DRDY_I, INPUT_PULLUP);
 
   fs = ads131m::dataRateMilliHz(osrCode(), ANALYZER_CLKIN_HZ) / 1000.0f;
-  pq::Config cfg;
-  cfg.fs = fs;
-  cfg.osr = ANALYZER_OSR;
-  cfg.fNominal = ANALYZER_F_NOMINAL;
-  cfg.uDin = ANALYZER_UDIN;
-  cfg.wiring = ANALYZER_WIRING == 1   ? pq::Wiring::OnePhase
-               : ANALYZER_WIRING == 3 ? pq::Wiring::ThreePhase3W
-                                      : pq::Wiring::ThreePhase4W;
-  for (unsigned c = 0; c < pq::kCh; ++c) {
-    const bool v = c < pq::I1;
-    cfg.cal[c].scale = v ? ANALYZER_V_SCALE : ANALYZER_I_SCALE;
-    cfg.cal[c].delayUs = v ? 0 : ANALYZER_I_DELAY_US;
-  }
+  baseCfg.fs = fs;
+  baseCfg.osr = ANALYZER_OSR;
+  loadSettings();  // calibração gravada, ou os valores nominais
+  pq::Config cfg = baseCfg;
+  cal::apply(settings, cfg);
   // Buffer da janela (154 KB) e fila (≥ 0,5 s com PSRAM): na PSRAM se houver.
   float *window = static_cast<float *>(allocate(pq::kMaxWindow * pq::kCh * sizeof(float)));
   const uint32_t ringSize = psram ? 8192 : 1024;

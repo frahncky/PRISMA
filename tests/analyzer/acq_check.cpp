@@ -10,10 +10,14 @@
 //       sec (1.5)  vrms (127)  irms (50)  phi (30)  pga_i (1)  corrupt (s, estraga o
 //       CRC do ADC de tensão nesse instante)  vpeak_fs (amplitude extra em V1, em
 //       fração do fundo de escala, para testar a saturação)  wave (0; N = pq_wave a
-//       cada N janelas)
+//       cada N janelas)  epoch (−1; ms UTC da amostra 0: as linhas levam "utc")
 //   acq_check cmd LINHA...
 //       passa cada linha por pqjson::parseCommand e imprime "ok cmd every".
+//   acq_check cal LINHA...
+//       aplica cada comando à calibração como o firmware (set, save, defaults,
+//       config) e imprime as linhas pq_ack e pq_config; save fecha o CRC e confere.
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +27,7 @@
 
 #include "ads131m.h"
 #include "analyzer_acq.h"
+#include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
 
@@ -135,6 +140,31 @@ int unit() {
   for (int round = 0; round < 100; ++round) ok = ok && ring.push(round) && ring.pop(v) && v == round;
   expect(ok, "índices dão a volta");
 
+  // Calibração guardada: CRC-32 padrão, selo, corrupção e limites.
+  expect(cal::crc32("123456789", 9) == 0xCBF43926u, "CRC-32 de 123456789 = CBF43926");
+  cal::Settings s = cal::defaults(60, 127, 4, 943.857f, 148.148f, 0);
+  expect(cal::check(s) == nullptr && !cal::intact(s), "nominal é válido, mas sem selo");
+  cal::seal(s);
+  expect(cal::intact(s), "selado confere");
+  cal::Settings bad = s;
+  bad.ch[4].scale *= 1.0001f;
+  expect(!cal::intact(bad), "um valor mudado na flash é recusado");
+  bad = s;
+  bad.version = cal::kVersion + 1;
+  bad.crc = cal::crc32(&bad, offsetof(cal::Settings, crc));
+  expect(!cal::intact(bad), "outra versão é recusada");
+  bad = s;
+  bad.ch[0].scale = -1;
+  cal::seal(bad);
+  expect(!cal::intact(bad) && cal::check(bad), "escala negativa é recusada mesmo com CRC certo");
+  bad = s;
+  bad.fNominal = 55;
+  expect(cal::check(bad) != nullptr, "só 50 ou 60 Hz");
+  pq::Config cfg;
+  cal::apply(s, cfg);
+  expect(cfg.cal[4].scale == 148.148f && cfg.fNominal == 60 && cfg.wiring == pq::Wiring::ThreePhase4W,
+         "apply copia para o núcleo");
+
   if (failures) return 1;
   printf("ok unit\n");
   return 0;
@@ -142,14 +172,18 @@ int unit() {
 
 class Print : public pq::Listener {
  public:
-  Print(float fs, int waveEvery) : fs_(fs), waveEvery_(waveEvery) {}
+  Print(float fs, int waveEvery, double epochMs) : fs_(fs), waveEvery_(waveEvery), epochMs_(epochMs) {}
   void onSamples(const pq::Window &w, const float *rows, uint32_t n) override {
     if (waveEvery_ > 0 && w.seq % (uint32_t)waveEvery_ == 0) put(pqjson::wave(w, rows, n, fs_, line_, sizeof line_));
   }
-  void onWindow(const pq::Window &w) override { put(pqjson::window(w, fs_, line_, sizeof line_)); }
-  void onAggregate(const pq::Aggregate &a) override { put(pqjson::aggregate(a, line_, sizeof line_)); }
-  void onEvent(const pq::Event &e) override { put(pqjson::event(e, fs_, line_, sizeof line_)); }
-  void onFrequency(const pq::Frequency &f) override { put(pqjson::frequency(f, line_, sizeof line_)); }
+  void onWindow(const pq::Window &w) override { put(pqjson::window(w, fs_, line_, sizeof line_, utc(w.start))); }
+  void onAggregate(const pq::Aggregate &a) override {
+    put(pqjson::aggregate(a, line_, sizeof line_, utc(a.start)));
+  }
+  void onEvent(const pq::Event &e) override { put(pqjson::event(e, fs_, line_, sizeof line_, utc(e.start))); }
+  void onFrequency(const pq::Frequency &f) override {
+    put(pqjson::frequency(f, line_, sizeof line_, utc(f.start)));
+  }
 
  private:
   void put(size_t n) {
@@ -159,14 +193,17 @@ class Print : public pq::Listener {
     }
     fwrite(line_, 1, n, stdout);
   }
+  double utc(uint64_t sample) const { return epochMs_ < 0 ? -1 : epochMs_ + sample * 1000.0 / fs_; }
   float fs_;
   int waveEvery_;
+  double epochMs_;
   char line_[pqjson::kMaxLine];
 };
 
 int chain(int argc, char **argv) {
   std::map<std::string, double> arg = {{"sec", 1.5}, {"vrms", 127}, {"irms", 50},     {"phi", 30},
-                                       {"pga_i", 1}, {"corrupt", -1}, {"vpeak_fs", 0}, {"wave", 0}};
+                                       {"pga_i", 1}, {"corrupt", -1}, {"vpeak_fs", 0}, {"wave", 0},
+                                       {"epoch", -1}};
   for (int i = 2; i < argc; ++i) {
     const char *eq = strchr(argv[i], '=');
     if (eq) arg[std::string((const char *)argv[i], eq)] = atof(eq + 1);
@@ -181,7 +218,8 @@ int chain(int argc, char **argv) {
   for (unsigned c = 0; c < pq::kCh; ++c) cfg.cal[c].scale = static_cast<float>(c < pq::I1 ? vScale : iScale);
   static float window[pq::kMaxWindow * pq::kCh];
   static pq::Engine engine;
-  Print print(static_cast<float>(fs), static_cast<int>(arg["wave"]));
+  if (arg["epoch"] >= 0) cfg.epochMsAtSample0 = static_cast<int64_t>(arg["epoch"]);
+  Print print(static_cast<float>(fs), static_cast<int>(arg["wave"]), arg["epoch"]);
   {
     char line[512];
     const pqjson::Info info{"teste", static_cast<float>(fs), 60, 127, pq::Wiring::ThreePhase4W, 1, (uint8_t)pgaI};
@@ -245,7 +283,40 @@ int cmd(int argc, char **argv) {
   return 0;
 }
 
+// Comandos de calibração como o firmware os trata (sem a flash).
+int calibration(int argc, char **argv) {
+  cal::Settings s = cal::defaults(60, 127, 4, 943.857f, 148.148f, 0);
+  bool saved = false;
+  static char line[2048];
+  for (int i = 2; i < argc; ++i) {
+    pqjson::Command c;
+    if (!pqjson::parseCommand(argv[i], c)) {
+      fwrite(line, 1, pqjson::ack("", "comando invalido", line, sizeof line), stdout);
+      continue;
+    }
+    const char *error = nullptr;
+    if (c.cmd == pqjson::Cmd::Set) {
+      error = pqjson::applySet(c, s);
+      if (!error) saved = false;
+    } else if (c.cmd == pqjson::Cmd::Defaults) {
+      s = cal::defaults(60, 127, 4, 943.857f, 148.148f, 0);
+      saved = false;
+    } else if (c.cmd == pqjson::Cmd::Save) {
+      if (c.id[0]) cal::setId(s, c.id);
+      s.whenMs = 1733300000000LL;
+      cal::seal(s);
+      saved = cal::intact(s);
+      if (!saved) error = "selo nao confere";
+    }
+    if (c.cmd != pqjson::Cmd::Config)
+      fwrite(line, 1, pqjson::ack(pqjson::cmdName(c.cmd), error, line, sizeof line), stdout);
+    fwrite(line, 1, pqjson::config(s, saved, line, sizeof line), stdout);
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "cal") == 0) return calibration(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "unit") == 0) return unit();
   if (argc >= 2 && strcmp(argv[1], "cmd") == 0) return cmd(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "chain") == 0) return chain(argc, argv);

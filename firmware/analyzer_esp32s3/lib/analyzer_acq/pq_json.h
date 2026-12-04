@@ -10,12 +10,23 @@
 //   pq_freq    frequência de 10 s
 //   pq_wave    forma de onda de 2 ciclos dos 8 canais (sob demanda)
 //   status     diagnóstico (a cada 5 s)
-// Host → aparelho:
-//   {"cmd":"info"}            reenvia pq_info
-//   {"cmd":"wave","every":N}  forma de onda a cada N janelas (0 desliga)
+//   pq_config  calibração e configuração de medição (comando "config" e depois de mudar)
+//   pq_ack     resposta a um comando que muda o aparelho
+// Host → aparelho (uma linha JSON por comando, até 127 caracteres):
+//   {"cmd":"info"}                     reenvia pq_info
+//   {"cmd":"wave","every":N}           forma de onda a cada N janelas (0 desliga)
+//   {"cmd":"config"}                   manda pq_config
+// Só pela USB (mudam o aparelho; pela rede o firmware responde pq_ack com erro):
+//   {"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D}   calibração do canal C (0..7), qualquer subconjunto
+//   {"cmd":"set","f_nominal":F,"udin":U,"wiring":"4w"}      configuração de medição
+//   {"cmd":"save","id":"CERT-123"}     grava na flash (vale na próxima partida)
+//   {"cmd":"defaults"}                 volta aos valores nominais (sem gravar)
+//   {"cmd":"time","unix_ms":T}         acerta o relógio (ms UTC)
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 
+#include "analyzer_cal.h"
 #include "pq_core.h"
 
 namespace pqjson {
@@ -29,23 +40,38 @@ struct Info {
   float fs, fNominal, uDin;
   pq::Wiring wiring;
   uint8_t pgaV, pgaI;
+  const char *clock = "none";  // none, host ou ntp
+  bool calibrated = false;     // calibração lida da flash
+  const char *calId = "";
 };
 
 size_t info(const Info &i, char *out, size_t capacity);
-size_t window(const pq::Window &w, float fs, char *out, size_t capacity);
-size_t aggregate(const pq::Aggregate &a, char *out, size_t capacity);
-size_t event(const pq::Event &e, float fs, char *out, size_t capacity);
-size_t frequency(const pq::Frequency &f, char *out, size_t capacity);
+// utcMs: hora UTC (ms) da primeira amostra; negativo = relógio não acertado (sem "utc").
+size_t window(const pq::Window &w, float fs, char *out, size_t capacity, double utcMs = -1);
+size_t aggregate(const pq::Aggregate &a, char *out, size_t capacity, double utcMs = -1);
+size_t event(const pq::Event &e, float fs, char *out, size_t capacity, double utcMs = -1);
+size_t frequency(const pq::Frequency &f, char *out, size_t capacity, double utcMs = -1);
+// saved: os valores em uso são os gravados na flash.
+size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity);
+size_t ack(const char *cmd, const char *error, char *out, size_t capacity);  // error nullptr = ok
 // Os 2 primeiros ciclos da janela (ou menos, se a janela for curta), decimados até
 // kWavePoints, como int16 por canal com escala própria, em base64.
 size_t wave(const pq::Window &w, const float *rows, uint32_t n, float fs, char *out, size_t capacity);
 
-enum class Cmd : uint8_t { None, Info, Wave };
+enum class Cmd : uint8_t { None, Info, Wave, Config, Set, Save, Defaults, Time };
 struct Command {
   Cmd cmd = Cmd::None;
   int32_t every = 0;
+  int8_t ch = -1;  // set: canal 0..7
+  float scale = NAN, offset = NAN, delayUs = NAN, fNominal = NAN, uDin = NAN;  // NAN = não veio
+  uint8_t wiring = 0;                                                         // 0 = não veio
+  char id[cal::kIdLen] = {};
+  int64_t unixMs = -1;
 };
-// Lê uma linha de comando do host. false se não for um comando conhecido.
+// Lê uma linha de comando do host. false se não for um comando conhecido ou bem formado.
 bool parseCommand(const char *line, Command &out);
+// Aplica um "set" à calibração. nullptr se ficou válida; senão o motivo (s não muda).
+const char *applySet(const Command &c, cal::Settings &s);
+const char *cmdName(Cmd c);
 
 }  // namespace pqjson

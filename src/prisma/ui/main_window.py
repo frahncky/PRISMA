@@ -1,6 +1,7 @@
 """Janela do PRISMA: instrumentos virtuais, editor C e aquisição serial."""
 from __future__ import annotations
 
+from collections import deque
 from pathlib import Path
 import json
 import time
@@ -22,10 +23,11 @@ from prisma import __version__
 from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIMIT_UNBALANCE_PERCENT, MeterStats, SignalBuffer, analyze,
                                      sequence_components, three_phase, with_wiring, WIRINGS, WIRING_LABELS)
 from prisma.core.protocol import CMD_INFO, Sample
-from prisma.core.analyzer import (AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerInfo, AnalyzerWave,
-                                  AnalyzerWindow, analyzer_measurement, command as analyzer_command, flag_text)
+from prisma.core.analyzer import (AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent, AnalyzerFrequency,
+                                  AnalyzerInfo, AnalyzerWave, AnalyzerWindow, analyzer_measurement,
+                                  command as analyzer_command, flag_text)
 from prisma.core.recording import CsvRecorder
-from prisma.core.link import link_label, network_url
+from prisma.core.link import link_label, network_address, network_url
 from prisma.core.serial_reader import SerialReader
 from prisma.core.history import SqliteRecorder
 from prisma.ui import theme
@@ -122,6 +124,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._analyzer_t: float | None = None      # base de tempo da energia: soma das durações das janelas
         self._analyzer_seq: int | None = None
         self._analyzer_asked = False
+        self.analyzer_config: AnalyzerConfig | None = None
+        self.analyzer_recent: deque[AnalyzerWindow] = deque(maxlen=50)  # ~10 s, para a calibração
+        self._analyzer_time_sent: float | None = None  # relógio do PC no último acerto da hora do aparelho
         self.energy = self.stats.energy
         self.reader: SerialReader | None = None
         self.kiosk = False
@@ -172,6 +177,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.record_action = QAction("Iniciar registro CSV…", self)
         self.record_action.triggered.connect(self.toggle_recording)
         acquisition.addAction(self.record_action)
+        calibrate = QAction("Calibrar o PRISMA ANALYZER…", self)
+        calibrate.triggered.connect(lambda _=False: self.calibrate_analyzer())
+        acquisition.addAction(calibrate)
         self.record_label = QLabel("CSV: inativo")
         self.statusBar().addPermanentWidget(self.record_label)
 
@@ -718,6 +726,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._pending_commands.clear()
         self._board_info_asked = False
         self._analyzer_asked = False
+        self._analyzer_time_sent = None
+        self.analyzer_config = None
+        self.analyzer_recent.clear()
         self.board_info = None
         self.reader.message.connect(self._log)
         self.reader.disconnected.connect(lambda: self._on_disconnected() if self.reader is reader else None)
@@ -897,6 +908,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._mark_data()
         if not self._analyzer_asked and self.reader is not None:
             self.reader.send(analyzer_command("info"))
+            self.reader.send(analyzer_command("config"))
             self.reader.send(analyzer_command("wave", every=2))  # osciloscópio: 2 ciclos a cada 2 janelas
             self._analyzer_asked = True
         if self.raw_counts:  # valores físicos, já calibrados no aparelho
@@ -904,10 +916,14 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._apply_units()
         if isinstance(item, AnalyzerInfo):
             if item != self.analyzer_info:
+                calibration = (f"calibração {item.cal_id}" if item.calibrated
+                               else "SEM CALIBRAÇÃO GRAVADA (valores nominais)")
+                clock = {"ntp": "relógio pelo NTP", "host": "relógio pelo PC"}.get(item.clock, "relógio não acertado")
                 self._log(f"PRISMA ANALYZER · firmware {item.firmware} · {item.fs:.0f} amostras/s · "
                           f"{item.f_nominal:.0f} Hz · Udin {item.udin:g} V · ligação {item.wiring} · "
-                          f"medição no aparelho (IEC 61000-4-30 classe S).")
+                          f"medição no aparelho (IEC 61000-4-30 classe S) · {calibration} · {clock}.")
             self.analyzer_info = item
+            self._set_analyzer_time(item)
         elif isinstance(item, AnalyzerWindow):
             self._on_analyzer_window(item)
         elif isinstance(item, AnalyzerAggregate):
@@ -923,17 +939,65 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._log(item.describe())
         elif isinstance(item, AnalyzerFrequency):
             self.analyzer_frequency = item
+        elif isinstance(item, AnalyzerConfig):
+            self.analyzer_config = item
+        elif isinstance(item, AnalyzerAck):
+            if not item.ok:
+                self._log(f"O aparelho recusou o comando {item.cmd or '(inválido)'}: {item.error}")
+            elif item.cmd == "save":
+                self._log("Calibração gravada no aparelho.")
         elif isinstance(item, AnalyzerWave):
             # Cada forma de onda começa no cruzamento de V1: o osciloscópio mostra a última.
             self.buffer.clear()
             for k, row in enumerate(item.values):
                 self.buffer.add(Sample(k / item.fs, *map(float, row[:3]), *map(float, row[4:7])))
 
+    ANALYZER_TIME_EVERY_S = 3600.0
+
+    def _analyzer_by_usb(self) -> bool:
+        try:
+            return self.reader is not None and network_address(self.reader.port) is None
+        except ValueError:
+            return False
+
+    def _set_analyzer_time(self, info: AnalyzerInfo) -> None:
+        """Acerta o relógio do aparelho pela hora do PC (só pela USB; com NTP o aparelho se acerta)."""
+        if info.clock == "ntp" or not self._analyzer_by_usb():
+            return
+        now = self._clock()
+        if self._analyzer_time_sent is not None and now - self._analyzer_time_sent < self.ANALYZER_TIME_EVERY_S:
+            return
+        self._analyzer_time_sent = now
+        self.reader.send(analyzer_command("time", unix_ms=int(time.time() * 1000)))
+
+    def calibrate_analyzer(self, dialog_factory=None) -> bool:
+        """Assistente: calcula as escalas contra uma referência e grava no aparelho pela USB."""
+        from prisma.ui.analyzer_calibration import AnalyzerCalibrationDialog
+
+        if self.analyzer_config is None or not self._analyzer_fresh():
+            QMessageBox.information(self, "Calibração", "Conecte o PRISMA ANALYZER e espere as primeiras janelas.")
+            return False
+        if not self._analyzer_by_usb():
+            QMessageBox.information(self, "Calibração", "A calibração só é aceita pela USB (acesso físico ao "
+                                    "aparelho). Conecte pelo cabo.")
+            return False
+        dialog = (dialog_factory or AnalyzerCalibrationDialog)(self, self.analyzer_config,
+                                                               lambda: list(self.analyzer_recent))
+        if not dialog.exec() or dialog.proposal is None:
+            return False
+        for line in dialog.proposal.commands():
+            self.reader.send(line)
+        self.reader.send(analyzer_command("save", id=dialog.identification()))
+        self._log(f"Calibração enviada ao aparelho: {len(dialog.proposal.commands())} canal(is), "
+                  f"{dialog.proposal.windows} janelas.")
+        return True
+
     def _on_analyzer_window(self, window: AnalyzerWindow) -> None:
         if self._analyzer_seq is not None and window.seq > self._analyzer_seq + 1:
             self.summaries_lost += window.seq - self._analyzer_seq - 1
         self._analyzer_seq = window.seq
         self.analyzer_window = window
+        self.analyzer_recent.append(window)
         self._analyzer_clock = self._clock()
         if self._analyzer_t is None:
             self._analyzer_t = self._analyzer_clock

@@ -101,7 +101,7 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 | Defasagem V × I | filtros iguais, não verificado | filtros idênticos nos dois lados (0,1 %, C0G) e correção de fase por canal na calibração; meta < 0,05° a 60 Hz |
 | Janela | ~1 s até o cruzamento de L1 | **10/12 ciclos** contíguos, de cruzamento a cruzamento interpolado, integrados com as bordas fracionárias (duração exata, sem reamostragem). **Implementado** em `lib/pq_core` |
 | Harmônicas | FFT no app a partir de rajadas esporádicas | DFT **em todas as janelas**, nas frequências exatas, subgrupos da IEC 61000-4-7, com correção do sinc3 e do RC. **Implementado** |
-| Eventos | não detecta | Urms(1/2), regra polifásica, limiares e histerese configuráveis. **Implementado** (o carimbo de tempo UTC depende do relógio, pendente) |
+| Eventos | não detecta | Urms(1/2), regra polifásica, limiares e histerese configuráveis. **Implementado**, com hora UTC quando o relógio está acertado |
 | Agregação | — | 150/180 ciclos, 10 min (alinhado ao relógio), 2 h; com marcas. **Implementado** |
 | Flicker | — | filtro IEC 61000-4-15 (fase posterior) |
 | Integridade | CRC por quadro | CRC + contador de amostras + marca de janela inválida; nada é descartado em silêncio |
@@ -145,9 +145,11 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 - [x] 24 bits, 16 kSPS, fila entre aquisição e processamento, marcação de CRC, sincronismo, DRDY perdido e saturação (compila; falta bancada).
 - [ ] Troca automática do PGA nas correntes.
 - [x] Janelas 10/12 ciclos exatas, harmônicas IEC 61000-4-7, eventos Urms(1/2), frequência de 10 s, agregação com marcas (`lib/pq_core`, testado no PC e ligado ao `main.cpp`; falta medir o tempo no ESP32-S3).
-- [ ] Coeficientes de calibração e do sensor no aparelho; autodiagnóstico da §7.
-- [ ] RTC com cristal de 32,768 kHz e sincronismo NTP/GPS.
-- [ ] Protocolo próprio do ANALYZER, com 8 canais, grandezas agregadas, marcas, eventos e forma de onda sob demanda.
+- [x] Coeficientes de calibração no aparelho: escala, offset e atraso por canal, Udin, f nominal e ligação na flash, com CRC, limites e identificação; alteração só pela USB; assistente no app (testado no PC; falta bancada).
+- [ ] Coeficientes do sensor de corrente pela identificação no conector; erro de ganho por PGA; autodiagnóstico da §7.
+- [x] Hora UTC pelo NTP ou pelo PC (USB), com fronteiras de 10 s, 10 min e 2 h no relógio e `utc` nas mensagens.
+- [ ] RTC com cristal de 32,768 kHz e bateria: hoje a hora se perde ao desligar e, sem NTP, deriva com o cristal X1 entre acertos.
+- [x] Protocolo próprio do ANALYZER ([protocolo.md](protocolo.md)), com 8 canais, grandezas agregadas, marcas, eventos e forma de onda sob demanda.
 
 **Sensores**
 

@@ -89,6 +89,52 @@ const char *levelName(pq::Level level) {
   }
 }
 
+// Valor de uma chave ("chave": ...) numa linha JSON simples, sem aninhamento.
+const char *valueOf(const char *line, const char *key) {
+  char quoted[24];
+  const int n = snprintf(quoted, sizeof quoted, "\"%s\"", key);
+  if (n <= 0 || (size_t)n >= sizeof quoted) return nullptr;
+  for (const char *p = strstr(line, quoted); p; p = strstr(p, quoted)) {
+    p += n;
+    while (*p == ' ') ++p;
+    if (*p != ':') continue;  // o texto apareceu como valor, não como chave
+    ++p;
+    while (*p == ' ') ++p;
+    return p;
+  }
+  return nullptr;
+}
+
+// Número (ponto decimal); NAN se a chave não veio; false se veio malformada.
+bool number(const char *line, const char *key, double &out) {
+  out = NAN;
+  const char *p = valueOf(line, key);
+  if (!p) return true;
+  char *end = nullptr;
+  out = strtod(p, &end);
+  if (end == p || !isfinite(out)) return false;
+  while (*end == ' ') ++end;
+  return *end == ',' || *end == '}';
+}
+
+// Texto entre aspas, sem escapes; false se malformado ou longo demais.
+bool text(const char *line, const char *key, char *out, size_t capacity, bool &present) {
+  present = false;
+  out[0] = 0;
+  const char *p = valueOf(line, key);
+  if (!p) return true;
+  if (*p != '"') return false;
+  ++p;
+  size_t len = 0;
+  while (*p && *p != '"') {
+    if (*p == 0x5C || len + 1 >= capacity) return false;
+    out[len++] = *p++;
+  }
+  out[len] = 0;
+  present = *p == '"';
+  return present;
+}
+
 template <typename T>
 void common(Out &o, const T &x) {
   o.arr("v", x.rms, 4);
@@ -102,6 +148,10 @@ void common(Out &o, const T &x) {
   o.f(",\"u2\":%.5g,\"u0\":%.5g", (double)x.u2, (double)x.u0);
 }
 
+void utc(Out &o, double utcMs) {
+  if (utcMs >= 0) o.f(",\"utc\":%.0f", utcMs);
+}
+
 }  // namespace
 
 size_t info(const Info &i, char *out, size_t capacity) {
@@ -111,15 +161,17 @@ size_t info(const Info &i, char *out, size_t capacity) {
       "\"pga_v\":%u,\"pga_i\":%u,\"channels\":[\"V1\",\"V2\",\"V3\",\"VPE\",\"I1\",\"I2\",\"I3\",\"IN\"]",
       kProtocol, i.firmware, (double)i.fs, (double)i.fNominal, (double)i.uDin, wiringName(i.wiring),
       (unsigned)i.pgaV, (unsigned)i.pgaI);
+  o.f(",\"clock\":\"%s\",\"calibrated\":%d,\"cal_id\":\"%s\"", i.clock, i.calibrated ? 1 : 0, i.calId);
   return o.end();
 }
 
-size_t window(const pq::Window &w, float fs, char *out, size_t capacity) {
+size_t window(const pq::Window &w, float fs, char *out, size_t capacity, double utcMs) {
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_window\",\"seq\":%lu,\"start\":%llu,\"n\":%u,\"dur\":%.7g,\"cycles\":%u,\"flags\":%u,"
       "\"hz\":%.7g",
       (unsigned long)w.seq, (unsigned long long)w.start, (unsigned)w.n, (double)(w.length / fs), (unsigned)w.cycles,
       (unsigned)w.flags, (double)w.freq);
+  utc(o, utcMs);
   common(o, w);
   // Fundamentais (RMS, fase absoluta na janela): V1 V2 V3 VPE I1 I2 I3 IN.
   o.f(",\"fund\":[");
@@ -163,35 +215,125 @@ size_t wave(const pq::Window &w, const float *rows, uint32_t n, float fs, char *
   return o.end();
 }
 
+const char *cmdName(Cmd c) {
+  switch (c) {
+    case Cmd::Info: return "info";
+    case Cmd::Wave: return "wave";
+    case Cmd::Config: return "config";
+    case Cmd::Set: return "set";
+    case Cmd::Save: return "save";
+    case Cmd::Defaults: return "defaults";
+    case Cmd::Time: return "time";
+    default: return "";
+  }
+}
+
 bool parseCommand(const char *line, Command &out) {
   out = Command{};
-  const char *cmd = strstr(line, "\"cmd\"");
-  if (!cmd) return false;
-  cmd = strchr(cmd + 5, ':');
-  if (!cmd) return false;
-  while (*++cmd == ' ') {
+  char name[12];
+  bool present = false;
+  if (!text(line, "cmd", name, sizeof name, present) || !present) return false;
+  static const Cmd all[] = {Cmd::Info, Cmd::Wave, Cmd::Config, Cmd::Set, Cmd::Save, Cmd::Defaults, Cmd::Time};
+  for (Cmd c : all)
+    if (strcmp(name, cmdName(c)) == 0) out.cmd = c;
+  double v;
+  switch (out.cmd) {
+    case Cmd::Info:
+    case Cmd::Config:
+    case Cmd::Defaults:
+      return true;
+    case Cmd::Wave:
+      if (!number(line, "every", v) || !(v >= 0 && v <= 1000) || v != floor(v)) break;
+      out.every = (int32_t)v;
+      return true;
+    case Cmd::Time:
+      if (!number(line, "unix_ms", v) || !(v >= 1e12 && v < 1e14) || v != floor(v)) break;
+      out.unixMs = (int64_t)v;
+      return true;
+    case Cmd::Save:
+      if (!text(line, "id", out.id, sizeof out.id, present)) break;
+      return true;
+    case Cmd::Set: {
+      double scale, offset, delay, fNominal, uDin;
+      if (!number(line, "ch", v) || !number(line, "scale", scale) || !number(line, "offset", offset) ||
+          !number(line, "delay_us", delay) || !number(line, "f_nominal", fNominal) || !number(line, "udin", uDin))
+        break;
+      if (!isnan(v)) {
+        if (!(v >= 0 && v < pq::kCh) || v != floor(v)) break;
+        out.ch = (int8_t)v;
+      }
+      out.scale = (float)scale;
+      out.offset = (float)offset;
+      out.delayUs = (float)delay;
+      out.fNominal = (float)fNominal;
+      out.uDin = (float)uDin;
+      char wiring[4];
+      if (!text(line, "wiring", wiring, sizeof wiring, present)) break;
+      if (present) {
+        out.wiring = strcmp(wiring, "1p") == 0 ? 1 : strcmp(wiring, "3w") == 0 ? 3 : strcmp(wiring, "4w") == 0 ? 4 : 0;
+        if (!out.wiring) break;
+      }
+      return true;
+    }
+    default:
+      break;
   }
-  if (strncmp(cmd, "\"info\"", 6) == 0) {
-    out.cmd = Cmd::Info;
-    return true;
-  }
-  if (strncmp(cmd, "\"wave\"", 6) == 0) {
-    const char *every = strstr(line, "\"every\"");
-    if (!every || !(every = strchr(every + 7, ':'))) return false;
-    const long v = strtol(every + 1, nullptr, 10);
-    if (v < 0 || v > 1000) return false;
-    out.cmd = Cmd::Wave;
-    out.every = (int32_t)v;
-    return true;
-  }
+  out = Command{};
   return false;
 }
 
-size_t aggregate(const pq::Aggregate &a, char *out, size_t capacity) {
+const char *applySet(const Command &c, cal::Settings &s) {
+  if (c.cmd != Cmd::Set) return "nao e set";
+  const bool channel = !isnan(c.scale) || !isnan(c.offset) || !isnan(c.delayUs);
+  const bool measure = !isnan(c.fNominal) || !isnan(c.uDin) || c.wiring;
+  if (!channel && !measure) return "nada para mudar";
+  if (channel && c.ch < 0) return "falta ch";
+  cal::Settings next = s;
+  if (channel) {
+    pq::ChannelCal &k = next.ch[c.ch];
+    if (!isnan(c.scale)) k.scale = c.scale;
+    if (!isnan(c.offset)) k.offset = c.offset;
+    if (!isnan(c.delayUs)) k.delayUs = c.delayUs;
+  }
+  if (!isnan(c.fNominal)) next.fNominal = c.fNominal;
+  if (!isnan(c.uDin)) next.uDin = c.uDin;
+  if (c.wiring) next.wiring = c.wiring;
+  if (const char *why = cal::check(next)) return why;
+  s = next;
+  return nullptr;
+}
+
+size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity) {
+  Out o{out, capacity, 0, capacity > 0};
+  o.f("{\"type\":\"pq_config\",\"saved\":%d,\"cal_id\":\"%s\",\"cal_utc\":%lld,\"f_nominal\":%.6g,\"udin\":%.6g,"
+      "\"wiring\":\"%s\"",
+      saved ? 1 : 0, s.id, (long long)s.whenMs, (double)s.fNominal, (double)s.uDin,
+      wiringName(cal::wiringOf(s.wiring)));
+  float v[pq::kCh];
+  for (unsigned c = 0; c < pq::kCh; ++c) v[c] = s.ch[c].scale;
+  o.f(",\"scale\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%.9g", c ? "," : "", (double)v[c]);  // escala com 9 dígitos
+  o.f("]");
+  for (unsigned c = 0; c < pq::kCh; ++c) v[c] = s.ch[c].offset;
+  o.arr("offset", v, pq::kCh);
+  for (unsigned c = 0; c < pq::kCh; ++c) v[c] = s.ch[c].delayUs;
+  o.arr("delay_us", v, pq::kCh);
+  return o.end();
+}
+
+size_t ack(const char *cmd, const char *error, char *out, size_t capacity) {
+  Out o{out, capacity, 0, capacity > 0};
+  o.f("{\"type\":\"pq_ack\",\"cmd\":\"%s\",\"ok\":%d", cmd, error ? 0 : 1);
+  if (error) o.f(",\"error\":\"%s\"", error);
+  return o.end();
+}
+
+size_t aggregate(const pq::Aggregate &a, char *out, size_t capacity, double utcMs) {
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_agg\",\"level\":\"%s\",\"start\":%llu,\"samples\":%lu,\"count\":%u,\"flags\":%u",
       levelName(a.level), (unsigned long long)a.start, (unsigned long)a.samples, (unsigned)a.count,
       (unsigned)a.flags);
+  utc(o, utcMs);
   common(o, a);
   // Harmônicas 1..50 (RMS) de V1..V3 e I1..I3.
   o.f(",\"h_v\":[");
@@ -210,19 +352,21 @@ size_t aggregate(const pq::Aggregate &a, char *out, size_t capacity) {
   return o.end();
 }
 
-size_t event(const pq::Event &e, float fs, char *out, size_t capacity) {
+size_t event(const pq::Event &e, float fs, char *out, size_t capacity, double utcMs) {
   static const char *names[] = {"dip", "swell", "interruption"};
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_event\",\"kind\":\"%s\",\"channel\":%u,\"start\":%llu,\"duration_ms\":%.1f,\"extreme_pct\":%.4g",
       names[(int)e.type], (unsigned)e.channel, (unsigned long long)e.start, e.duration * 1000.0 / fs,
       (double)e.extremePct);
+  utc(o, utcMs);
   return o.end();
 }
 
-size_t frequency(const pq::Frequency &f, char *out, size_t capacity) {
+size_t frequency(const pq::Frequency &f, char *out, size_t capacity, double utcMs) {
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_freq\",\"start\":%llu,\"hz\":%.7g,\"cycles\":%u,\"flags\":%u", (unsigned long long)f.start,
       (double)f.hz, (unsigned)f.cycles, (unsigned)f.flags);
+  utc(o, utcMs);
   return o.end();
 }
 

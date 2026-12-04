@@ -5,8 +5,9 @@ import math
 import numpy as np
 import pytest
 
-from prisma.core.analyzer import (AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerInfo, AnalyzerWave,
-                                  AnalyzerWindow, command)
+from prisma.core.analyzer import (AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent, AnalyzerFrequency,
+                                  AnalyzerInfo, AnalyzerWave, AnalyzerWindow, command, parse_analyzer,
+                                  propose_calibration)
 from prisma.ui.main_window import MainWindow
 
 V, I, PHI = 127.0, 50.0, math.radians(30)
@@ -58,7 +59,9 @@ def test_janelas_do_aparelho_preenchem_a_tela_sem_analise_local(window):
     reader = FakeReader()
     window.reader = reader
     window._on_analyzer(AnalyzerInfo("0.2.0", 1, 16000, 60, 127, "4w", 1, 1))
-    assert reader.sent == [command("info"), command("wave", every=2)]  # pede identificação e osciloscópio
+    # Pede identificação, calibração e osciloscópio, e acerta o relógio do aparelho (pela USB).
+    assert reader.sent[:3] == [command("info"), command("config"), command("wave", every=2)]
+    assert len(reader.sent) == 4 and reader.sent[3].startswith(b'{"cmd":"time","unix_ms":')
     window._on_analyzer(make_aggregate())
     window._on_analyzer(make_window(0))
     window._on_analyzer(make_window(1))
@@ -103,3 +106,102 @@ def test_sem_janelas_recentes_volta_a_analise_local(window):
     assert window._analyzer_fresh()
     window._analyzer_clock -= 10
     assert not window._analyzer_fresh()
+
+
+CONFIG = AnalyzerConfig(True, "", 0, 60, 127, "4w", (943.857,) * 4 + (148.148,) * 4, (0.0,) * 8, (0.0,) * 8)
+
+
+def scaled_window(seq, gain_v=1.0, gain_i=1.0, phi_deg=30.0):
+    w = make_window(seq)
+    shifts = (0, -2 * math.pi / 3, 2 * math.pi / 3)
+    fund = ([cmath.rect(V * gain_v, a) for a in shifts] + [0j]
+            + [cmath.rect(I * gain_i, a - math.radians(phi_deg)) for a in shifts] + [0j])
+    from dataclasses import replace
+    return replace(w, v=(V * gain_v,) * 3 + (0.5,), i=(I * gain_i,) * 3 + (0.1,), fund=tuple(fund))
+
+
+def test_relogio_so_pela_usb_e_sem_ntp(window):
+    info = AnalyzerInfo("0.3.0", 1, 16000, 60, 127, "4w", 1, 1)
+    for port, clock, expected in (("COM9", "none", 1), ("COM9", "ntp", 0), ("prisma.local", "none", 0)):
+        reader = FakeReader()
+        reader.port = port
+        window.reader = reader
+        window._analyzer_time_sent = None
+        window._set_analyzer_time(AnalyzerInfo("0.3.0", 1, 16000, 60, 127, "4w", 1, 1, clock))
+        assert sum(x.startswith(b'{"cmd":"time"') for x in reader.sent) == expected, (port, clock)
+    reader = FakeReader()
+    window.reader = reader
+    window._set_analyzer_time(info)
+    window._set_analyzer_time(info)  # só uma vez por hora
+    assert len(reader.sent) == 1
+
+
+def test_proposta_de_calibracao_corrige_escala_e_atraso():
+    windows = [scaled_window(k, gain_v=1.004, gain_i=0.998, phi_deg=30.5) for k in range(12)]
+    p = propose_calibration(windows, CONFIG, V, I, 30.0)
+    assert p.windows == 12
+    for ch in range(3):
+        assert p.scale[ch][1] == pytest.approx(943.857 / 1.004)
+        assert p.scale[4 + ch][1] == pytest.approx(148.148 / 0.998)
+        assert p.delay_us[4 + ch][1] == pytest.approx(0.5 / 360 / 60 * 1e6)  # 23,1 µs
+    lines = p.commands()
+    assert len(lines) == 6 and all(len(x) <= 127 for x in lines)
+    assert b'"ch":4' in lines[3] and b'"delay_us":23.148' in lines[3]
+
+
+def test_proposta_recusa_poucas_janelas_marcadas_ou_instaveis():
+    with pytest.raises(ValueError, match="janelas"):
+        propose_calibration([scaled_window(k) for k in range(5)], CONFIG, V, None)
+    marked = [make_window(k, flags=0x04) for k in range(20)]
+    with pytest.raises(ValueError, match="janelas"):
+        propose_calibration(marked, CONFIG, V, None)
+    unstable = [scaled_window(k, gain_v=1 + 0.01 * (k % 2)) for k in range(12)]
+    with pytest.raises(ValueError, match="instável"):
+        propose_calibration(unstable, CONFIG, V, None)
+
+
+def test_assistente_manda_set_e_save_pela_usb(window):
+    reader = FakeReader()
+    window.reader = reader
+    window._on_analyzer(CONFIG)
+    for k in range(12):
+        window._on_analyzer(scaled_window(k, gain_v=1.002))
+    reader.sent.clear()
+
+    class Dialog:
+        def __init__(self, parent, config, recent):
+            self.proposal = propose_calibration(recent(), config, V, None)
+
+        def exec(self):
+            return True
+
+        def identification(self):
+            return "CERT-1"
+
+    assert window.calibrate_analyzer(Dialog)
+    assert [x[:20] for x in reader.sent[:3]] == [b'{"cmd":"set","ch":0,', b'{"cmd":"set","ch":1,',
+                                                 b'{"cmd":"set","ch":2,']
+    assert reader.sent[3] == command("save", id="CERT-1")
+    reader.port = "192.168.0.20:3333"
+    from PySide6.QtWidgets import QMessageBox
+    shown = []
+    QMessageBox.information, original = (lambda *a: shown.append(a[2])), QMessageBox.information
+    try:
+        assert not window.calibrate_analyzer(Dialog)  # pela rede, não
+    finally:
+        QMessageBox.information = original
+    assert "USB" in shown[0]
+    window._on_analyzer(AnalyzerAck("set", False, "so pela USB"))
+    assert "recusou o comando set: so pela USB" in window.console.toPlainText()
+
+
+def test_mensagens_novas_do_protocolo():
+    cfg = parse_analyzer({"type": "pq_config", "saved": 1, "cal_id": "X", "cal_utc": 1733300000000, "f_nominal": 60,
+                          "udin": 127, "wiring": "4w", "scale": [1] * 8, "offset": [0] * 8, "delay_us": [0] * 8})
+    assert cfg.saved and cfg.cal_utc_ms == 1733300000000
+    ev = parse_analyzer({"type": "pq_event", "kind": "dip", "channel": 1, "start": 10, "duration_ms": 50,
+                         "extreme_pct": 70, "utc": 1733300000123})
+    assert ev.describe().endswith("em 2024-12-04 08:13:20.123 UTC")
+    old = parse_analyzer({"type": "pq_info", "firmware": "0.2.0", "protocol": 1, "fs": 16000, "f_nominal": 60,
+                          "udin": 127, "wiring": "4w", "pga_v": 1, "pga_i": 1})
+    assert old.clock == "none" and not old.calibrated  # firmware anterior, sem os campos novos

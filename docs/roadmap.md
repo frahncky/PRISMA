@@ -87,7 +87,8 @@
 - [x] Núcleo de medição: janelas de cruzamento a cruzamento, harmônicas por subgrupos (h1–h50), P/Q/S, desequilíbrio, eventos, frequência de 10 s e agregações alinhadas ao relógio; testado no PC com sinais simulados
 - [x] Firmware ESP32-S3: 2× ADS131M04 em 24 bits a 16 kSPS, CRC, marcas de falha e saturação, aquisição e processamento em núcleos separados; compila no PlatformIO
 - [x] Protocolo `pq_*` e app: o app exibe o que o aparelho mede, com marcas, perdas e eventos
-- [ ] Calibração guardada no aparelho e relógio (UTC) sincronizado
+- [x] Calibração guardada no aparelho (flash com CRC, só pela USB) e assistente no app; relógio UTC pelo NTP ou pelo PC
+- [ ] RTC com bateria
 - [ ] Troca automática do ganho (PGA) das correntes
 - [ ] Rev B da placa 02 (divisor de filme fino, temperatura, referência de autoteste, sensor de corrente definido)
 - [ ] Gravação no ESP32-S3 e medição dos tempos de aquisição e processamento

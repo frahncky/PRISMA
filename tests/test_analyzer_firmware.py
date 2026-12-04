@@ -190,3 +190,44 @@ def test_comandos_do_app_sao_os_que_o_firmware_entende(check):
 
     out = check("cmd", command("info").decode().strip(), command("wave", every=2).decode().strip()).split()
     assert out == ["1", "1", "0", "1", "2", "2"]
+
+
+def test_calibracao_por_comando_com_limites(check):
+    out = check("cal",
+                '{"cmd":"set","ch":4,"scale":149.25,"delay_us":12.5}',
+                '{"cmd":"save","id":"CERT-2026-001"}',
+                '{"cmd":"set","ch":1,"scale":-3}',
+                '{"cmd":"set","scale":2}',
+                '{"cmd":"set","ch":9,"scale":2}',
+                '{"cmd":"set","f_nominal":50,"udin":220,"wiring":"3w"}',
+                '{"cmd":"set","wiring":"5w"}',
+                '{"cmd":"save","id":"aspas\\"no meio"}',
+                '{"cmd":"defaults"}',
+                '{"cmd":"config"}')
+    items = [json.loads(x) for x in out.splitlines() if x.strip()]
+    acks = [x for x in items if x["type"] == "pq_ack"]
+    configs = [x for x in items if x["type"] == "pq_config"]
+    assert [(a["cmd"], a["ok"]) for a in acks] == [
+        ("set", 1), ("save", 1), ("set", 0), ("set", 0), ("", 0), ("set", 1), ("", 0), ("", 0), ("defaults", 1)]
+    assert "scale" in acks[2]["error"]            # escala negativa recusada
+    assert acks[3]["error"] == "falta ch"
+    first, saved = configs[0], configs[1]
+    assert first["scale"][4] == pytest.approx(149.25) and first["delay_us"][4] == 12.5 and first["saved"] == 0
+    assert saved["saved"] == 1 and saved["cal_id"] == "CERT-2026-001" and saved["cal_utc"] == 1733300000000
+    assert configs[2]["scale"][1] == pytest.approx(943.857)  # o set recusado não mudou nada
+    changed = configs[4]  # comandos malformados não geram pq_config
+    assert (changed["f_nominal"], changed["udin"], changed["wiring"], changed["saved"]) == (50, 220, "3w", 0)
+    assert configs[-1]["scale"][4] == pytest.approx(148.148) and configs[-1]["wiring"] == "4w"
+
+
+def test_hora_utc_nas_mensagens(check):
+    epoch = 1_733_300_000_000
+    out = lines(check("chain", "sec=1.2", f"epoch={epoch}"))
+    for w in out["pq_window"]:
+        assert w["utc"] == pytest.approx(epoch + w["start"] * 1000 / FS, abs=1)
+    assert "utc" not in lines(check("chain", "sec=0.5"))["pq_window"][0]  # sem relógio, sem utc
+
+
+def test_pq_info_informa_relogio_e_calibracao(check):
+    info = lines(check("chain", "sec=0.1"))["pq_info"][0]
+    assert info["clock"] == "none" and info["calibrated"] == 0 and info["cal_id"] == ""

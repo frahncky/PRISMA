@@ -85,6 +85,12 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_PGA_V` / `ANALYZER_PGA_I` | 1 / 1 | ganho do PGA (tensão / corrente): TC = 1; Rogowski = 8 a 128 |
 | `ANALYZER_SPI_HZ_I` / `_V` | 16 MHz / 8 MHz | SCLK de cada ADC. Se o driver recusar (atraso dos isoladores), cai pela metade até aceitar. O valor usado sai em `spi_hz_*` |
 | `ANALYZER_ISO_DELAY_NS` | 150 | atraso de ida e volta pelos isoladores, compensado na leitura do MISO_V |
+| `PRISMA_NTP_SERVER` | `pool.ntp.org` | servidor de hora (só com Wi-Fi) |
+
+Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
+
+| Flag | Padrão | Uso |
+|---|---|---|
 | `ANALYZER_F_NOMINAL` | 60 | 50 → janela de 10 ciclos; 60 → 12 ciclos |
 | `ANALYZER_UDIN` | 127 | tensão declarada (fase–N; fase–fase em 3 fios): base dos eventos |
 | `ANALYZER_WIRING` | 4 | 1 = monofásico, 3 = trifásico 3 fios, 4 = trifásico 4 fios |
@@ -92,7 +98,26 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_I_SCALE` | 148,148 | A por V no pino (TC 100 A:50 mA, carga 27 Ω, ÷2) |
 | `ANALYZER_I_DELAY_US` | 0 | atraso de fase do sensor de corrente |
 
-Escalas e atraso são **nominais e provisórios**: a calibração por canal, gravada no próprio aparelho, é um passo pendente. Ver a §8 da especificação.
+## Calibração no aparelho (`lib/analyzer_acq/analyzer_cal`)
+
+A calibração fica na flash do ESP32-S3 (NVS, espaço `analyzer`, chave `cal`): escala, offset e atraso de cada um dos 8 canais, frequência nominal, Udin, ligação, identificação (certificado) e hora da gravação. Na partida o firmware confere versão, CRC-32 e limites. Se algo não bate, mede com os valores nominais e informa `"calibrated":0` no `pq_info`.
+
+- Comandos `set`, `save`, `defaults` e `time` **só pela USB**: mudam o aparelho, então exigem acesso físico. Pela rede o aparelho responde `pq_ack` com erro.
+- `set` vale na hora e não para a medição. Se só a calibração mudou, as janelas seguem contíguas e a janela em curso mistura os dois valores, então descarte a primeira. Se mudou f nominal, Udin ou ligação, a janela em curso é descartada (salto em `start`) e as agregações abertas saem como parciais.
+- `save` grava, lê de volta e confere. A gravação na flash pode atrasar a aquisição por alguns ms, e a janela afetada sai marcada.
+- No app: **Aquisição → Calibrar o PRISMA ANALYZER…** Com uma referência aplicada nas três fases, o assistente calcula as escalas novas (e o atraso das correntes, se o ângulo for dado) a partir das últimas janelas sem marcas e manda `set` + `save`.
+
+A escala de cada canal independe do PGA: a conversão para volts no pino já desfaz o ganho. O erro de ganho de cada PGA do ADS131M04 ainda não é calibrado (entra com a troca automática do PGA).
+
+## Relógio
+
+As agregações de 10 min e 2 h e a frequência de 10 s se alinham ao relógio UTC, e as mensagens levam `utc` (ms da primeira amostra) quando ele está acertado.
+
+- **Com Wi-Fi:** NTP (`PRISMA_NTP_SERVER`), ressincronizado a cada hora. O NTP tem prioridade, e o comando `time` passa a ser recusado.
+- **Sem Wi-Fi:** o app manda a hora do PC pela USB ao conectar e depois a cada hora (`{"cmd":"time","unix_ms":…}`).
+- **Sem nenhum dos dois:** as fronteiras contam a partir da partida, e as mensagens saem sem `utc`.
+
+Um acerto de menos de 1 s (deriva) só corrige a hora. Um salto (primeiro acerto, ou hora muito diferente) fecha as agregações abertas como parciais e realinha as fronteiras. A hora conta pelas amostras do ADC, então a deriva é a do cristal X1. Sem RTC com bateria, a hora se perde ao desligar.
 
 **Ambientes:**
 
@@ -107,7 +132,9 @@ Linhas JSON nos dois sentidos, pela USB e pelo TCP 3333. A especificação compl
 
 | `type` | Quando |
 |---|---|
-| `pq_info` | na partida e no comando `{"cmd":"info"}` |
+| `pq_info` | na partida, no comando `{"cmd":"info"}` e quando relógio ou calibração mudam |
+| `pq_config` | calibração em uso, no comando `{"cmd":"config"}` e depois de `set`/`save`/`defaults` |
+| `pq_ack` | resposta a `set`, `save`, `defaults` e `time` (`ok` ou `error`) |
 | `pq_window` | a cada 10/12 ciclos (~200 ms): RMS, THD, P, Q1, S, desequilíbrio, fundamentais |
 | `pq_agg` | 150/180 ciclos, 10 min, 2 h, com as harmônicas 1..50 |
 | `pq_event` | fim de afundamento, elevação ou interrupção |
@@ -115,7 +142,7 @@ Linhas JSON nos dois sentidos, pela USB e pelo TCP 3333. A especificação compl
 | `pq_wave` | 2 ciclos dos 8 canais, a cada N janelas, depois de `{"cmd":"wave","every":N}` |
 | `status` | a cada 5 s (diagnóstico, abaixo) |
 
-O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede `info` e `wave` a cada 2 janelas e passa a exibir as grandezas do aparelho, sem análise local.
+O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede `info`, `config` e `wave` a cada 2 janelas, acerta o relógio (pela USB) e passa a exibir as grandezas do aparelho, sem análise local.
 
 ## Linha de estado (a cada 5 s)
 

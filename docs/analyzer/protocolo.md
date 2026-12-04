@@ -7,7 +7,7 @@ O PRISMA ANALYZER mede no próprio aparelho, pelo método da IEC 61000-4-30 clas
 - **USB CDC** (115200 nominal; a USB nativa ignora a taxa) ou **TCP 3333** (`prisma.local` por mDNS). As mensagens são as mesmas nos dois.
 - **Linhas JSON:** ASCII, uma mensagem por linha, terminada em `\r\n`, com no máximo 8 KB. O aparelho só manda linhas inteiras.
 - **Integridade:** não há CRC na linha. A USB e o TCP já detectam erro, e uma linha truncada falha no parser JSON e é descartada. As falhas da **medição** vêm nas marcas (`flags`) de cada resultado.
-- **Tempo:** `start` conta amostras desde a partida do aparelho (`fs` em `pq_info`). O horário UTC entra quando o relógio for sincronizado (pendente).
+- **Tempo:** `start` conta amostras desde a partida do aparelho (`fs` em `pq_info`). Com o relógio acertado (NTP ou comando `time`), `pq_window`, `pq_agg`, `pq_event` e `pq_freq` trazem também `utc`: a hora UTC da primeira amostra, em ms desde 1970. Sem relógio, o campo não vem.
 
 ## Aparelho → host
 
@@ -16,10 +16,14 @@ O PRISMA ANALYZER mede no próprio aparelho, pelo método da IEC 61000-4-30 clas
 Sai na partida e em resposta ao comando `info`.
 
 ```json
-{"type":"pq_info","device":"PRISMA-ANALYZER","protocol":1,"firmware":"0.2.0",
+{"type":"pq_info","device":"PRISMA-ANALYZER","protocol":1,"firmware":"0.3.0",
  "method":"IEC 61000-4-30 classe S","fs":16000,"f_nominal":60,"udin":127,"wiring":"4w",
- "pga_v":1,"pga_i":1,"channels":["V1","V2","V3","VPE","I1","I2","I3","IN"]}
+ "pga_v":1,"pga_i":1,"channels":["V1","V2","V3","VPE","I1","I2","I3","IN"],
+ "clock":"ntp","calibrated":1,"cal_id":"CERT-2026-001"}
 ```
+
+- `clock`: `none` (não acertado), `host` (comando `time`) ou `ntp`.
+- `calibrated`: 1 se a calibração em uso foi lida da flash e tem identificação. Com 0, os valores são nominais.
 
 - `wiring`: `1p` (monofásico), `3w` (trifásico 3 fios) ou `4w` (trifásico 4 fios).
 - `udin`: tensão declarada, base dos eventos: fase–N, ou fase–fase em 3 fios.
@@ -84,6 +88,29 @@ São os 2 primeiros ciclos de uma janela, a partir do cruzamento de V1. Os 8 can
 
 `data` é base64 de `n × 8` int16 little-endian, amostra a amostra (V1 V2 V3 VPE I1 I2 I3 IN). O valor físico é `int16 × scale[canal]`.
 
+### `pq_config`: calibração em uso
+
+Sai no comando `config` e depois de `set`, `save` e `defaults`.
+
+```json
+{"type":"pq_config","saved":1,"cal_id":"CERT-2026-001","cal_utc":1733300000000,"f_nominal":60,"udin":127,
+ "wiring":"4w","scale":[943.857,...],"offset":[0,...],"delay_us":[0,0,0,0,12.5,12.5,12.5,0]}
+```
+
+| Campo | Significado |
+|---|---|
+| `saved` | 1 se os valores em uso são os gravados na flash |
+| `cal_utc` | hora UTC da gravação (0 = gravada sem relógio) |
+| `scale` | unidade física (V ou A) por volt no pino do ADC, por canal |
+| `offset` | volts no pino que correspondem a zero |
+| `delay_us` | atraso do canal compensado na fase (positivo = canal atrasado) |
+
+### `pq_ack`: resposta a comando que muda o aparelho
+
+```json
+{"type":"pq_ack","cmd":"set","ok":0,"error":"scale fora de 0.001..1e6"}
+```
+
 ### `status`: diagnóstico (a cada 5 s)
 
 Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s).
@@ -102,12 +129,25 @@ Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `a
 
 ## Host → aparelho
 
-São linhas JSON terminadas em `\n`, com no máximo 127 caracteres. O aparelho ignora comandos desconhecidos.
+São linhas JSON terminadas em `\n`, com no máximo 127 caracteres. O aparelho ignora comandos desconhecidos ou malformados.
 
 | Comando | Efeito |
 |---|---|
 | `{"cmd":"info"}` | Reenvia `pq_info` |
+| `{"cmd":"config"}` | Manda `pq_config` |
 | `{"cmd":"wave","every":N}` | `pq_wave` a cada N janelas (0 desliga; até 1000). O app pede `every: 2` ao conectar. |
+
+Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error":"so pela USB"`):
+
+| Comando | Efeito |
+|---|---|
+| `{"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D}` | Calibração do canal C (0–7, na ordem de `channels`). Qualquer subconjunto de `scale`, `offset` e `delay_us`. Limites: escala 0,001–10⁶, offset ±0,12 V, atraso ±2000 µs. |
+| `{"cmd":"set","f_nominal":F,"udin":U,"wiring":"4w"}` | Configuração de medição (F = 50 ou 60, U = 1–1000 V). Recomeça a medição: as agregações abertas saem parciais. |
+| `{"cmd":"save","id":"CERT-2026-001"}` | Grava na flash a configuração em uso, com identificação (até 23 caracteres ASCII, sem aspas) e a hora atual. |
+| `{"cmd":"defaults"}` | Volta aos valores nominais (sem gravar). |
+| `{"cmd":"time","unix_ms":T}` | Acerta o relógio (ms UTC). Recusado quando o relógio vem do NTP. |
+
+Um `set` vale na hora e não fica gravado até o `save`: se o aparelho reiniciar antes, volta a calibração gravada.
 
 ## Versões
 

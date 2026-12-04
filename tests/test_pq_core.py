@@ -190,3 +190,73 @@ def test_energia_integra_a_potencia_das_janelas(run):
     out = run(sec=2, phi=30)
     wh = sum(w["p"][0] * w["length"] / FS / 3600 for w in out["w"])
     assert rel(out["energy"]["wh"][0], wh) < 1e-6
+
+
+def test_ajuste_pequeno_do_relogio_so_move_a_fronteira(run):
+    # Fronteira de 10 min a 3 s da partida; em 1 s o relógio atrasa 0,5 s (deriva).
+    epoch = 600_000_000 - 3000
+    out = run(sec=7, epoch=epoch, clock=f"1:{epoch - 500}")
+    ten = [a for a in out["a"] if a["level"] == 1]
+    assert len(ten) == 1 and ten[0]["flags"] & 0x10
+    end = ten[0]["start"] + ten[0]["samples"]
+    assert 3.5 * FS <= end < 3.5 * FS + 3300                 # a fronteira foi para 3,5 s
+    short = [a for a in out["a"] if a["level"] == 0]
+    assert short[0]["count"] == 15 and not short[0]["flags"] & 0x10
+    assert_contiguous(out["w"])
+
+
+def test_salto_do_relogio_fecha_os_intervalos_como_parciais(run):
+    # Sem relógio na partida; em 2 s chega a hora certa, 3 s antes de uma fronteira de 10 min.
+    out = run(sec=8, clock=f"2:{600_000_000 - 3000 - 2000}")
+    levels = [(a["level"], bool(a["flags"] & 0x10)) for a in out["a"]]
+    # No salto: 150 ciclos, 10 min e 2 h abertos saem parciais. Na fronteira (5 s): de novo.
+    assert levels[:3] == [(0, True), (1, True), (2, True)]
+    ten = [a for a in out["a"] if a["level"] == 1]
+    assert len(ten) == 2
+    end = ten[1]["start"] + ten[1]["samples"]
+    assert 5 * FS <= end < 5 * FS + 3300
+    assert ten[1]["start"] < 2 * FS + 3300                    # começa no salto
+    assert_contiguous(out["w"])                               # as janelas não param
+
+
+def test_nova_calibracao_vale_sem_parar_a_medicao(run):
+    out = run(sec=2, recal="1:1.01")
+    before = [w for w in steady(out["w"]) if w["start"] + w["n"] <= FS]
+    after = [w for w in out["w"] if w["start"] > FS]
+    assert before and after
+    assert all(rel(w["rms"][0], 127) < 1e-4 for w in before)
+    assert all(rel(w["rms"][0], 127 * 1.01) < 1e-4 for w in after)
+    assert all(rel(w["rms"][4], 50 * 1.01) < 1e-4 for w in after)
+    assert_contiguous(out["w"])
+
+
+def test_nova_frequencia_nominal_recomeca_a_medicao(run):
+    out = run(sec=3, f=50, fnom=60, renom="1:50")
+    w = out["w"]
+    seqs = [x["seq"] for x in w]
+    assert seqs == list(range(len(w)))                        # a numeração continua
+    gaps = [b["start"] - (a["start"] + a["n"]) for a, b in zip(w, w[1:])]
+    assert sum(1 for g in gaps if g > 0) == 1                 # a janela em curso foi descartada
+    late = [x for x in w if x["start"] > 1.5 * FS and x["flags"] == 0]
+    assert late and all(x["cycles"] == 10 for x in late)
+    assert all(rel(x["rms"][0], 127) < 1e-4 for x in late)
+    assert any(a["flags"] & 0x10 for a in out["a"] if a["start"] < FS)
+
+
+def test_calibracao_proposta_pelo_app_acerta_o_nucleo(run):
+    """De ponta a ponta: escala 1 % errada e atraso de 50 µs sem compensação → o app propõe os certos."""
+    from prisma.core.analyzer import AnalyzerConfig, AnalyzerWindow, propose_calibration
+
+    out = run(sec=4, delay=50, caldelay=0, recal="0:1.01")
+    windows = [AnalyzerWindow(w["seq"], w["start"], w["n"], w["length"] / FS, w["cycles"], w["flags"], w["freq"],
+                              tuple(w["rms"][:4]), tuple(w["rms"][4:]), tuple(w["ll"]), tuple(w["thd"][:3]),
+                              tuple(w["thd"][4:7]), tuple(w["p"]), tuple(w["q1"]), tuple(w["s"]), w["u2"], w["u0"],
+                              tuple(complex(*x) for x in w["fund"]))
+               for w in steady(out["w"])]
+    informed = tuple(s * 1.01 for s in (943.9,) * 4 + (148.1,) * 4)
+    config = AnalyzerConfig(False, "", 0, 60, 127, "4w", informed, (0.0,) * 8, (0.0,) * 8)
+    p = propose_calibration(windows, config, 127, 50, 30)
+    for k in range(3):
+        assert rel(p.scale[k][1], 943.9) < 1e-5
+        assert rel(p.scale[4 + k][1], 148.1) < 1e-5
+        assert abs(p.delay_us[4 + k][1] - 50) < 0.05

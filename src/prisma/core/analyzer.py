@@ -3,11 +3,17 @@
 O aparelho mede ele mesmo, pelo método da IEC 61000-4-30 classe S, e manda
 grandezas físicas já calibradas: o app não recalcula nada, só exibe, registra e
 acumula. A forma de onda (``pq_wave``) vem sob demanda, para o osciloscópio.
+
+A calibração fica no aparelho (``pq_config``). ``propose_calibration`` calcula os
+coeficientes novos a partir de janelas medidas com uma referência conhecida; o app
+manda ``set`` e ``save`` pela USB (pela rede o aparelho recusa).
 """
 from __future__ import annotations
 
 import base64
+import cmath
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import json
 import math
 
@@ -27,6 +33,8 @@ FLAG_TEXT = {FLAG_NO_SYNC: "sem sincronismo", FLAG_EVENT: "evento", FLAG_ACQUISI
              FLAG_OVERRANGE: "saturação", FLAG_PARTIAL: "intervalo parcial"}
 EVENT_TEXT = {"dip": "Afundamento", "swell": "Elevação", "interruption": "Interrupção"}
 LEVELS = ("150c", "10min", "2h")
+CLOCKS = ("none", "host", "ntp")
+WIRING_NAMES = ("1p", "3w", "4w")
 
 
 def flag_text(flags: int) -> str:
@@ -43,6 +51,9 @@ class AnalyzerInfo:
     wiring: str
     pga_v: int
     pga_i: int
+    clock: str = "none"        # none, host ou ntp
+    calibrated: bool = False   # calibração gravada no aparelho
+    cal_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -66,6 +77,7 @@ class AnalyzerWindow:
     u2: float
     u0: float
     fund: tuple[complex, ...]  # V1 V2 V3 VPE I1 I2 I3 IN
+    utc_ms: float | None = None  # hora UTC da primeira amostra (relógio do aparelho acertado)
 
 
 @dataclass(frozen=True)
@@ -87,6 +99,7 @@ class AnalyzerAggregate:
     u0: float
     h_v: tuple[tuple[float, ...], ...]  # 3 fases × harmônicas 1..50 (RMS)
     h_i: tuple[tuple[float, ...], ...]
+    utc_ms: float | None = None
 
     def harmonic_percent(self, phase: int = 0, current: bool = False) -> list[float]:
         """Harmônicas 1..50 em % da fundamental (o índice 0 é a fundamental, 100 %)."""
@@ -101,12 +114,17 @@ class AnalyzerEvent:
     start: int
     duration_ms: float
     extreme_pct: float
+    utc_ms: float | None = None
 
     def describe(self) -> str:
         name = EVENT_TEXT.get(self.kind, self.kind)
         which = "máximo" if self.kind == "swell" else "residual"
+        when = ""
+        if self.utc_ms is not None:
+            stamp = datetime.fromtimestamp(self.utc_ms / 1000, timezone.utc)
+            when = f" em {stamp:%Y-%m-%d %H:%M:%S}.{stamp.microsecond // 1000:03d} UTC"
         return (f"{name} em V{self.channel + 1}: {which} {self.extreme_pct:.1f} % de Udin, "
-                f"{self.duration_ms:.0f} ms")
+                f"{self.duration_ms:.0f} ms{when}")
 
 
 @dataclass(frozen=True)
@@ -115,6 +133,7 @@ class AnalyzerFrequency:
     hz: float
     cycles: int
     flags: int
+    utc_ms: float | None = None
 
 
 @dataclass(frozen=True)
@@ -126,7 +145,29 @@ class AnalyzerWave:
     values: np.ndarray  # n × 8
 
 
-ANALYZER_TYPES = (AnalyzerInfo, AnalyzerWindow, AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerWave)
+@dataclass(frozen=True)
+class AnalyzerConfig:
+    """Calibração e configuração em uso no aparelho."""
+    saved: bool                  # igual à gravada na flash
+    cal_id: str
+    cal_utc_ms: int              # 0 = gravada sem relógio
+    f_nominal: float
+    udin: float
+    wiring: str
+    scale: tuple[float, ...]     # 8 canais: unidade física por volt no pino
+    offset: tuple[float, ...]    # volts no pino
+    delay_us: tuple[float, ...]  # atraso do canal
+
+
+@dataclass(frozen=True)
+class AnalyzerAck:
+    cmd: str
+    ok: bool
+    error: str = ""
+
+
+ANALYZER_TYPES = (AnalyzerInfo, AnalyzerWindow, AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerWave,
+                  AnalyzerConfig, AnalyzerAck)
 
 
 def _num(payload: dict, key: str) -> float:
@@ -150,6 +191,17 @@ def _vec(payload: dict, key: str, n: int) -> tuple[float, ...]:
     return tuple(_num({key: x}, key) for x in value)
 
 
+def _utc(payload: dict) -> float | None:
+    return _num(payload, "utc") if "utc" in payload else None
+
+
+def _text(payload: dict, key: str, limit: int = 40) -> str:
+    value = payload.get(key, "")
+    if not isinstance(value, str) or len(value) > limit:
+        raise ValueError(f"pq: campo '{key}' deve ser texto de até {limit} caracteres")
+    return value
+
+
 def _common(payload: dict) -> dict:
     return {"v": _vec(payload, "v", 4), "i": _vec(payload, "i", 4), "vll": _vec(payload, "vll", 3),
             "thd_v": _vec(payload, "thd_v", 3), "thd_i": _vec(payload, "thd_i", 3), "p": _vec(payload, "p", 3),
@@ -166,7 +218,7 @@ def parse_analyzer(payload: dict):
         return AnalyzerWindow(
             _int(payload, "seq"), _int(payload, "start"), _int(payload, "n", 1, 65535), _num(payload, "dur"),
             _int(payload, "cycles", 0, 255), _int(payload, "flags", 0, 255), _num(payload, "hz"), **_common(payload),
-            fund=tuple(complex(_num({"x": re}, "x"), _num({"x": im}, "x")) for re, im in fund))
+            fund=tuple(complex(_num({"x": re}, "x"), _num({"x": im}, "x")) for re, im in fund), utc_ms=_utc(payload))
     if kind == "pq_agg":
         level = payload.get("level")
         if level not in LEVELS:
@@ -179,16 +231,16 @@ def parse_analyzer(payload: dict):
             harmonics.append(tuple(_vec({key: row}, key, 50) for row in rows))
         return AnalyzerAggregate(level, _int(payload, "start"), _int(payload, "samples"),
                                  _int(payload, "count", 0, 65535), _int(payload, "flags", 0, 255),
-                                 **_common(payload), h_v=harmonics[0], h_i=harmonics[1])
+                                 **_common(payload), h_v=harmonics[0], h_i=harmonics[1], utc_ms=_utc(payload))
     if kind == "pq_event":
         event = payload.get("kind")
         if event not in EVENT_TEXT:
             raise ValueError("pq_event: tipo desconhecido")
         return AnalyzerEvent(event, _int(payload, "channel", 0, 2), _int(payload, "start"),
-                             _num(payload, "duration_ms"), _num(payload, "extreme_pct"))
+                             _num(payload, "duration_ms"), _num(payload, "extreme_pct"), _utc(payload))
     if kind == "pq_freq":
         return AnalyzerFrequency(_int(payload, "start"), _num(payload, "hz"), _int(payload, "cycles", 0, 65535),
-                                 _int(payload, "flags", 0, 255))
+                                 _int(payload, "flags", 0, 255), _utc(payload))
     if kind == "pq_wave":
         n = _int(payload, "n", 1, 4096)
         scale = np.array(_vec(payload, "scale", 8))
@@ -204,17 +256,100 @@ def parse_analyzer(payload: dict):
     if kind == "pq_info":
         firmware = payload.get("firmware")
         wiring = payload.get("wiring")
-        if not isinstance(firmware, str) or len(firmware) > 40 or wiring not in ("1p", "3w", "4w"):
+        if not isinstance(firmware, str) or len(firmware) > 40 or wiring not in WIRING_NAMES:
             raise ValueError("pq_info inválido")
+        clock = payload.get("clock", "none")
+        if clock not in CLOCKS:
+            raise ValueError("pq_info: relógio desconhecido")
         return AnalyzerInfo(firmware, _int(payload, "protocol", 1, 255), _num(payload, "fs"),
                             _num(payload, "f_nominal"), _num(payload, "udin"), wiring,
-                            _int(payload, "pga_v", 1, 128), _int(payload, "pga_i", 1, 128))
+                            _int(payload, "pga_v", 1, 128), _int(payload, "pga_i", 1, 128), clock,
+                            bool(_int(payload, "calibrated", 0, 1)) if "calibrated" in payload else False,
+                            _text(payload, "cal_id"))
+    if kind == "pq_config":
+        wiring = payload.get("wiring")
+        if wiring not in WIRING_NAMES:
+            raise ValueError("pq_config: ligação desconhecida")
+        return AnalyzerConfig(bool(_int(payload, "saved", 0, 1)), _text(payload, "cal_id"),
+                              _int(payload, "cal_utc", 0), _num(payload, "f_nominal"), _num(payload, "udin"), wiring,
+                              _vec(payload, "scale", 8), _vec(payload, "offset", 8), _vec(payload, "delay_us", 8))
+    if kind == "pq_ack":
+        return AnalyzerAck(_text(payload, "cmd", 16), bool(_int(payload, "ok", 0, 1)), _text(payload, "error", 80))
     raise ValueError(f"Mensagem do ANALYZER desconhecida: {kind}")
 
 
 def command(name: str, **args) -> bytes:
     """Linha de comando para o aparelho, ex.: ``command("wave", every=2)``."""
     return (json.dumps({"cmd": name, **args}, separators=(",", ":")) + "\n").encode("ascii")
+
+
+@dataclass(frozen=True)
+class CalibrationProposal:
+    """Coeficientes novos calculados contra uma referência, prontos para mandar."""
+    windows: int
+    frequency_hz: float
+    scale: dict[int, tuple[float, float]]     # canal: (atual, novo)
+    delay_us: dict[int, tuple[float, float]]  # canal de corrente: (atual, novo)
+    spread: dict[int, float]                  # dispersão relativa das leituras (estabilidade)
+
+    def commands(self) -> list[bytes]:
+        out = []
+        for ch in sorted(set(self.scale) | set(self.delay_us)):
+            args: dict = {"ch": ch}
+            if ch in self.scale:
+                args["scale"] = float(f"{self.scale[ch][1]:.9g}")
+            if ch in self.delay_us:
+                args["delay_us"] = round(self.delay_us[ch][1], 3)
+            out.append(command("set", **args))
+        return out
+
+
+MIN_CAL_WINDOWS = 10
+MAX_CAL_SPREAD = 2e-3  # 0,2 %: a fonte de referência não está estável
+
+
+def propose_calibration(windows: list[AnalyzerWindow], config: AnalyzerConfig, v_ref: float | None,
+                        i_ref: float | None, phi_ref_deg: float | None = None) -> CalibrationProposal:
+    """Escalas (e atraso das correntes) que levam a leitura das fases ao valor da referência.
+
+    A referência aplica a mesma tensão ``v_ref`` (RMS) em V1–V3, a mesma corrente
+    ``i_ref`` em I1–I3 e, se ``phi_ref_deg`` for dado, a corrente atrasada desse
+    ângulo da tensão da mesma fase. Só entram janelas sem marcas. Nova escala =
+    escala atual × referência / média lida. Atraso: o erro de ângulo vira tempo na
+    frequência medida (positivo = corrente lida mais atrasada que a referência).
+    """
+    good = [w for w in windows if w.flags == 0]
+    if len(good) < MIN_CAL_WINDOWS:
+        raise ValueError(f"São precisas {MIN_CAL_WINDOWS} janelas sem marcas; há {len(good)}.")
+    f = float(np.mean([w.frequency_hz for w in good]))
+    scale: dict[int, tuple[float, float]] = {}
+    delay: dict[int, tuple[float, float]] = {}
+    spread: dict[int, float] = {}
+    for ref, base, field in ((v_ref, 0, "v"), (i_ref, 4, "i")):
+        if ref is None:
+            continue
+        if not ref > 0:
+            raise ValueError("A referência deve ser positiva.")
+        for k in range(3):
+            values = np.array([getattr(w, field)[k] for w in good])
+            mean = float(values.mean())
+            if mean <= ref * 0.05:
+                raise ValueError(f"Canal {CHANNELS[base + k]} lê {mean:.4g}: sem sinal ou fora da escala.")
+            spread[base + k] = float(values.std() / mean)
+            if spread[base + k] > MAX_CAL_SPREAD:
+                raise ValueError(f"Leitura de {CHANNELS[base + k]} instável ({spread[base + k] * 100:.2f} %).")
+            old = config.scale[base + k]
+            scale[base + k] = (old, old * ref / mean)
+    if phi_ref_deg is not None:
+        for k in range(3):
+            angles = [-math.degrees(cmath.phase(w.fund[4 + k] / w.fund[k])) for w in good
+                      if abs(w.fund[k]) > 0 and abs(w.fund[4 + k]) > 0]
+            if len(angles) < MIN_CAL_WINDOWS:
+                raise ValueError(f"Sem fasores de {CHANNELS[k]} e {CHANNELS[4 + k]} para o ângulo.")
+            error = (float(np.mean(angles)) - phi_ref_deg + 180) % 360 - 180
+            old = config.delay_us[4 + k]
+            delay[4 + k] = (old, old + math.radians(error) / (2 * math.pi * f) * 1e6)
+    return CalibrationProposal(len(good), f, scale, delay, spread)
 
 
 def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] | None = None) -> Measurement:
@@ -234,6 +369,6 @@ def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] |
         current_phasors=current_phasors)
 
 
-__all__ = ["ANALYZER_TYPES", "AnalyzerAggregate", "AnalyzerEvent", "AnalyzerFrequency", "AnalyzerInfo",
-           "AnalyzerWave", "AnalyzerWindow", "CHANNELS", "PROTOCOL", "analyzer_measurement", "command",
-           "flag_text", "parse_analyzer"]
+__all__ = ["ANALYZER_TYPES", "AnalyzerAck", "AnalyzerAggregate", "AnalyzerConfig", "AnalyzerEvent",
+           "AnalyzerFrequency", "AnalyzerInfo", "AnalyzerWave", "AnalyzerWindow", "CHANNELS", "CalibrationProposal",
+           "PROTOCOL", "analyzer_measurement", "command", "flag_text", "parse_analyzer", "propose_calibration"]
