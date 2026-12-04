@@ -107,4 +107,6 @@ A decisão fica com o usuário: só volto a perguntar quando a declaração de i
 - [ ] Procedimento escrito, com a planilha de incerteza, para a rota escolhida.
 - [ ] Calibração v3 no firmware (rev B): `r_cal`, temperatura e ROM dos sensores ([REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md#impacto-no-firmware)).
 - [ ] Ferramenta para gravar o registro do sensor na EEPROM a partir do certificado.
+  - **Pronto:** o formato e a codificação (`prisma.core.sensor_record`), com testes cruzados com o firmware.
+  - **Falta:** a tela no app e o gravador 1-Wire (pode ser o próprio aparelho rev B, por um comando USB).
 - [ ] Relatório de calibração gerado pelo app, por número de série.

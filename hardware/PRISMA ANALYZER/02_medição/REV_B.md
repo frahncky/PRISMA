@@ -120,9 +120,15 @@ Registro gravado no sensor (128 bytes, little-endian, versão 1):
 | 28–43 | modelo | char[16] | |
 | 44–47 | data da calibração | u32 | UTC, s |
 | 48–63 | identificação do certificado | char[16] | |
-| 64–111 | correção por corrente (até 8 pontos) | 8 × {u16 % de In ×10, i16 erro de razão ppm ×10, i16 fase ns ×10} | opcional, pontos com % = 0 são vazios |
+| 64–111 | correção por corrente (até 8 pontos) | 8 × {u16 corrente em 0,1 % de In; i16 erro de razão em 10 ppm (±32 %); i16 atraso em 10 ns (±327 µs)} | opcional, em ordem crescente de corrente; pontos com corrente 0 são vazios e só podem vir no fim |
 | 112–123 | reservado | | |
 | 124–127 | CRC-32 dos bytes 0–123 | u32 | o mesmo CRC da calibração do aparelho |
+
+**Implementado:**
+- **Firmware:** `lib/analyzer_acq/sensor_id` faz a leitura, a validação e a escrita do registro. Também calcula a escala nominal do canal e a correção de razão por corrente, interpolada entre os pontos.
+- **App:** `prisma.core.sensor_record` grava o registro a partir do certificado.
+- **Testes cruzados:** o registro gravado pelo app é lido pelo firmware e recodificado igual, byte a byte.
+- **Falta:** o driver DS2484/TMUX1108/PCA9536, que depende da placa rev B.
 
 Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nesse caso:
 - o canal usa a calibração do aparelho;

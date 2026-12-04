@@ -15,6 +15,10 @@
 //       correntes; o ADC simulado obedece, suja 3 conversões e confirma (bad_ack=1: não confirma)
 //   acq_check cmd LINHA...
 //       passa cada linha por pqjson::parseCommand e imprime "ok cmd every".
+//   acq_check sensor HEX [fnom board_gain irms]
+//       decodifica o registro do sensor (256 dígitos hex), imprime o que o firmware
+//       entendeu (JSON), a escala do canal e a correção na corrente irms, e o
+//       registro recodificado pelo firmware ("raw").
 //   acq_check cal LINHA...
 //       aplica cada comando à calibração como o firmware (set, save, defaults,
 //       config) e imprime as linhas pq_ack e pq_config; save fecha o CRC e confere.
@@ -32,6 +36,7 @@
 #include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
+#include "sensor_id.h"
 
 namespace {
 
@@ -399,7 +404,43 @@ int calibration(int argc, char **argv) {
   return 0;
 }
 
+int sensorRecord(int argc, char **argv) {
+  uint8_t raw[sensor::kSize] = {0};
+  const char *hex = argc > 2 ? argv[2] : "";
+  if (strlen(hex) != 2 * sensor::kSize) {
+    printf("{\"error\":\"tamanho\"}\n");
+    return 0;
+  }
+  for (size_t i = 0; i < sensor::kSize; ++i) {
+    unsigned v;
+    sscanf(hex + 2 * i, "%2x", &v);
+    raw[i] = (uint8_t)v;
+  }
+  sensor::Record r;
+  if (const char *why = sensor::parse(raw, r)) {
+    printf("{\"error\":\"%s\"}\n", why);
+    return 0;
+  }
+  const float fnom = argc > 3 ? (float)atof(argv[3]) : 60, board = argc > 4 ? (float)atof(argv[4]) : 1;
+  const float irms = argc > 5 ? (float)atof(argv[5]) : 0;
+  const sensor::Channel c = sensor::channel(r, fnom, board);
+  printf("{\"type\":%u,\"pga\":%u,\"f_ref\":%u,\"ratio\":%.9g,\"delay_us\":%.9g,\"i_nom\":%.9g,\"i_max\":%.9g,"
+         "\"class\":%.9g,\"model\":\"%s\",\"cal_utc\":%u,\"cert\":\"%s\",\"points\":[",
+         (unsigned)r.type, r.pga, r.fRef, r.ratio, r.delayUs, r.iNom, r.iMax, r.classPct, r.model, (unsigned)r.calUtc,
+         r.cert);
+  for (unsigned k = 0; k < r.nPoints; ++k)
+    printf("%s[%.9g,%.9g,%.9g]", k ? "," : "", r.points[k].pctIn, r.points[k].ratioErr, r.points[k].delayUs);
+  printf("],\"scale\":%.9g,\"ch_delay\":%.9g,\"ch_pga\":%u,\"rogowski\":%d,\"corr\":%.9g,\"raw\":\"", c.scale,
+         c.delayUs, c.pga, c.rogowski ? 1 : 0, sensor::ratioCorrection(r, irms));
+  uint8_t back[sensor::kSize];
+  if (sensor::encode(r, back))
+    for (size_t i = 0; i < sensor::kSize; ++i) printf("%02x", back[i]);
+  printf("\"}\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "sensor") == 0) return sensorRecord(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "cal") == 0) return calibration(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "unit") == 0) return unit();
   if (argc >= 2 && strcmp(argv[1], "cmd") == 0) return cmd(argc, argv);

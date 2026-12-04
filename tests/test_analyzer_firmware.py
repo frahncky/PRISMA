@@ -293,3 +293,44 @@ def test_app_le_o_sensor_rogowski(check):
     assert isinstance(config, AnalyzerConfig)
     assert config.rogowski == (False, False, False, False, True, False, False, False)
     assert config.sensor_mismatch() == [4]
+
+
+def _rogowski_record():
+    from prisma.core.sensor_record import Point, SensorRecord, SensorType
+    return SensorRecord(SensorType.ROGOWSKI, pga=16, f_ref=50, ratio=85e-6 / 50, delay_us=-3.5, i_nom=1000,
+                        i_max=3000, class_pct=1, model="RFX-3000", cal_utc=1733300000, cert="CERT-S-01",
+                        points=(Point(5, 0.004, 1.2), Point(20, 0.001, 0.4), Point(100, -0.0005, 0.0)))
+
+
+def test_registro_do_sensor_gravado_pelo_app_e_lido_pelo_firmware(check):
+    record = _rogowski_record()
+    raw = record.encode()
+    out = json.loads(check("sensor", raw.hex(), 50, 1, 60))       # 60 A = 6 % de In
+    assert out["type"] == 3 and out["pga"] == 16 and out["f_ref"] == 50
+    assert out["model"] == "RFX-3000" and out["cert"] == "CERT-S-01" and out["cal_utc"] == 1733300000
+    assert out["ratio"] == pytest.approx(record.ratio, rel=1e-6) and out["class"] == pytest.approx(1)
+    assert [p[0] for p in out["points"]] == [5, 20, 100]
+    assert out["points"][0][1] == pytest.approx(0.004) and out["points"][0][2] == pytest.approx(1.2)
+    # 85 µV/A a 50 Hz -> 11 765 A/V na nominal; o núcleo integra o canal
+    assert out["scale"] == pytest.approx(1 / 85e-6, rel=1e-6) == pytest.approx(record.channel_scale(50), rel=1e-6)
+    assert out["rogowski"] == 1 and out["ch_pga"] == 16 and out["ch_delay"] == pytest.approx(-3.5)
+    err = 0.004 + (6 - 5) / (20 - 5) * (0.001 - 0.004)              # interpolado entre 5 % e 20 %
+    assert out["corr"] == pytest.approx(1 / (1 + err), rel=1e-6)
+    assert bytes.fromhex(out["raw"]) == raw                         # o firmware grava o mesmo registro
+    from prisma.core.sensor_record import SensorRecord
+    assert SensorRecord.decode(raw) == SensorRecord.decode(bytes.fromhex(out["raw"]))
+
+
+def test_registro_do_sensor_corrompido_ou_invalido(check):
+    from dataclasses import replace
+    from prisma.core.sensor_record import SensorRecord
+    raw = bytearray(_rogowski_record().encode())
+    raw[10] ^= 1
+    assert json.loads(check("sensor", raw.hex()))["error"] == "CRC nao confere"
+    assert json.loads(check("sensor", "00" * 128))["error"] == "sem registro PRISMA"
+    with pytest.raises(ValueError, match="pga"):
+        replace(_rogowski_record(), pga=3).encode()
+    with pytest.raises(ValueError, match="CRC"):
+        SensorRecord.decode(bytes(raw))
+    tc = json.loads(check("sensor", replace(_rogowski_record(), type=1, ratio=300.3, pga=1).encode().hex(), 60, 2))
+    assert tc["rogowski"] == 0 and tc["scale"] == pytest.approx(600.6, rel=1e-6)   # rev A: atenuador ÷2
