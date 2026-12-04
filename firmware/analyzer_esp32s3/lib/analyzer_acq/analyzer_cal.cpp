@@ -7,7 +7,12 @@
 
 namespace cal {
 
-Settings defaults(float fNominal, float uDin, uint8_t wiring, float vScale, float iScale, float iDelayUs) {
+namespace {
+bool validGain(uint8_t g) { return g && g <= 128 && (g & (g - 1)) == 0; }
+}  // namespace
+
+Settings defaults(float fNominal, float uDin, uint8_t wiring, float vScale, float iScale, float iDelayUs,
+                  uint8_t pgaV, uint8_t pgaI) {
   Settings s;
   memset(static_cast<void *>(&s), 0, sizeof s);  // padding zerado: o CRC não muda com a cópia
   s.version = kVersion;
@@ -19,6 +24,7 @@ Settings defaults(float fNominal, float uDin, uint8_t wiring, float vScale, floa
     s.ch[c].scale = v ? vScale : iScale;
     s.ch[c].offset = 0;
     s.ch[c].delayUs = v ? 0 : iDelayUs;
+    s.pga[c] = s.calPga[c] = v ? pgaV : pgaI;
   }
   return s;
 }
@@ -32,6 +38,7 @@ const char *check(const Settings &s) {
     if (!std::isfinite(k.scale) || !(k.scale >= 1e-3f && k.scale <= 1e6f)) return "scale fora de 0.001..1e6";
     if (!std::isfinite(k.offset) || fabsf(k.offset) > 0.12f) return "offset fora de +-0.12 V";
     if (!std::isfinite(k.delayUs) || fabsf(k.delayUs) > 2000) return "delay_us fora de +-2000";
+    if (!validGain(s.pga[c]) || !validGain(s.calPga[c])) return "pga deve ser 1, 2, 4 ... 128";
   }
   bool ended = false;
   for (size_t i = 0; i < kIdLen; ++i) {
@@ -63,6 +70,16 @@ void seal(Settings &s) {
 
 bool intact(const Settings &s) {
   return s.version == kVersion && s.crc == crc32(&s, offsetof(Settings, crc)) && check(s) == nullptr;
+}
+
+bool gainsMatch(const Settings &s) {
+  for (unsigned c = 0; c < pq::kCh; ++c)
+    if (s.pga[c] != s.calPga[c]) return false;
+  return true;
+}
+
+float rangeRms(const Settings &s, unsigned ch) {
+  return 1.2f / (float)s.pga[ch] / 1.41421356f * s.ch[ch].scale;
 }
 
 void setId(Settings &s, const char *id) {

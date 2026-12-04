@@ -14,7 +14,7 @@ from PySide6.QtCore import QSize, QTimer, Qt
 from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow,
-    QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QTabWidget,
+    QInputDialog, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QTabWidget,
     QVBoxLayout, QWidget, QGridLayout, QSizePolicy,
     QTableWidgetItem,
 )
@@ -23,9 +23,9 @@ from prisma import __version__
 from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIMIT_UNBALANCE_PERCENT, MeterStats, SignalBuffer, analyze,
                                      sequence_components, three_phase, with_wiring, WIRINGS, WIRING_LABELS)
 from prisma.core.protocol import CMD_INFO, Sample
-from prisma.core.analyzer import (AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent, AnalyzerFrequency,
-                                  AnalyzerInfo, AnalyzerWave, AnalyzerWindow, analyzer_measurement,
-                                  command as analyzer_command, flag_text)
+from prisma.core.analyzer import (CHANNELS, GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
+                                  AnalyzerFrequency, AnalyzerInfo, AnalyzerWave, AnalyzerWindow,
+                                  analyzer_measurement, command as analyzer_command, flag_text)
 from prisma.core.recording import CsvRecorder
 from prisma.core.link import link_label, network_address, network_url
 from prisma.core.serial_reader import SerialReader
@@ -180,6 +180,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         calibrate = QAction("Calibrar o PRISMA ANALYZER…", self)
         calibrate.triggered.connect(lambda _=False: self.calibrate_analyzer())
         acquisition.addAction(calibrate)
+        current_range = QAction("Faixa das correntes do PRISMA ANALYZER…", self)
+        current_range.triggered.connect(lambda _=False: self.choose_analyzer_range())
+        acquisition.addAction(current_range)
         self.record_label = QLabel("CSV: inativo")
         self.statusBar().addPermanentWidget(self.record_label)
 
@@ -940,6 +943,11 @@ class MainWindow(FeaturesMixin, QMainWindow):
         elif isinstance(item, AnalyzerFrequency):
             self.analyzer_frequency = item
         elif isinstance(item, AnalyzerConfig):
+            mismatch = item.gain_mismatch()
+            if mismatch and (self.analyzer_config is None or self.analyzer_config.gain_mismatch() != mismatch):
+                names = ", ".join(CHANNELS[c] for c in mismatch)
+                self._log(f"Atenção: {names} com ganho diferente do da calibração. A escala vale para o ganho "
+                          f"calibrado: recalibre esses canais (Aquisição → Calibrar o PRISMA ANALYZER…).")
             self.analyzer_config = item
         elif isinstance(item, AnalyzerAck):
             if not item.ok:
@@ -991,6 +999,34 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._log(f"Calibração enviada ao aparelho: {len(dialog.proposal.commands())} canal(is), "
                   f"{dialog.proposal.windows} janelas.")
         return True
+
+    def choose_analyzer_range(self, choose=None) -> int | None:
+        """Ganho do PGA das correntes (I1–IN): a faixa de medição. Só pela USB; a troca não para a leitura."""
+        config = self.analyzer_config
+        if config is None or not config.pga or not self._analyzer_fresh():
+            QMessageBox.information(self, "Faixa das correntes", "Conecte o PRISMA ANALYZER (firmware 0.4 ou mais "
+                                    "novo) e espere as primeiras janelas.")
+            return None
+        if not self._analyzer_by_usb():
+            QMessageBox.information(self, "Faixa das correntes", "A faixa só muda pela USB (acesso físico ao "
+                                    "aparelho). Conecte pelo cabo.")
+            return None
+        options = [f"Ganho {g} · até {config.range_at(4, g):.4g} A RMS" for g in GAINS]
+        current = GAINS.index(config.pga[4]) if config.pga[4] in GAINS else 0
+        if choose is None:
+            item, ok = QInputDialog.getItem(self, "Faixa das correntes", "Fundo de escala de I1, I2, I3 e IN "
+                                            "(com o sensor atual):", options, current, False)
+            if not ok:
+                return None
+            gain = GAINS[options.index(item)]
+        else:
+            gain = choose
+        for ch in range(4, 8):
+            self.reader.send(analyzer_command("set", ch=ch, pga=gain))
+        self._log(f"Faixa das correntes: ganho {gain} (até {config.range_at(4, gain):.4g} A RMS). A escala foi "
+                  f"medida no ganho {config.cal_pga[4]}" + ("." if gain == config.cal_pga[4] else
+                                                            ": recalibre e grave."))
+        return gain
 
     def _on_analyzer_window(self, window: AnalyzerWindow) -> None:
         if self._analyzer_seq is not None and window.seq > self._analyzer_seq + 1:

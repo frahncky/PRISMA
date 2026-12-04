@@ -52,8 +52,9 @@ class AnalyzerInfo:
     pga_v: int
     pga_i: int
     clock: str = "none"        # none, host ou ntp
-    calibrated: bool = False   # calibração gravada no aparelho
+    calibrated: bool = False   # calibração gravada no aparelho (e medida no ganho em uso)
     cal_id: str = ""
+    pga: tuple[int, ...] = ()  # ganho dos 8 canais (firmware ≥ 0.4)
 
 
 @dataclass(frozen=True)
@@ -157,6 +158,19 @@ class AnalyzerConfig:
     scale: tuple[float, ...]     # 8 canais: unidade física por volt no pino
     offset: tuple[float, ...]    # volts no pino
     delay_us: tuple[float, ...]  # atraso do canal
+    pga: tuple[int, ...] = ()       # ganho do PGA em uso (firmware ≥ 0.4)
+    cal_pga: tuple[int, ...] = ()   # ganho em que a escala de cada canal foi medida
+    range: tuple[float, ...] = ()   # fundo de escala em RMS de seno (V ou A), com o ganho em uso
+
+    def gain_mismatch(self) -> list[int]:
+        """Canais cuja escala foi medida em outro ganho: precisam de nova calibração."""
+        return [c for c, (g, k) in enumerate(zip(self.pga, self.cal_pga)) if g != k]
+
+    def range_at(self, channel: int, gain: int) -> float | None:
+        """Fundo de escala (RMS) do canal se o ganho for ``gain``."""
+        if not self.range or not self.pga:
+            return None
+        return self.range[channel] * self.pga[channel] / gain
 
 
 @dataclass(frozen=True)
@@ -200,6 +214,18 @@ def _text(payload: dict, key: str, limit: int = 40) -> str:
     if not isinstance(value, str) or len(value) > limit:
         raise ValueError(f"pq: campo '{key}' deve ser texto de até {limit} caracteres")
     return value
+
+
+GAINS = (1, 2, 4, 8, 16, 32, 64, 128)
+
+
+def _gains(payload: dict, key: str) -> tuple[int, ...]:
+    if key not in payload:
+        return ()
+    value = payload[key]
+    if not isinstance(value, list) or len(value) != 8 or any(x not in GAINS or isinstance(x, bool) for x in value):
+        raise ValueError(f"pq: '{key}' deve ter 8 ganhos (1, 2, 4 ... 128)")
+    return tuple(value)
 
 
 def _common(payload: dict) -> dict:
@@ -265,14 +291,16 @@ def parse_analyzer(payload: dict):
                             _num(payload, "f_nominal"), _num(payload, "udin"), wiring,
                             _int(payload, "pga_v", 1, 128), _int(payload, "pga_i", 1, 128), clock,
                             bool(_int(payload, "calibrated", 0, 1)) if "calibrated" in payload else False,
-                            _text(payload, "cal_id"))
+                            _text(payload, "cal_id"), _gains(payload, "pga"))
     if kind == "pq_config":
         wiring = payload.get("wiring")
         if wiring not in WIRING_NAMES:
             raise ValueError("pq_config: ligação desconhecida")
         return AnalyzerConfig(bool(_int(payload, "saved", 0, 1)), _text(payload, "cal_id"),
                               _int(payload, "cal_utc", 0), _num(payload, "f_nominal"), _num(payload, "udin"), wiring,
-                              _vec(payload, "scale", 8), _vec(payload, "offset", 8), _vec(payload, "delay_us", 8))
+                              _vec(payload, "scale", 8), _vec(payload, "offset", 8), _vec(payload, "delay_us", 8),
+                              _gains(payload, "pga"), _gains(payload, "cal_pga"),
+                              _vec(payload, "range", 8) if "range" in payload else ())
     if kind == "pq_ack":
         return AnalyzerAck(_text(payload, "cmd", 16), bool(_int(payload, "ok", 0, 1)), _text(payload, "error", 80))
     raise ValueError(f"Mensagem do ANALYZER desconhecida: {kind}")
@@ -338,6 +366,9 @@ def propose_calibration(windows: list[AnalyzerWindow], config: AnalyzerConfig, v
             spread[base + k] = float(values.std() / mean)
             if spread[base + k] > MAX_CAL_SPREAD:
                 raise ValueError(f"Leitura de {CHANNELS[base + k]} instável ({spread[base + k] * 100:.2f} %).")
+            if config.range and ref > config.range[base + k] * 0.95:
+                raise ValueError(f"A referência ({ref:g}) passa de 95 % do fundo de escala de {CHANNELS[base + k]} "
+                                 f"({config.range[base + k]:.4g}): reduza o ganho ou a referência.")
             old = config.scale[base + k]
             scale[base + k] = (old, old * ref / mean)
     if phi_ref_deg is not None:

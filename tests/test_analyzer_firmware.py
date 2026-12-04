@@ -68,7 +68,7 @@ def test_cadeia_de_24_bits_mede_tensao_corrente_e_potencia(check):
             assert abs(w["p"][k] / p - 1) < 3e-5
         assert abs(w["v"][3] - 2 / math.sqrt(2)) < 1e-3  # PE–N
         assert abs(w["i"][3] - 5 / math.sqrt(2)) < 1e-3  # neutro (3ª harmônica)
-    assert out["counters"][0] == {"type": "counters", "crc_v": 0, "crc_i": 0, "overrange": 0}
+    assert out["counters"][0] == {"type": "counters", "crc_v": 0, "crc_i": 0, "overrange": 0, "gain_err": 0}
 
 
 def test_ganho_do_pga_e_desfeito_na_conversao(check):
@@ -231,3 +231,38 @@ def test_hora_utc_nas_mensagens(check):
 def test_pq_info_informa_relogio_e_calibracao(check):
     info = lines(check("chain", "sec=0.1"))["pq_info"][0]
     assert info["clock"] == "none" and info["calibrated"] == 0 and info["cal_id"] == ""
+
+
+def test_troca_de_faixa_sem_parar_a_leitura(check):
+    # 5 A medidos no ganho 1; em 0,7 s a faixa passa ao ganho 8 (WREG no quadro de leitura).
+    out = lines(check("chain", "sec=1.6", "irms=5", "switch_at=0.7", "switch_pga=8"))
+    windows = [w for w in out["pq_window"] if w["seq"] >= 1]
+    switch = 0.7 * FS
+    for a, b in zip(windows, windows[1:]):
+        assert b["start"] == a["start"] + a["n"]                     # janelas contíguas
+    for w in windows:
+        hit = w["start"] <= switch + 1 and switch < w["start"] + w["n"]
+        assert bool(w["flags"] & 0x04) == hit, w["seq"]                # só a janela da troca sai marcada
+        if not w["flags"] and w["seq"] >= 3:                           # depois da partida
+            assert abs(w["i"][0] / 5 - 1) < 1e-5                       # antes e depois: mesma corrente
+    assert out["counters"][0]["gain_err"] == 0
+
+
+def test_troca_de_faixa_sem_confirmacao_do_adc(check):
+    out = lines(check("chain", "sec=1.2", "irms=5", "switch_at=0.5", "switch_pga=8", "bad_ack=1"))
+    assert out["counters"][0]["gain_err"] == 1
+
+
+def test_faixa_por_canal_e_ganho_da_calibracao(check):
+    out = check("cal",
+                '{"cmd":"set","ch":4,"pga":8}',
+                '{"cmd":"set","ch":5,"pga":3}',
+                '{"cmd":"set","ch":4,"scale":150.1}')
+    configs = [json.loads(x) for x in out.splitlines() if '"pq_config"' in x]
+    first, last = configs[0], configs[-1]
+    assert first["pga"][4] == 8 and first["cal_pga"][4] == 1           # escala medida no ganho 1
+    assert first["range"][4] == pytest.approx(1.2 / 8 / math.sqrt(2) * 148.148, rel=1e-5)
+    assert first["range"][0] == pytest.approx(1.2 / math.sqrt(2) * 943.857, rel=1e-5)
+    assert configs[1]["pga"][5] == 1                                    # ganho 3 não existe
+    assert last["cal_pga"][4] == 8                                      # escala nova vale no ganho 8
+    assert '"error":"pga deve ser 1, 2, 4 ... 128"' in out

@@ -78,7 +78,7 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 | Atenuador ÷2 (1k/1k) | 0,1 %, TCR não especificado | 0,1 %, **TCR ≤ 10 ppm/°C** casados ou rede de resistores | |
 | Resistor de carga 27 Ω (TC de corrente) | sem TCR especificado | **≤ 25 ppm/°C**, potência com folga (auto-aquecimento) | erro de ganho direto |
 | Ganho e referência do ADC | como na tensão | como na tensão | |
-| Faixa dinâmica | ganho fixo, 16 bits | 24 bits + **troca automática do PGA** (1/4/16) | mantém ±0,2 % de 10 a 120 % FS |
+| Faixa dinâmica | ganho fixo, 16 bits | 24 bits, ganho do PGA por canal escolhido pelo sensor e gravado com a calibração (ver nota) | mantém ±0,2 % de 10 a 120 % FS |
 | **Total (k = 2)** | não determinado | **≈ ±0,08 %** | meta ±0,2 % |
 
 ### 5.2 Sensores
@@ -143,10 +143,11 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 **Firmware (ESP32-S3)**
 
 - [x] 24 bits, 16 kSPS, fila entre aquisição e processamento, marcação de CRC, sincronismo, DRDY perdido e saturação (compila; falta bancada).
-- [ ] Troca automática do PGA nas correntes.
+- [x] Faixa (ganho do PGA) por canal na calibração, trocada sem parar a leitura, com confirmação do ADC, assentamento marcado e escala vinculada ao ganho em que foi medida.
+- Troca **automática** do PGA: descartada. Com 24 bits e ganho 1 a gama dinâmica já cobre de 1 % a 120 % do fundo de escala com ruído desprezível no RMS da janela. Cada troca suja 4 amostras no sinc3, e a troca automática exigiria calibração em todos os ganhos. Reavaliar só se um sensor exigir mais de 40 dB de faixa.
 - [x] Janelas 10/12 ciclos exatas, harmônicas IEC 61000-4-7, eventos Urms(1/2), frequência de 10 s, agregação com marcas (`lib/pq_core`, testado no PC e ligado ao `main.cpp`; falta medir o tempo no ESP32-S3).
 - [x] Coeficientes de calibração no aparelho: escala, offset e atraso por canal, Udin, f nominal e ligação na flash, com CRC, limites e identificação; alteração só pela USB; assistente no app (testado no PC; falta bancada).
-- [ ] Coeficientes do sensor de corrente pela identificação no conector; erro de ganho por PGA; autodiagnóstico da §7.
+- [ ] Coeficientes do sensor de corrente pela identificação no conector; autodiagnóstico da §7.
 - [x] Hora UTC pelo NTP ou pelo PC (USB), com fronteiras de 10 s, 10 min e 2 h no relógio e `utc` nas mensagens.
 - [ ] RTC com cristal de 32,768 kHz e bateria: hoje a hora se perde ao desligar e, sem NTP, deriva com o cristal X1 entre acertos.
 - [x] Protocolo próprio do ANALYZER ([protocolo.md](protocolo.md)), com 8 canais, grandezas agregadas, marcas, eventos e forma de onda sob demanda.

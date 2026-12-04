@@ -5,8 +5,10 @@
 // partida: versão, CRC-32 e limites. Se algo não bate, o aparelho mede com os
 // valores nominais e avisa que não está calibrado (pq_info, pq_config).
 //
-// A escala de cada canal não depende do PGA: a conversão para volts no pino já
-// desfaz o ganho (acq::toVolts).
+// O ganho do PGA de cada canal também fica aqui (faixa de medição). A conversão para
+// volts no pino desfaz o ganho nominal, mas o erro de ganho do ADS131M04 muda com o
+// PGA: por isso cada canal guarda o ganho em que a escala foi medida (calPga), e o
+// aparelho avisa quando o ganho em uso é outro.
 #include <stddef.h>
 #include <stdint.h>
 
@@ -14,7 +16,7 @@
 
 namespace cal {
 
-constexpr uint16_t kVersion = 1;
+constexpr uint16_t kVersion = 2;
 constexpr size_t kIdLen = 24;  // identificação com até 23 caracteres
 
 struct Settings {
@@ -24,13 +26,20 @@ struct Settings {
   float fNominal;  // 50 ou 60 Hz
   float uDin;      // tensão declarada (fase–N; fase–fase em 3 fios)
   pq::ChannelCal ch[pq::kCh];
+  uint8_t pga[pq::kCh];     // ganho do PGA em uso (1, 2, 4 ... 128)
+  uint8_t calPga[pq::kCh];  // ganho com que a escala de cada canal foi medida
   int64_t whenMs;   // hora UTC da gravação (0 = relógio desconhecido)
   char id[kIdLen];  // certificado ou padrão usado, ASCII imprimível
   uint32_t crc;     // CRC-32 de tudo o que vem antes
 };
 
 // Valores nominais (sem calibração).
-Settings defaults(float fNominal, float uDin, uint8_t wiring, float vScale, float iScale, float iDelayUs);
+Settings defaults(float fNominal, float uDin, uint8_t wiring, float vScale, float iScale, float iDelayUs,
+                  uint8_t pgaV = 1, uint8_t pgaI = 1);
+// A escala de todos os canais foi medida no ganho em uso.
+bool gainsMatch(const Settings &s);
+// Fundo de escala do canal em valor eficaz de seno (V ou A), com o ganho em uso.
+float rangeRms(const Settings &s, unsigned ch);
 // nullptr se os valores fazem sentido; senão, o motivo (texto curto, ASCII).
 const char *check(const Settings &s);
 // Fecha a versão e o CRC antes de gravar.

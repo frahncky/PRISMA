@@ -17,7 +17,7 @@
 //   {"cmd":"wave","every":N}           forma de onda a cada N janelas (0 desliga)
 //   {"cmd":"config"}                   manda pq_config
 // Só pela USB (mudam o aparelho; pela rede o firmware responde pq_ack com erro):
-//   {"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D}   calibração do canal C (0..7), qualquer subconjunto
+//   {"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D,"pga":G}   canal C (0..7), qualquer subconjunto
 //   {"cmd":"set","f_nominal":F,"udin":U,"wiring":"4w"}      configuração de medição
 //   {"cmd":"save","id":"CERT-123"}     grava na flash (vale na próxima partida)
 //   {"cmd":"defaults"}                 volta aos valores nominais (sem gravar)
@@ -43,6 +43,7 @@ struct Info {
   const char *clock = "none";  // none, host ou ntp
   bool calibrated = false;     // calibração lida da flash
   const char *calId = "";
+  const uint8_t *pga = nullptr;  // ganho dos 8 canais (opcional)
 };
 
 size_t info(const Info &i, char *out, size_t capacity);
@@ -65,6 +66,7 @@ struct Command {
   int8_t ch = -1;  // set: canal 0..7
   float scale = NAN, offset = NAN, delayUs = NAN, fNominal = NAN, uDin = NAN;  // NAN = não veio
   uint8_t wiring = 0;                                                         // 0 = não veio
+  uint8_t pga = 0;                                                            // 0 = não veio
   char id[cal::kIdLen] = {};
   int64_t unixMs = -1;
 };

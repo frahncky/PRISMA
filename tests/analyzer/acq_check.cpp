@@ -11,6 +11,8 @@
 //       CRC do ADC de tensão nesse instante)  vpeak_fs (amplitude extra em V1, em
 //       fração do fundo de escala, para testar a saturação)  wave (0; N = pq_wave a
 //       cada N janelas)  epoch (−1; ms UTC da amostra 0: as linhas levam "utc")
+//       switch_at (−1, s) switch_pga (1): nesse instante pede o ganho switch_pga nas
+//       correntes; o ADC simulado obedece, suja 3 conversões e confirma (bad_ack=1: não confirma)
 //   acq_check cmd LINHA...
 //       passa cada linha por pqjson::parseCommand e imprime "ok cmd every".
 //   acq_check cal LINHA...
@@ -122,8 +124,65 @@ int unit() {
   raw.code[4] = -4194304;
   const uint8_t g[8] = {1, 1, 1, 1, 4, 4, 4, 4};
   float volts[8];
-  acq::toVolts(raw, g, volts);
+  acq::stampPga(raw, acq::packPga(g));
+  acq::toVolts(raw, volts);
   expect(fabsf(volts[0] - 0.6f) < 1e-6f && fabsf(volts[4] + 0.15f) < 1e-6f, "contagens para volts com o PGA");
+  const uint8_t mixed[8] = {1, 2, 4, 8, 16, 32, 64, 128}, wrong[8] = {1, 1, 1, 1, 3, 1, 1, 1};
+  bool same = acq::packPga(mixed) != 0 && acq::packPga(wrong) == 0;
+  for (unsigned c = 0; c < 8; ++c) same = same && acq::gainOf(acq::packPga(mixed), c) == mixed[c];
+  expect(same, "ganhos empacotados por canal");
+
+  // PgaSwitch: o WREG vai no quadro de leitura do ADC que muda, a resposta é conferida
+  // e as amostras de assentamento saem marcadas.
+  acq::PgaSwitch sw;
+  sw.begin(acq::packPga(g));
+  uint8_t ti[18], tv[18];
+  const uint8_t g8[8] = {1, 1, 1, 1, 8, 8, 8, 8};
+  sw.prepare(acq::packPga(g8), ti, tv, 18);
+  const unsigned g8i[4] = {8, 8, 8, 8};
+  const uint16_t wGain = wreg(kRegGain, 1), gGain = gainReg(g8i);
+  expect(ti[0] == (wGain >> 8) && ti[1] == (wGain & 0xFF) && ti[3] == (gGain >> 8) && ti[4] == (gGain & 0xFF) &&
+             tv[0] == 0 && tv[1] == 0,
+         "WREG GAIN só no quadro do ADC de corrente");
+  adcFrame(0x050F, dv, fvb);
+  adcFrame(0x050F, di, fib);
+  parseFrame(fvb, 3, fv);
+  parseFrame(fib, 3, fi);
+  acq::Counters c2{};
+  acq::combine(fi, fv, false, raw, c2, sw.awaitingV());
+  sw.finish(fi, fv, raw, c2);
+  expect(raw.flags == 0 && acq::gainOf(raw, 4) == 4, "a amostra do quadro do WREG ainda é do ganho antigo");
+  unsigned marked = 0;
+  for (int k = 0; k < 6; ++k) {
+    sw.prepare(acq::packPga(g8), ti, tv, 18);
+    adcFrame(k == 0 ? wregAck(kRegGain, 1) : 0x050F, di, fib);
+    parseFrame(fib, 3, fi);
+    acq::combine(fi, fv, false, raw, c2, sw.awaitingV());
+    sw.finish(fi, fv, raw, c2);
+    marked += (raw.flags & pq::kFlagAdc) ? 1 : 0;
+    expect(acq::gainOf(raw, 4) == 8 && ti[0] == 0, "depois do WREG: ganho novo, quadros NULL");
+  }
+  expect(marked == acq::kPgaSettle && c2.gainErr == 0, "só as amostras de assentamento são marcadas");
+  sw.prepare(acq::packPga(g), ti, tv, 18);
+  combine(fi, fv, false, raw, c2, sw.awaitingV());
+  sw.finish(fi, fv, raw, c2);
+  sw.prepare(acq::packPga(g), ti, tv, 18);
+  adcFrame(0x050F, di, fib);  // o ADC respondeu STATUS em vez de confirmar o WREG
+  parseFrame(fib, 3, fi);
+  acq::combine(fi, fv, false, raw, c2, sw.awaitingV());
+  sw.finish(fi, fv, raw, c2);
+  expect(c2.gainErr == 1 && (raw.flags & pq::kFlagAdc), "WREG sem confirmação é contado e marcado");
+  const uint8_t gv[8] = {2, 2, 2, 2, 4, 4, 4, 4};
+  sw.begin(acq::packPga(g));
+  sw.prepare(acq::packPga(gv), ti, tv, 18);
+  expect(tv[0] == (wGain >> 8) && ti[0] == 0, "WREG GAIN só no quadro do ADC de tensão");
+  sw.finish(fi, fv, raw, c2);
+  sw.prepare(acq::packPga(gv), ti, tv, 18);
+  adcFrame(wregAck(kRegGain, 1), dv, fvb);  // confirmação no lugar do STATUS: não é falta de DRDY
+  parseFrame(fvb, 3, fv);
+  acq::Counters c3{};
+  acq::combine(fi, fv, false, raw, c3, sw.awaitingV());
+  expect(c3.notReadyV == 0, "a confirmação do WREG não conta como ADC de tensão fora de sincronismo");
 
   // Fila: potência de 2, cheia, ordem e ocupação máxima.
   static int storage[8];
@@ -203,7 +262,7 @@ class Print : public pq::Listener {
 int chain(int argc, char **argv) {
   std::map<std::string, double> arg = {{"sec", 1.5}, {"vrms", 127}, {"irms", 50},     {"phi", 30},
                                        {"pga_i", 1}, {"corrupt", -1}, {"vpeak_fs", 0}, {"wave", 0},
-                                       {"epoch", -1}};
+                                       {"epoch", -1}, {"switch_at", -1}, {"switch_pga", 1}, {"bad_ack", 0}};
   for (int i = 2; i < argc; ++i) {
     const char *eq = strchr(argv[i], '=');
     if (eq) arg[std::string((const char *)argv[i], eq)] = atof(eq + 1);
@@ -230,7 +289,18 @@ int chain(int argc, char **argv) {
   acq::Ring<acq::Raw> ring;
   ring.begin(ringMem, 64);
   const uint8_t gains[8] = {1, 1, 1, 1, (uint8_t)pgaI, (uint8_t)pgaI, (uint8_t)pgaI, (uint8_t)pgaI};
+  const uint8_t sp = static_cast<uint8_t>(arg["switch_pga"]);
+  const uint8_t switched[8] = {1, 1, 1, 1, sp, sp, sp, sp};
+  const long switchAt = lround(arg["switch_at"] * fs);
   acq::Counters cnt{};
+  acq::PgaSwitch sw;
+  sw.begin(acq::packPga(gains));
+  // ADC de corrente simulado: obedece ao WREG GAIN no fim do quadro; as 3 conversões
+  // seguintes misturam os dois ganhos (sinc3), e o quadro seguinte confirma o WREG.
+  double adcGain = pgaI, oldGain = pgaI;
+  int mixing = 0;
+  uint16_t nextResponseI = 0x050F;
+  uint8_t ti[18], tv[18];
 
   const long total = lround(arg["sec"] * fs), corruptAt = lround(arg["corrupt"] * fs);
   const double phi = arg["phi"] * pi / 180;
@@ -242,32 +312,46 @@ int chain(int argc, char **argv) {
       double vv = sqrt(2.0) * arg["vrms"] * cos(a + sh) / vScale;
       if (p == 0) vv += arg["vpeak_fs"] * 1.2 * cos(a);
       v[p] = static_cast<int32_t>(lround(vv / lsb));
-      i[p] = static_cast<int32_t>(lround(sqrt(2.0) * arg["irms"] * cos(a + sh - phi) / iScale * pgaI / lsb));
+      const double gNow = mixing ? (oldGain + adcGain) / 2 : adcGain;  // amostra suja no assentamento
+      i[p] = static_cast<int32_t>(lround(sqrt(2.0) * arg["irms"] * cos(a + sh - phi) / iScale * gNow / lsb));
       for (int32_t *x : {&v[p], &i[p]}) {  // o ADC satura no fundo de escala
         if (*x > acq::kCodeMax) *x = acq::kCodeMax;
         if (*x < -acq::kCodeMax - 1) *x = -acq::kCodeMax - 1;
       }
     }
     v[3] = static_cast<int32_t>(lround(2.0 / vScale * cos(a) / lsb));  // PE–N: 2 V de pico
-    i[3] = static_cast<int32_t>(lround(5.0 / iScale * pgaI * cos(3 * a) / lsb));  // IN: 5 A de pico, 3ª
+    i[3] = static_cast<int32_t>(lround(5.0 / iScale * (mixing ? (oldGain + adcGain) / 2 : adcGain) * cos(3 * a) /
+                                       lsb));  // IN: 5 A de pico, 3ª
+    if (mixing) --mixing;
+    sw.prepare(k >= switchAt && switchAt >= 0 ? acq::packPga(switched) : acq::packPga(gains), ti, tv, 18);
     uint8_t fvb[18], fib[18];
     adcFrame(0x050F, v, fvb);
-    adcFrame(0x050F, i, fib);
+    adcFrame(nextResponseI, i, fib);
+    nextResponseI = 0x050F;
+    if (ti[0] == 0x62) {  // WREG GAIN: vale a partir da próxima conversão
+      const uint16_t reg = static_cast<uint16_t>((ti[3] << 8) | ti[4]);
+      oldGain = adcGain;
+      adcGain = 1u << (reg & 7u);
+      mixing = 3;
+      nextResponseI = arg["bad_ack"] ? 0x050F : ads131m::wregAck(ads131m::kRegGain, 1);
+    }
     if (k == corruptAt) fvb[5] ^= 0x40;
     ads131m::Frame fv, fi;
     ads131m::parseFrame(fvb, 3, fv);
     ads131m::parseFrame(fib, 3, fi);
     acq::Raw raw;
-    acq::combine(fi, fv, false, raw, cnt);
+    acq::combine(fi, fv, false, raw, cnt, sw.awaitingV());
+    sw.finish(fi, fv, raw, cnt);
     ring.push(raw);
     acq::Raw out;
     while (ring.pop(out)) {
       float volts[pq::kCh];
-      acq::toVolts(out, gains, volts);
+      acq::toVolts(out, volts);
       engine.push(volts, out.flags);
     }
   }
-  printf("{\"type\":\"counters\",\"crc_v\":%u,\"crc_i\":%u,\"overrange\":%u}\n", cnt.crcV, cnt.crcI, cnt.overrange);
+  printf("{\"type\":\"counters\",\"crc_v\":%u,\"crc_i\":%u,\"overrange\":%u,\"gain_err\":%u}\n", cnt.crcV, cnt.crcI,
+         cnt.overrange, cnt.gainErr);
   return 0;
 }
 

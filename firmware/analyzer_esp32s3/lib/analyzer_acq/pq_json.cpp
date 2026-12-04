@@ -162,6 +162,11 @@ size_t info(const Info &i, char *out, size_t capacity) {
       kProtocol, i.firmware, (double)i.fs, (double)i.fNominal, (double)i.uDin, wiringName(i.wiring),
       (unsigned)i.pgaV, (unsigned)i.pgaI);
   o.f(",\"clock\":\"%s\",\"calibrated\":%d,\"cal_id\":\"%s\"", i.clock, i.calibrated ? 1 : 0, i.calId);
+  if (i.pga) {
+    o.f(",\"pga\":[");
+    for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%u", c ? "," : "", (unsigned)i.pga[c]);
+    o.f("]");
+  }
   return o.end();
 }
 
@@ -254,10 +259,15 @@ bool parseCommand(const char *line, Command &out) {
       if (!text(line, "id", out.id, sizeof out.id, present)) break;
       return true;
     case Cmd::Set: {
-      double scale, offset, delay, fNominal, uDin;
+      double scale, offset, delay, fNominal, uDin, pga;
       if (!number(line, "ch", v) || !number(line, "scale", scale) || !number(line, "offset", offset) ||
-          !number(line, "delay_us", delay) || !number(line, "f_nominal", fNominal) || !number(line, "udin", uDin))
+          !number(line, "delay_us", delay) || !number(line, "f_nominal", fNominal) || !number(line, "udin", uDin) ||
+          !number(line, "pga", pga))
         break;
+      if (!isnan(pga)) {
+        if (!(pga >= 1 && pga <= 128) || pga != floor(pga)) break;
+        out.pga = (uint8_t)pga;
+      }
       if (!isnan(v)) {
         if (!(v >= 0 && v < pq::kCh) || v != floor(v)) break;
         out.ch = (int8_t)v;
@@ -284,7 +294,7 @@ bool parseCommand(const char *line, Command &out) {
 
 const char *applySet(const Command &c, cal::Settings &s) {
   if (c.cmd != Cmd::Set) return "nao e set";
-  const bool channel = !isnan(c.scale) || !isnan(c.offset) || !isnan(c.delayUs);
+  const bool channel = !isnan(c.scale) || !isnan(c.offset) || !isnan(c.delayUs) || c.pga;
   const bool measure = !isnan(c.fNominal) || !isnan(c.uDin) || c.wiring;
   if (!channel && !measure) return "nada para mudar";
   if (channel && c.ch < 0) return "falta ch";
@@ -294,6 +304,8 @@ const char *applySet(const Command &c, cal::Settings &s) {
     if (!isnan(c.scale)) k.scale = c.scale;
     if (!isnan(c.offset)) k.offset = c.offset;
     if (!isnan(c.delayUs)) k.delayUs = c.delayUs;
+    if (c.pga) next.pga[c.ch] = c.pga;
+    if (!isnan(c.scale)) next.calPga[c.ch] = next.pga[c.ch];  // a escala nova vale para o ganho em uso
   }
   if (!isnan(c.fNominal)) next.fNominal = c.fNominal;
   if (!isnan(c.uDin)) next.uDin = c.uDin;
@@ -318,6 +330,13 @@ size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity) {
   o.arr("offset", v, pq::kCh);
   for (unsigned c = 0; c < pq::kCh; ++c) v[c] = s.ch[c].delayUs;
   o.arr("delay_us", v, pq::kCh);
+  o.f(",\"pga\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%u", c ? "," : "", (unsigned)s.pga[c]);
+  o.f("],\"cal_pga\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%u", c ? "," : "", (unsigned)s.calPga[c]);
+  o.f("]");
+  for (unsigned c = 0; c < pq::kCh; ++c) v[c] = cal::rangeRms(s, c);
+  o.arr("range", v, pq::kCh);
   return o.end();
 }
 

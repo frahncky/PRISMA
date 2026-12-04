@@ -3,7 +3,10 @@
 //   - combine(): junta os quadros de 24 bits dos dois ADS131M04 numa amostra de 8
 //     canais (V1 V2 V3 VPE do ADC de tensão, I1 I2 I3 IN do de corrente) e marca
 //     CRC errado, ADC de tensão fora de sincronismo, DRDY perdido e fundo de escala;
-//   - toVolts(): contagens → volts no pino do ADC, pelo ganho do PGA de cada canal;
+//   - toVolts(): contagens → volts no pino do ADC, pelo ganho do PGA com que a
+//     amostra foi convertida (carimbado nela);
+//   - PgaSwitch: troca o ganho do PGA pelo próprio quadro de leitura (WREG GAIN no
+//     lugar do NULL), confere a resposta e marca as amostras de assentamento;
 //   - Ring: fila de um produtor (tarefa de aquisição) e um consumidor (tarefa de
 //     processamento), sem trava, com a memória vinda de fora (PSRAM no ESP32-S3).
 #include <stddef.h>
@@ -20,21 +23,54 @@ constexpr float kFullScaleV = 1.2f;           // ±1,2 V com ganho 1 (referênci
 constexpr int32_t kCodeMax = 0x7FFFFF;        // 24 bits com sinal
 constexpr int32_t kOverrange = 8220835;       // 98 % do fundo de escala
 
+constexpr uint8_t kPgaSettle = 4;              // amostras marcadas depois de trocar o ganho (sinc3 + 1)
+
 struct Raw {
   int32_t code[pq::kCh];  // V1 V2 V3 VPE I1 I2 I3 IN, 24 bits com sinal
   uint8_t flags;          // pq::kFlagAdc, pq::kFlagOverrange
+  uint8_t pga[3];         // código do ganho de cada canal (3 bits cada, ganho = 2^código); ver gainOf
 };
 
 struct Counters {
-  uint32_t crcI, crcV, notReadyV, overrange;
+  uint32_t crcI, crcV, notReadyV, overrange, gainErr;
 };
+
+// Ganhos dos 8 canais (1, 2, 4 ... 128) num inteiro (bit 24 = válido); 0 se algum não existe.
+uint32_t packPga(const uint8_t gains[pq::kCh]);
+unsigned gainOf(uint32_t packed, unsigned ch);
+unsigned gainOf(const Raw &raw, unsigned ch);
+void stampPga(Raw &raw, uint32_t packed);
 
 // fv: ADC de tensão (U1, isolado); fi: ADC de corrente (U4). missed: a tarefa
 // perdeu pelo menos um DRDY antes deste quadro.
-void combine(const ads131m::Frame &fi, const ads131m::Frame &fv, bool missed, Raw &out, Counters &counters);
+// ackV: o quadro anterior levou um WREG ao ADC de tensão, então a resposta deste é a
+// confirmação dele, não o STATUS (PgaSwitch::awaitingV).
+void combine(const ads131m::Frame &fi, const ads131m::Frame &fv, bool missed, Raw &out, Counters &counters,
+             bool ackV = false);
 
-// gains: ganho do PGA de cada canal (1, 2, 4 ... 128).
-void toVolts(const Raw &raw, const uint8_t gains[pq::kCh], float volts[pq::kCh]);
+// Volts no pino, desfazendo o ganho carimbado na amostra.
+void toVolts(const Raw &raw, float volts[pq::kCh]);
+
+// Troca de ganho sem parar a leitura. A cada DRDY:
+//   prepare(alvo, txI, txV)  → quadros a mandar (zeros, ou WREG GAIN ao ADC que muda)
+//   combine(..., awaitingV()) e finish(fi, fv, raw, counters)
+// finish confere a resposta ao WREG do ciclo anterior (gainErr e kFlagAdc se não
+// bate), carimba na amostra o ganho com que ela foi convertida e marca kFlagAdc nas
+// kPgaSettle amostras seguintes a uma troca, enquanto o sinc3 assenta.
+class PgaSwitch {
+ public:
+  void begin(uint32_t packed);  // ganhos já configurados nos ADCs
+  // frameBytes: tamanho dos quadros (18 com palavras de 24 bits).
+  void prepare(uint32_t target, uint8_t *txI, uint8_t *txV, size_t frameBytes);
+  bool awaitingV() const { return awaitV_; }
+  void finish(const ads131m::Frame &fi, const ads131m::Frame &fv, Raw &raw, Counters &counters);
+  uint32_t active() const { return active_; }
+
+ private:
+  uint32_t active_ = 0, next_ = 0;
+  bool sentV_ = false, sentI_ = false, awaitV_ = false, awaitI_ = false;
+  uint8_t settle_ = 0;
+};
 
 template <typename T>
 class Ring {

@@ -79,6 +79,8 @@
 #ifndef ANALYZER_CLKIN_HZ
 #define ANALYZER_CLKIN_HZ 8192000
 #endif
+// Ganho nominal do PGA (sem calibração gravada). Com calibração, vale o ganho dela,
+// que se troca pelo comando "set" (faixa de medição), sem parar a leitura.
 #ifndef ANALYZER_PGA_V
 #define ANALYZER_PGA_V 1  // tensões: o divisor de 944:1 já cabe em ±1,2 V
 #endif
@@ -116,7 +118,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.3.0"
+#define ANALYZER_FIRMWARE "0.4.0"
 #endif
 
 // ---------- rede (opcional, com include/secrets.h) ----------
@@ -147,8 +149,6 @@ static_assert(ANALYZER_OSR == 128 || ANALYZER_OSR == 256 || ANALYZER_OSR == 512 
               "ANALYZER_OSR deve ser 128, 256, 512 ou 1024");
 
 constexpr size_t kFrame24 = ads131m::kFrameWords * 3;  // 18 bytes
-constexpr uint8_t kGains[pq::kCh] = {ANALYZER_PGA_V, ANALYZER_PGA_V, ANALYZER_PGA_V, ANALYZER_PGA_V,
-                                     ANALYZER_PGA_I, ANALYZER_PGA_I, ANALYZER_PGA_I, ANALYZER_PGA_I};
 
 spi_device_handle_t devI = nullptr, devV = nullptr;
 uint32_t spiHzI = 0, spiHzV = 0;
@@ -161,6 +161,8 @@ std::atomic<uint32_t> missed{0}, drdyTimeouts{0}, acqMaxUs{0}, ringOverflow{0};
 uint16_t adcIdI = 0, adcIdV = 0;
 bool adcOk = false, psram = false, memoryOk = false;
 std::atomic<uint32_t> acqCount{0};  // amostras postas na fila (= numeração do núcleo, módulo 2^32)
+std::atomic<uint32_t> targetPga{0};  // ganhos pedidos (acq::packPga); a aquisição os aplica
+acq::PgaSwitch pgaSwitch;            // só a tarefa de aquisição usa
 
 // Calibração: `settings` é do laço (comandos); o processamento recebe uma cópia.
 cal::Settings settings;
@@ -219,9 +221,9 @@ void pulseSync(uint32_t lowUs) {
 }
 
 // Configura um ADC já resetado; devolve o registrador ID (0x24xx no ADS131M04).
-uint16_t configureAdc(spi_device_handle_t dev, int misoPin, unsigned pga) {
+uint16_t configureAdc(spi_device_handle_t dev, int misoPin, const uint8_t *pga) {
   using namespace ads131m;
-  const unsigned gains[kChannels] = {pga, pga, pga, pga};
+  const unsigned gains[kChannels] = {pga[0], pga[1], pga[2], pga[3]};
   const uint16_t mode[] = {wreg(kRegMode, 1), kMode24};
   const uint16_t clock[] = {wreg(kRegClock, 1), clockReg(0x0F, osrCode())};
   const uint16_t gain[] = {wreg(kRegGain, 1), gainReg(gains)};
@@ -272,8 +274,10 @@ bool initAdcs() {
   // ~SYNC/~RESET baixo por mais de 2048 ciclos de CLKIN (250 µs) reseta os dois ADCs.
   pulseSync(2000);
   delay(5);
-  adcIdI = configureAdc(devI, ANALYZER_PIN_MISO_I, ANALYZER_PGA_I);
-  adcIdV = configureAdc(devV, ANALYZER_PIN_MISO_V, ANALYZER_PGA_V);
+  adcIdI = configureAdc(devI, ANALYZER_PIN_MISO_I, settings.pga + pq::I1);
+  adcIdV = configureAdc(devV, ANALYZER_PIN_MISO_V, settings.pga);
+  pgaSwitch.begin(acq::packPga(settings.pga));
+  targetPga.store(pgaSwitch.active());
   // Pulso curto (> 1 ciclo de CLKIN, < 250 µs): realinha os filtros dos dois ADCs
   // no mesmo instante e limpa as FIFOs. Daqui em diante amostram juntos.
   pulseSync(2);
@@ -289,8 +293,7 @@ void IRAM_ATTR onDrdy() {
 }
 
 void acquisition(void *) {
-  static const uint8_t zeros[kFrame24] = {};
-  static uint8_t rxI[kFrame24], rxV[kFrame24];
+  static uint8_t txI[kFrame24], txV[kFrame24], rxI[kFrame24], rxV[kFrame24];
   for (;;) {
     const uint32_t pending = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));
     if (!pending) {  // sem ~DRDY: clock, alimentação ou cabo
@@ -299,13 +302,16 @@ void acquisition(void *) {
     }
     const uint32_t start = micros();
     if (pending > 1) missed.fetch_add(pending - 1, std::memory_order_relaxed);
-    transfer(devI, ANALYZER_PIN_MISO_I, zeros, rxI, kFrame24);
-    transfer(devV, ANALYZER_PIN_MISO_V, zeros, rxV, kFrame24);
+    // Quadro de leitura: NULL, ou WREG GAIN quando a faixa muda (sem parar a leitura).
+    pgaSwitch.prepare(targetPga.load(std::memory_order_relaxed), txI, txV, kFrame24);
+    transfer(devI, ANALYZER_PIN_MISO_I, txI, rxI, kFrame24);
+    transfer(devV, ANALYZER_PIN_MISO_V, txV, rxV, kFrame24);
     ads131m::Frame fi, fv;
     ads131m::parseFrame(rxI, 3, fi);
     ads131m::parseFrame(rxV, 3, fv);
     acq::Raw raw;
-    acq::combine(fi, fv, pending > 1, raw, acqCounters);
+    acq::combine(fi, fv, pending > 1, raw, acqCounters, pgaSwitch.awaitingV());
+    pgaSwitch.finish(fi, fv, raw, acqCounters);
     if (ring.push(raw)) acqCount.fetch_add(1, std::memory_order_release);
     else ++ringOverflow;  // o processamento atrasou: a janela sai marcada
     const uint32_t busy = micros() - start;
@@ -383,7 +389,7 @@ void processing(void *) {
         lostSeen = lost;
         raw.flags |= pq::kFlagAdc;
       }
-      acq::toVolts(raw, kGains, volts);
+      acq::toVolts(raw, volts);
       const uint32_t t0 = micros();
       engine.push(volts, raw.flags);
       const uint32_t dt = micros() - t0;
@@ -422,9 +428,10 @@ void sendInfo() {
   static char line[640];
   static const char *clocks[] = {"none", "host", "ntp"};
   pqjson::Info i{ANALYZER_FIRMWARE, fs, settings.fNominal, settings.uDin, cal::wiringOf(settings.wiring),
-                 ANALYZER_PGA_V, ANALYZER_PGA_I};
+                 settings.pga[pq::V1], settings.pga[pq::I1]};
   i.clock = clocks[clockSource.load() % 3];
-  i.calibrated = settingsSaved && settings.id[0];
+  i.calibrated = settingsSaved && settings.id[0] && cal::gainsMatch(settings);
+  i.pga = settings.pga;
   i.calId = settings.id;
   const size_t n = pqjson::info(i, line, sizeof line);
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
@@ -443,6 +450,7 @@ void sendAck(pqjson::Cmd cmd, const char *error) {
 }
 
 void postSettings() {
+  targetPga.store(acq::packPga(settings.pga), std::memory_order_relaxed);  // a aquisição troca a faixa
   portENTER_CRITICAL(&handoff);
   pendingSettings = settings;
   settingsPending.store(true, std::memory_order_release);
@@ -481,7 +489,7 @@ bool saveSettings(const char *id) {
 
 void loadSettings() {
   settings = cal::defaults(ANALYZER_F_NOMINAL, ANALYZER_UDIN, ANALYZER_WIRING, ANALYZER_V_SCALE, ANALYZER_I_SCALE,
-                           ANALYZER_I_DELAY_US);
+                           ANALYZER_I_DELAY_US, ANALYZER_PGA_V, ANALYZER_PGA_I);
   settingsSaved = false;
   if (!prefs.begin("analyzer", false)) return;
   cal::Settings stored;
@@ -516,7 +524,7 @@ void handle(const pqjson::Command &cmd, bool usb) {
     }
     case Cmd::Defaults:
       settings = cal::defaults(ANALYZER_F_NOMINAL, ANALYZER_UDIN, ANALYZER_WIRING, ANALYZER_V_SCALE, ANALYZER_I_SCALE,
-                               ANALYZER_I_DELAY_US);
+                               ANALYZER_I_DELAY_US, ANALYZER_PGA_V, ANALYZER_PGA_I);
       settingsSaved = false;
       sendAck(cmd.cmd, nullptr);
       postSettings();
@@ -598,7 +606,7 @@ void sendStatus() {
       line, sizeof line,
       "{\"type\":\"status\",\"source\":\"PRISMA-ANALYZER\",\"message\":\"%s\",\"uptime_s\":%lu,\"fs\":%.0f,"
       "\"adc\":{\"adc_id_i\":%u,\"adc_id_v\":%u,\"spi_hz_i\":%lu,\"spi_hz_v\":%lu,\"crc_err_i\":%lu,"
-      "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,"
+      "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"gain_err\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
       "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
       "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu}}\r\n",
@@ -608,6 +616,7 @@ void sendStatus() {
       static_cast<unsigned long>(acqCounters.crcI), static_cast<unsigned long>(acqCounters.crcV),
       static_cast<unsigned long>(acqCounters.notReadyV), static_cast<unsigned long>(acqCounters.overrange),
       static_cast<unsigned long>(missed.load()), static_cast<unsigned long>(drdyTimeouts.load()),
+      static_cast<unsigned long>(acqCounters.gainErr),
       static_cast<unsigned long>(acqMax), static_cast<unsigned long>(ring.capacity()),
       static_cast<unsigned long>(ring.highWater()), static_cast<unsigned long>(ringOverflow.load()),
       static_cast<unsigned long>(procMax), static_cast<unsigned long>(windows.load()),

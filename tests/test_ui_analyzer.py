@@ -205,3 +205,33 @@ def test_mensagens_novas_do_protocolo():
     old = parse_analyzer({"type": "pq_info", "firmware": "0.2.0", "protocol": 1, "fs": 16000, "f_nominal": 60,
                           "udin": 127, "wiring": "4w", "pga_v": 1, "pga_i": 1})
     assert old.clock == "none" and not old.calibrated  # firmware anterior, sem os campos novos
+
+
+CONFIG_PGA = AnalyzerConfig(True, "C", 0, 60, 127, "4w", (943.857,) * 4 + (148.148,) * 4, (0.0,) * 8, (0.0,) * 8,
+                            (1,) * 8, (1,) * 8, (800.0,) * 4 + (125.7,) * 4)
+
+
+def test_faixa_das_correntes_pela_usb(window):
+    reader = FakeReader()
+    window.reader = reader
+    window._on_analyzer(CONFIG_PGA)
+    window._on_analyzer(make_window(0))
+    assert window.choose_analyzer_range(choose=8) == 8
+    assert reader.sent[-4:] == [command("set", ch=ch, pga=8) for ch in range(4, 8)]
+    assert "até 15.71 A RMS" in window.console.toPlainText() and "recalibre" in window.console.toPlainText()
+
+
+def test_aviso_de_ganho_diferente_do_calibrado(window):
+    from dataclasses import replace
+    window.reader = FakeReader()
+    window._on_analyzer(replace(CONFIG_PGA, pga=(1,) * 4 + (8,) * 4))
+    text = window.console.toPlainText()
+    assert "I1, I2, I3, IN com ganho diferente do da calibração" in text
+    assert replace(CONFIG_PGA, pga=(1,) * 4 + (8,) * 4).range_at(4, 1) == pytest.approx(125.7 * 8)
+
+
+def test_referencia_acima_do_fundo_de_escala_e_recusada():
+    from dataclasses import replace
+    config = replace(CONFIG_PGA, range=(800.0,) * 4 + (40.0,) * 4)
+    with pytest.raises(ValueError, match="fundo de escala"):
+        propose_calibration([scaled_window(k) for k in range(12)], config, V, I)  # 50 A > 95 % de 40 A

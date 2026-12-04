@@ -16,14 +16,15 @@ O PRISMA ANALYZER mede no próprio aparelho, pelo método da IEC 61000-4-30 clas
 Sai na partida e em resposta ao comando `info`.
 
 ```json
-{"type":"pq_info","device":"PRISMA-ANALYZER","protocol":1,"firmware":"0.3.0",
+{"type":"pq_info","device":"PRISMA-ANALYZER","protocol":1,"firmware":"0.4.0",
  "method":"IEC 61000-4-30 classe S","fs":16000,"f_nominal":60,"udin":127,"wiring":"4w",
  "pga_v":1,"pga_i":1,"channels":["V1","V2","V3","VPE","I1","I2","I3","IN"],
- "clock":"ntp","calibrated":1,"cal_id":"CERT-2026-001"}
+ "clock":"ntp","calibrated":1,"cal_id":"CERT-2026-001","pga":[1,1,1,1,1,1,1,1]}
 ```
 
 - `clock`: `none` (não acertado), `host` (comando `time`) ou `ntp`.
-- `calibrated`: 1 se a calibração em uso foi lida da flash e tem identificação. Com 0, os valores são nominais.
+- `calibrated`: 1 se a calibração em uso foi lida da flash, tem identificação e cada canal está no ganho em que foi calibrado. Com 0, os valores são nominais ou a escala foi medida em outro ganho.
+- `pga`: ganho do PGA de cada canal (faixa de medição). `pga_v` e `pga_i` repetem o de V1 e o de I1.
 
 - `wiring`: `1p` (monofásico), `3w` (trifásico 3 fios) ou `4w` (trifásico 4 fios).
 - `udin`: tensão declarada, base dos eventos: fase–N, ou fase–fase em 3 fios.
@@ -94,7 +95,8 @@ Sai no comando `config` e depois de `set`, `save` e `defaults`.
 
 ```json
 {"type":"pq_config","saved":1,"cal_id":"CERT-2026-001","cal_utc":1733300000000,"f_nominal":60,"udin":127,
- "wiring":"4w","scale":[943.857,...],"offset":[0,...],"delay_us":[0,0,0,0,12.5,12.5,12.5,0]}
+ "wiring":"4w","scale":[943.857,...],"offset":[0,...],"delay_us":[0,0,0,0,12.5,12.5,12.5,0],
+ "pga":[1,1,1,1,8,8,8,8],"cal_pga":[1,1,1,1,8,8,8,8],"range":[801,801,801,801,15.7,15.7,15.7,15.7]}
 ```
 
 | Campo | Significado |
@@ -104,6 +106,9 @@ Sai no comando `config` e depois de `set`, `save` e `defaults`.
 | `scale` | unidade física (V ou A) por volt no pino do ADC, por canal |
 | `offset` | volts no pino que correspondem a zero |
 | `delay_us` | atraso do canal compensado na fase (positivo = canal atrasado) |
+| `pga` | ganho do PGA em uso, por canal |
+| `cal_pga` | ganho em que a escala de cada canal foi medida. Se for diferente de `pga`, recalibre o canal |
+| `range` | fundo de escala em valor eficaz de seno (V ou A), com o ganho em uso |
 
 ### `pq_ack`: resposta a comando que muda o aparelho
 
@@ -141,7 +146,7 @@ Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error
 
 | Comando | Efeito |
 |---|---|
-| `{"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D}` | Calibração do canal C (0–7, na ordem de `channels`). Qualquer subconjunto de `scale`, `offset` e `delay_us`. Limites: escala 0,001–10⁶, offset ±0,12 V, atraso ±2000 µs. |
+| `{"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D,"pga":G}` | Calibração e faixa do canal C (0–7, na ordem de `channels`). Qualquer subconjunto. Limites: escala 0,001–10⁶, offset ±0,12 V, atraso ±2000 µs, ganho 1, 2, 4 … 128. Trocar o ganho não para a leitura; a janela da troca sai marcada (bit 2). Uma escala nova vale para o ganho em uso (`cal_pga`). |
 | `{"cmd":"set","f_nominal":F,"udin":U,"wiring":"4w"}` | Configuração de medição (F = 50 ou 60, U = 1–1000 V). Recomeça a medição: as agregações abertas saem parciais. |
 | `{"cmd":"save","id":"CERT-2026-001"}` | Grava na flash a configuração em uso, com identificação (até 23 caracteres ASCII, sem aspas) e a hora atual. |
 | `{"cmd":"defaults"}` | Volta aos valores nominais (sem gravar). |

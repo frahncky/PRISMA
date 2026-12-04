@@ -82,7 +82,7 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | Flag | Padrão | Uso |
 |---|---|---|
 | `ANALYZER_OSR` | 256 | 128, 256, 512 ou 1024 → 32, 16, 8 ou 4 kSPS |
-| `ANALYZER_PGA_V` / `ANALYZER_PGA_I` | 1 / 1 | ganho do PGA (tensão / corrente): TC = 1; Rogowski = 8 a 128 |
+| `ANALYZER_PGA_V` / `ANALYZER_PGA_I` | 1 / 1 | ganho nominal do PGA (tensão / corrente) sem calibração gravada: TC = 1; Rogowski = 8 a 128 |
 | `ANALYZER_SPI_HZ_I` / `_V` | 16 MHz / 8 MHz | SCLK de cada ADC. Se o driver recusar (atraso dos isoladores), cai pela metade até aceitar. O valor usado sai em `spi_hz_*` |
 | `ANALYZER_ISO_DELAY_NS` | 150 | atraso de ida e volta pelos isoladores, compensado na leitura do MISO_V |
 | `PRISMA_NTP_SERVER` | `pool.ntp.org` | servidor de hora (só com Wi-Fi) |
@@ -107,7 +107,20 @@ A calibração fica na flash do ESP32-S3 (NVS, espaço `analyzer`, chave `cal`):
 - `save` grava, lê de volta e confere. A gravação na flash pode atrasar a aquisição por alguns ms, e a janela afetada sai marcada.
 - No app: **Aquisição → Calibrar o PRISMA ANALYZER…** Com uma referência aplicada nas três fases, o assistente calcula as escalas novas (e o atraso das correntes, se o ângulo for dado) a partir das últimas janelas sem marcas e manda `set` + `save`.
 
-A escala de cada canal independe do PGA: a conversão para volts no pino já desfaz o ganho. O erro de ganho de cada PGA do ADS131M04 ainda não é calibrado (entra com a troca automática do PGA).
+## Faixa de medição (ganho do PGA)
+
+O ganho de cada canal faz parte da calibração gravada e muda com `{"cmd":"set","ch":C,"pga":G}`, só pela USB. No app: **Aquisição → Faixa das correntes do PRISMA ANALYZER…**, que mostra o fundo de escala de cada ganho com o sensor atual.
+
+- **A leitura não para.** O WREG GAIN vai no próprio quadro de leitura do ADC que muda, no lugar do NULL (`acq::PgaSwitch`). O quadro seguinte tem que trazer a confirmação do ADC; se não trouxer, `gain_err` sobe e a amostra sai marcada. Cada amostra carrega o ganho com que foi convertida, então a conversão para volts nunca usa o ganho errado.
+- **Assentamento.** As 4 amostras seguintes à troca misturam os dois ganhos no sinc3 e saem marcadas (`kFlagAdc`). A janela da troca fica marcada, e as janelas seguem contíguas.
+- **Calibração por ganho.** O erro de ganho do ADS131M04 muda com o PGA, então a escala de cada canal vale para o ganho em que foi medida (`cal_pga`). Com outro ganho em uso, o `pq_info` informa `calibrated: 0`, e o app avisa quais canais recalibrar.
+
+**Sem troca automática.** O firmware não troca a faixa sozinho, de propósito:
+- **Sobra gama dinâmica:** com 24 bits (~97 dB a 16 kSPS) e ganho 1, um TC de 100 A ainda mede 1 A com ruído desprezível no RMS de 3200 amostras.
+- **Cada troca custa caro:** cada troca suja 4 amostras e marca a janela.
+- **Precisão em todo ganho:** uma troca automática exigiria calibração em todos os ganhos.
+
+A faixa se escolhe pelo sensor (TC: ganho 1; Rogowski: o ganho que põe a corrente máxima perto de 80 % do fundo de escala).
 
 ## Relógio
 
@@ -153,6 +166,7 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 - `spi_hz_i`, `spi_hz_v`: frequência SPI aceita pelo driver.
 - `crc_err_i`, `crc_err_v`, `v_not_ready`, `overrange`: quadros com CRC errado, leituras sem dado novo no ADC de tensão e amostras saturadas.
 - `drdy_missed`, `drdy_timeouts`: ~DRDY perdidos (a leitura atrasou) e ausência de ~DRDY (sem clock, sem 3,3 V ou cabo solto).
+- `gain_err`: troca de faixa sem a confirmação do ADC (o ganho real ficou incerto). Tem que ficar em 0.
 - `acq_max_us`: maior tempo de leitura dos dois ADCs nos últimos 5 s. Tem de ficar abaixo de 62,5 µs a 16 kSPS.
 - `ring`, `ring_high`, `ring_overflow`: tamanho da fila, maior ocupação e amostras perdidas por fila cheia.
 - `proc_max_us`: maior tempo de `pq::Engine::push` nos últimos 5 s, ou seja, o processamento de uma janela. Tem de ficar bem abaixo da duração de uma fila cheia.
