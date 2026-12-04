@@ -3,6 +3,7 @@ import queue
 import threading
 import time
 from PySide6.QtCore import QThread, Signal
+from .analyzer import ANALYZER_TYPES
 from .link import NETWORK_IDLE_S, link_label, network_address, open_link
 from .protocol import CommandReply, HardwareStatus, MeterSummary, Sample, SampleBlock, StreamDecoder, parse_message
 
@@ -16,6 +17,7 @@ class SerialReader(QThread):
     block_received = Signal(object)
     summary_received = Signal(object)
     reply_received = Signal(object)
+    analyzer_received = Signal(object)  # mensagens pq_* do PRISMA ANALYZER
     message = Signal(str)
     disconnected = Signal()
     reconnecting = Signal()  # rede: a sessão caiu e a thread vai tentar de novo
@@ -94,6 +96,8 @@ class SerialReader(QThread):
                         self.summary_received.emit(item)
                     elif isinstance(item, CommandReply):
                         self.reply_received.emit(item)
+                    elif isinstance(item, ANALYZER_TYPES):
+                        self.analyzer_received.emit(item)
                     elif isinstance(item, HardwareStatus):
                         self.status_received.emit(item)
                     else:

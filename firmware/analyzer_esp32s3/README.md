@@ -2,7 +2,7 @@
 
 **Estado:** compila no PlatformIO (`pio run`, ambientes `analyzer` e `analyzer_psram`). A cadeia inteira foi testada no PC com ADCs simulados: quadros de 24 bits, fila, conversão, medição e saída JSON. Ver [tests/test_analyzer_firmware.py](../../tests/test_analyzer_firmware.py) e [tests/test_pq_core.py](../../tests/test_pq_core.py). **Ainda não foi gravado num ESP32-S3 nem ligado à placa 02_medição**, que também ainda não foi fabricada.
 
-O ESP32-S3 lê os dois ADS131M04 da placa [02_medição](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) e **mede ele mesmo** as grandezas pelo método da IEC 61000-4-30 classe S. Os resultados saem pela USB e pela rede (TCP 3333) como linhas JSON. Essa saída é provisória, de bancada: o protocolo próprio do ANALYZER e o suporte no app são o próximo passo.
+O ESP32-S3 lê os dois ADS131M04 da placa [02_medição](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) e **mede ele mesmo** as grandezas pelo método da IEC 61000-4-30 classe S. Os resultados saem pela USB e pela rede (TCP 3333) no [protocolo do ANALYZER](../../docs/analyzer/protocolo.md), que o app PRISMA já exibe.
 
 ## Fluxo
 
@@ -99,19 +99,23 @@ Escalas e atraso são **nominais e provisórios**: a calibração por canal, gra
 - `analyzer`: ESP32-S3 sem PSRAM. A janela (154 KB), uma fila de 1024 amostras (64 ms) e a saída ficam na RAM interna. Com Wi-Fi ligado a memória fica justa: confira `heap_free` e a mensagem "MEMORIA INSUFICIENTE".
 - `analyzer_psram`: módulos N8R8 / N16R8. A fila passa a 8192 amostras (0,5 s).
 
-Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arquivo, o firmware fala só pela USB. Os comandos do host ainda são ignorados até o protocolo do ANALYZER existir.
+Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arquivo, o firmware fala só pela USB.
 
-## Saída (linhas JSON, provisórias)
+## Saída: protocolo do ANALYZER
 
-| `type` | Quando | Conteúdo |
-|---|---|---|
-| `pq_window` | a cada 10/12 ciclos (~200 ms) | `v` e `i` (V1 V2 V3 PE / I1 I2 I3 IN, RMS), `vll`, `thd_v`, `thd_i`, `p`, `q1`, `s`, `u2`, `u0`, `hz`, `flags` |
-| `pq_agg` | 150/180 ciclos (3 s), 10 min, 2 h | o mesmo, agregado, mais `h_v` e `h_i`: harmônicas 1..50 (RMS) de cada fase |
-| `pq_event` | fim de um evento | `kind` (dip, swell, interruption), `duration_ms`, `extreme_pct` de Udin, canal |
-| `pq_freq` | a cada 10 s | frequência pelo método da norma |
-| `status` | a cada 5 s | diagnóstico, abaixo |
+Linhas JSON nos dois sentidos, pela USB e pelo TCP 3333. A especificação completa está em [docs/analyzer/protocolo.md](../../docs/analyzer/protocolo.md).
 
-`flags`: 1 = sem sincronismo, 2 = evento, 4 = falha de aquisição, 8 = saturação, 16 = intervalo parcial. Os campos `start` contam amostras desde a partida. O horário UTC entra com o relógio (pendente).
+| `type` | Quando |
+|---|---|
+| `pq_info` | na partida e no comando `{"cmd":"info"}` |
+| `pq_window` | a cada 10/12 ciclos (~200 ms): RMS, THD, P, Q1, S, desequilíbrio, fundamentais |
+| `pq_agg` | 150/180 ciclos, 10 min, 2 h, com as harmônicas 1..50 |
+| `pq_event` | fim de afundamento, elevação ou interrupção |
+| `pq_freq` | a cada 10 s |
+| `pq_wave` | 2 ciclos dos 8 canais, a cada N janelas, depois de `{"cmd":"wave","every":N}` |
+| `status` | a cada 5 s (diagnóstico, abaixo) |
+
+O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede `info` e `wave` a cada 2 janelas e passa a exibir as grandezas do aparelho, sem análise local.
 
 ## Linha de estado (a cada 5 s)
 
@@ -144,10 +148,11 @@ Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arqu
 ## Testes
 
 ```bash
-uv run pytest tests/test_analyzer_firmware.py tests/test_pq_core.py
+uv run pytest tests/test_analyzer_firmware.py tests/test_pq_core.py tests/test_ui_analyzer.py
 cd firmware/analyzer_esp32s3 && pio run            # compila os dois ambientes
 pio run -e analyzer_psram -t upload                 # grava (escolha o ambiente do seu módulo)
 ```
 
 - `test_analyzer_firmware.py` compila no PC `lib/ads131m`, `lib/analyzer_acq`, `lib/pq_core` e `tests/analyzer/acq_check.cpp`. Confere o driver (comandos, registradores, CRC), a fila, a conversão com o PGA e a cadeia completa com quadros de 24 bits: medições, marcas de CRC e de saturação, e as linhas JSON.
 - `test_pq_core.py` mede a exatidão do núcleo com sinais conhecidos que passam pelo modelo do filtro do ADC.
+- `test_analyzer_firmware.py` também passa a saída do firmware pelo decodificador do app (`prisma.core.analyzer`) e confere os comandos nos dois sentidos. `test_ui_analyzer.py` confere a tela do app com janelas, agregações, eventos e forma de onda do aparelho.

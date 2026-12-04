@@ -9,7 +9,10 @@
 //       combine → Ring → toVolts → pq::Engine → pq_json) e imprime as linhas JSON.
 //       sec (1.5)  vrms (127)  irms (50)  phi (30)  pga_i (1)  corrupt (s, estraga o
 //       CRC do ADC de tensão nesse instante)  vpeak_fs (amplitude extra em V1, em
-//       fração do fundo de escala, para testar a saturação)
+//       fração do fundo de escala, para testar a saturação)  wave (0; N = pq_wave a
+//       cada N janelas)
+//   acq_check cmd LINHA...
+//       passa cada linha por pqjson::parseCommand e imprime "ok cmd every".
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -139,8 +142,11 @@ int unit() {
 
 class Print : public pq::Listener {
  public:
-  explicit Print(float fs) : fs_(fs) {}
-  void onWindow(const pq::Window &w) override { put(pqjson::window(w, line_, sizeof line_)); }
+  Print(float fs, int waveEvery) : fs_(fs), waveEvery_(waveEvery) {}
+  void onSamples(const pq::Window &w, const float *rows, uint32_t n) override {
+    if (waveEvery_ > 0 && w.seq % (uint32_t)waveEvery_ == 0) put(pqjson::wave(w, rows, n, fs_, line_, sizeof line_));
+  }
+  void onWindow(const pq::Window &w) override { put(pqjson::window(w, fs_, line_, sizeof line_)); }
   void onAggregate(const pq::Aggregate &a) override { put(pqjson::aggregate(a, line_, sizeof line_)); }
   void onEvent(const pq::Event &e) override { put(pqjson::event(e, fs_, line_, sizeof line_)); }
   void onFrequency(const pq::Frequency &f) override { put(pqjson::frequency(f, line_, sizeof line_)); }
@@ -154,12 +160,13 @@ class Print : public pq::Listener {
     fwrite(line_, 1, n, stdout);
   }
   float fs_;
+  int waveEvery_;
   char line_[pqjson::kMaxLine];
 };
 
 int chain(int argc, char **argv) {
   std::map<std::string, double> arg = {{"sec", 1.5}, {"vrms", 127}, {"irms", 50},     {"phi", 30},
-                                       {"pga_i", 1}, {"corrupt", -1}, {"vpeak_fs", 0}};
+                                       {"pga_i", 1}, {"corrupt", -1}, {"vpeak_fs", 0}, {"wave", 0}};
   for (int i = 2; i < argc; ++i) {
     const char *eq = strchr(argv[i], '=');
     if (eq) arg[std::string((const char *)argv[i], eq)] = atof(eq + 1);
@@ -174,7 +181,12 @@ int chain(int argc, char **argv) {
   for (unsigned c = 0; c < pq::kCh; ++c) cfg.cal[c].scale = static_cast<float>(c < pq::I1 ? vScale : iScale);
   static float window[pq::kMaxWindow * pq::kCh];
   static pq::Engine engine;
-  Print print(static_cast<float>(fs));
+  Print print(static_cast<float>(fs), static_cast<int>(arg["wave"]));
+  {
+    char line[512];
+    const pqjson::Info info{"teste", static_cast<float>(fs), 60, 127, pq::Wiring::ThreePhase4W, 1, (uint8_t)pgaI};
+    fwrite(line, 1, pqjson::info(info, line, sizeof line), stdout);
+  }
   if (!engine.begin(cfg, window, pq::kMaxWindow, &print)) return 1;
   static acq::Raw ringMem[64];
   acq::Ring<acq::Raw> ring;
@@ -223,8 +235,19 @@ int chain(int argc, char **argv) {
 
 }  // namespace
 
+// Uma linha de comando por argumento: imprime o que parseCommand entendeu.
+int cmd(int argc, char **argv) {
+  for (int i = 2; i < argc; ++i) {
+    pqjson::Command c;
+    const bool ok = pqjson::parseCommand(argv[i], c);
+    printf("%d %d %ld%c", ok ? 1 : 0, (int)c.cmd, (long)c.every, 10);
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc >= 2 && strcmp(argv[1], "unit") == 0) return unit();
+  if (argc >= 2 && strcmp(argv[1], "cmd") == 0) return cmd(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "chain") == 0) return chain(argc, argv);
   fprintf(stderr, "uso: acq_check unit | chain chave=valor...\n");
   return 2;

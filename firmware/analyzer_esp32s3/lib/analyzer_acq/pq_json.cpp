@@ -1,7 +1,10 @@
 #include "pq_json.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 namespace pqjson {
 namespace {
@@ -25,11 +28,58 @@ struct Out {
     for (unsigned i = 0; i < n; ++i) f("%s%.6g", i ? "," : "", (double)v[i * stride]);
     f("]");
   }
+  void raw(char c) {
+    if (!ok) return;
+    if (len + 1 >= cap) {
+      ok = false;
+      return;
+    }
+    p[len++] = c;
+    p[len] = 0;
+  }
   size_t end() {
     f("}\r\n");
     return ok ? len : 0;
   }
 };
+
+// base64 incremental (RFC 4648, com '=' no fim).
+struct Base64 {
+  Out &o;
+  uint8_t buf[3];
+  unsigned have = 0;
+  static char sym(unsigned v) {
+    return "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[v & 63];
+  }
+  void byte(uint8_t b) {
+    buf[have++] = b;
+    if (have == 3) {
+      o.raw(sym(buf[0] >> 2));
+      o.raw(sym((buf[0] << 4) | (buf[1] >> 4)));
+      o.raw(sym((buf[1] << 2) | (buf[2] >> 6)));
+      o.raw(sym(buf[2]));
+      have = 0;
+    }
+  }
+  void finish() {
+    if (!have) return;
+    if (have == 1) buf[1] = 0;
+    buf[2] = 0;
+    o.raw(sym(buf[0] >> 2));
+    o.raw(sym((buf[0] << 4) | (buf[1] >> 4)));
+    o.raw(have == 2 ? sym(buf[1] << 2) : '=');
+    o.raw('=');
+    have = 0;
+  }
+};
+
+const char *wiringName(pq::Wiring w) {
+  switch (w) {
+    case pq::Wiring::OnePhase: return "1p";
+    case pq::Wiring::ThreePhase3W: return "3w";
+    default: return "4w";
+  }
+}
 
 const char *levelName(pq::Level level) {
   switch (level) {
@@ -54,12 +104,87 @@ void common(Out &o, const T &x) {
 
 }  // namespace
 
-size_t window(const pq::Window &w, char *out, size_t capacity) {
+size_t info(const Info &i, char *out, size_t capacity) {
   Out o{out, capacity, 0, capacity > 0};
-  o.f("{\"type\":\"pq_window\",\"seq\":%lu,\"start\":%llu,\"n\":%u,\"flags\":%u,\"hz\":%.7g", (unsigned long)w.seq,
-      (unsigned long long)w.start, (unsigned)w.n, (unsigned)w.flags, (double)w.freq);
-  common(o, w);
+  o.f("{\"type\":\"pq_info\",\"device\":\"PRISMA-ANALYZER\",\"protocol\":%u,\"firmware\":\"%s\","
+      "\"method\":\"IEC 61000-4-30 classe S\",\"fs\":%.6g,\"f_nominal\":%.6g,\"udin\":%.6g,\"wiring\":\"%s\","
+      "\"pga_v\":%u,\"pga_i\":%u,\"channels\":[\"V1\",\"V2\",\"V3\",\"VPE\",\"I1\",\"I2\",\"I3\",\"IN\"]",
+      kProtocol, i.firmware, (double)i.fs, (double)i.fNominal, (double)i.uDin, wiringName(i.wiring),
+      (unsigned)i.pgaV, (unsigned)i.pgaI);
   return o.end();
+}
+
+size_t window(const pq::Window &w, float fs, char *out, size_t capacity) {
+  Out o{out, capacity, 0, capacity > 0};
+  o.f("{\"type\":\"pq_window\",\"seq\":%lu,\"start\":%llu,\"n\":%u,\"dur\":%.7g,\"cycles\":%u,\"flags\":%u,"
+      "\"hz\":%.7g",
+      (unsigned long)w.seq, (unsigned long long)w.start, (unsigned)w.n, (double)(w.length / fs), (unsigned)w.cycles,
+      (unsigned)w.flags, (double)w.freq);
+  common(o, w);
+  // Fundamentais (RMS, fase absoluta na janela): V1 V2 V3 VPE I1 I2 I3 IN.
+  o.f(",\"fund\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) {
+    o.f("%s[%.6g,%.6g]", c ? "," : "", (double)w.fund[c].re, (double)w.fund[c].im);
+  }
+  o.f("]");
+  return o.end();
+}
+
+size_t wave(const pq::Window &w, const float *rows, uint32_t n, float fs, char *out, size_t capacity) {
+  uint32_t m = (uint32_t)lroundf(2 * fs / (w.freq > 1 ? w.freq : 60));  // 2 ciclos
+  if (m > n) m = n;
+  const uint32_t step = (m + kWavePoints - 1) / kWavePoints;
+  const uint32_t points = (m + step - 1) / step;
+  float peak[pq::kCh] = {0};
+  for (uint32_t i = 0; i < m; i += step) {
+    for (unsigned c = 0; c < pq::kCh; ++c) {
+      const float a = fabsf(rows[(size_t)i * pq::kCh + c]);
+      if (a > peak[c]) peak[c] = a;
+    }
+  }
+  float scale[pq::kCh];
+  for (unsigned c = 0; c < pq::kCh; ++c) scale[c] = peak[c] > 0 ? peak[c] / 32767.0f : 1e-9f;
+  Out o{out, capacity, 0, capacity > 0};
+  o.f("{\"type\":\"pq_wave\",\"seq\":%lu,\"start\":%llu,\"fs\":%.7g,\"n\":%lu", (unsigned long)w.seq,
+      (unsigned long long)w.start, (double)(fs / step), (unsigned long)points);
+  o.arr("scale", scale, pq::kCh);
+  o.f(",\"data\":\"");
+  Base64 b64{o, {0, 0, 0}};
+  for (uint32_t i = 0; i < m; i += step) {
+    for (unsigned c = 0; c < pq::kCh; ++c) {
+      const long v = lroundf(rows[(size_t)i * pq::kCh + c] / scale[c]);
+      const int16_t q = (int16_t)(v > 32767 ? 32767 : v < -32767 ? -32767 : v);
+      b64.byte((uint8_t)(q & 0xFF));  // int16 LE, amostra a amostra (8 canais intercalados)
+      b64.byte((uint8_t)((uint16_t)q >> 8));
+    }
+  }
+  b64.finish();
+  o.f("\"");
+  return o.end();
+}
+
+bool parseCommand(const char *line, Command &out) {
+  out = Command{};
+  const char *cmd = strstr(line, "\"cmd\"");
+  if (!cmd) return false;
+  cmd = strchr(cmd + 5, ':');
+  if (!cmd) return false;
+  while (*++cmd == ' ') {
+  }
+  if (strncmp(cmd, "\"info\"", 6) == 0) {
+    out.cmd = Cmd::Info;
+    return true;
+  }
+  if (strncmp(cmd, "\"wave\"", 6) == 0) {
+    const char *every = strstr(line, "\"every\"");
+    if (!every || !(every = strchr(every + 7, ':'))) return false;
+    const long v = strtol(every + 1, nullptr, 10);
+    if (v < 0 || v > 1000) return false;
+    out.cmd = Cmd::Wave;
+    out.every = (int32_t)v;
+    return true;
+  }
+  return false;
 }
 
 size_t aggregate(const pq::Aggregate &a, char *out, size_t capacity) {

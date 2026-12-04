@@ -7,8 +7,11 @@ pq_json (as linhas que saem pela USB e pela rede). A exatidão do núcleo em si 
 testada em tests/test_pq_core.py.
 """
 from pathlib import Path
+import base64
+import cmath
 import json
 import math
+import struct
 import shutil
 import subprocess
 
@@ -98,3 +101,92 @@ def test_agregacao_de_150_ciclos_sai_com_harmonicas(check):
     assert len(agg["h_v"]) == 3 and all(len(h) == 50 for h in agg["h_v"])
     assert abs(agg["h_v"][0][0] / 127 - 1) < 1e-4
     assert abs(agg["h_i"][0][0] / 50 - 1) < 1e-4
+
+
+def test_identificacao_pq_info(check):
+    info = lines(check("chain", "sec=0.1"))["pq_info"][0]
+    assert info["device"] == "PRISMA-ANALYZER" and info["protocol"] == 1
+    assert info["fs"] == FS and info["f_nominal"] == 60 and info["wiring"] == "4w"
+    assert info["channels"] == ["V1", "V2", "V3", "VPE", "I1", "I2", "I3", "IN"]
+
+
+def test_janela_traz_duracao_e_fasores_fundamentais(check):
+    w = lines(check("chain", "sec=1"))["pq_window"][-1]
+    assert w["cycles"] == 12 and abs(w["dur"] - 0.2) < 1e-4
+    v = [complex(*x) for x in w["fund"]]
+    assert abs(abs(v[0]) - 127) < 0.01
+    assert abs(math.degrees(cmath.phase(v[1] / v[0])) + 120) < 0.01     # V2 atrasada 120°
+    i = complex(*w["fund"][4])
+    assert abs(math.degrees(cmath.phase(i / v[0])) + 30) < 0.01          # I1 atrasada 30°
+
+
+def test_forma_de_onda_sob_demanda(check):
+    out = lines(check("chain", "sec=1", "wave=2"))
+    waves = out["pq_wave"]
+    assert waves and all(w["seq"] % 2 == 0 for w in waves)
+    w = waves[-1]
+    assert w["n"] <= 400 and w["fs"] == FS / 2
+    assert abs(w["n"] / w["fs"] - 2 / 60) < 2 / w["fs"]  # 2 ciclos
+    raw = base64.b64decode(w["data"])
+    assert len(raw) == w["n"] * 8 * 2
+    values = struct.unpack(f"<{w['n'] * 8}h", raw)
+    v1 = [values[k * 8] * w["scale"][0] for k in range(w["n"])]
+    i1 = [values[k * 8 + 4] * w["scale"][4] for k in range(w["n"])]
+    assert abs(max(v1) / (127 * math.sqrt(2)) - 1) < 2e-3
+    assert abs(max(i1) / (50 * math.sqrt(2)) - 1) < 2e-3
+    assert "pq_wave" not in lines(check("chain", "sec=1"))  # sem pedido, não sai
+
+
+def test_comandos_do_host(check):
+    out = check("cmd", '{"cmd":"info"}', '{"cmd": "wave", "every": 3}', '{"cmd":"wave","every":0}',
+                '{"cmd":"wave"}', '{"cmd":"apagar"}', 'lixo', '{"cmd":"wave","every":-1}').split()
+    rows = [tuple(map(int, out[k:k + 3])) for k in range(0, len(out), 3)]
+    assert rows == [(1, 1, 0), (1, 2, 3), (1, 2, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)]
+
+
+def test_app_decodifica_a_saida_do_firmware(check):
+    from prisma.core.analyzer import (AnalyzerAggregate, AnalyzerInfo, AnalyzerWave, AnalyzerWindow,
+                                      analyzer_measurement)
+    from prisma.core.protocol import StreamDecoder
+
+    text = check("chain", "sec=6.2", "wave=5")
+    lines_fw = [x for x in text.splitlines() if x.strip() and '"counters"' not in x]  # só o que o firmware manda
+    raw = "\n".join(lines_fw).encode() + b"\n"
+    messages = StreamDecoder().feed(raw)
+    errors = [m for m in messages if isinstance(m, Exception)]
+    assert not errors, errors[:3]
+    info = next(m for m in messages if isinstance(m, AnalyzerInfo))
+    assert info.fs == FS and info.wiring == "4w"
+    windows = [m for m in messages if isinstance(m, AnalyzerWindow)]
+    waves = [m for m in messages if isinstance(m, AnalyzerWave)]
+    agg = [m for m in messages if isinstance(m, AnalyzerAggregate)][1]
+    assert waves and waves[-1].values.shape[1] == 8
+    harmonics = agg.harmonic_percent(0)
+    assert len(harmonics) == 50 and abs(harmonics[0] - 100) < 1e-9 and max(harmonics[1:]) < 0.01
+
+    m = analyzer_measurement(windows[-1], harmonics)
+    assert abs(m.rms["A"] / 127 - 1) < 1e-5 and abs(m.current_rms["C"] / 50 - 1) < 1e-5
+    assert abs(abs(m.phasors["A"]) / (127 * math.sqrt(2)) - 1) < 1e-5            # fasor em valor de pico
+    assert abs(math.degrees(cmath.phase(m.current_phasors["A"] / m.phasors["A"])) + 30) < 0.01
+    assert abs(m.power["B"].power_factor - math.cos(math.radians(30))) < 1e-5
+    assert m.power["A"].reactive_fundamental_var > 0                               # indutivo
+
+
+def test_app_aceita_a_linha_de_estado_do_firmware():
+    from prisma.core.protocol import HardwareStatus, parse_message
+
+    line = ('{"type":"status","source":"PRISMA-ANALYZER","message":"ADC OK","uptime_s":12,"fs":16000,'
+            '"adc":{"adc_id_i":9220,"adc_id_v":9220,"spi_hz_i":16000000,"spi_hz_v":8000000,"crc_err_i":0,'
+            '"crc_err_v":0,"v_not_ready":0,"overrange":0,"drdy_missed":0,"drdy_timeouts":0,"acq_max_us":41,'
+            '"ring":8192,"ring_high":310,"ring_overflow":0,"proc_max_us":21000,"windows":60,"flagged_windows":1,'
+            '"synced":1,"psram":1,"out_drop_lines":0,"usb_drop_bytes":0,"tcp_drop_bytes":0,"heap_free":180000}}')
+    status = parse_message(line)
+    assert isinstance(status, HardwareStatus) and status.message == "ADC OK"
+    assert status.adc["proc_max_us"] == 21000 and status.adc["synced"] == 1
+
+
+def test_comandos_do_app_sao_os_que_o_firmware_entende(check):
+    from prisma.core.analyzer import command
+
+    out = check("cmd", command("info").decode().strip(), command("wave", every=2).decode().strip()).split()
+    assert out == ["1", "1", "0", "1", "2", "2"]

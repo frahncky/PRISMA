@@ -1,0 +1,114 @@
+# PRISMA ANALYZER · Protocolo (versão 1)
+
+O PRISMA ANALYZER mede no próprio aparelho, pelo método da IEC 61000-4-30 classe S ([especificação](especificacao-metrologica.md)). Para o host ele manda **grandezas físicas já calibradas**: V, A, W, var, VA, Hz e %. O host (app PRISMA, Raspberry, outro sistema) não recalcula nada. Ele exibe, registra e acumula.
+
+## Transporte
+
+- **USB CDC** (115200 nominal; a USB nativa ignora a taxa) ou **TCP 3333** (`prisma.local` por mDNS). As mensagens são as mesmas nos dois.
+- **Linhas JSON:** ASCII, uma mensagem por linha, terminada em `\r\n`, com no máximo 8 KB. O aparelho só manda linhas inteiras.
+- **Integridade:** não há CRC na linha. A USB e o TCP já detectam erro, e uma linha truncada falha no parser JSON e é descartada. As falhas da **medição** vêm nas marcas (`flags`) de cada resultado.
+- **Tempo:** `start` conta amostras desde a partida do aparelho (`fs` em `pq_info`). O horário UTC entra quando o relógio for sincronizado (pendente).
+
+## Aparelho → host
+
+### `pq_info`: identificação
+
+Sai na partida e em resposta ao comando `info`.
+
+```json
+{"type":"pq_info","device":"PRISMA-ANALYZER","protocol":1,"firmware":"0.2.0",
+ "method":"IEC 61000-4-30 classe S","fs":16000,"f_nominal":60,"udin":127,"wiring":"4w",
+ "pga_v":1,"pga_i":1,"channels":["V1","V2","V3","VPE","I1","I2","I3","IN"]}
+```
+
+- `wiring`: `1p` (monofásico), `3w` (trifásico 3 fios) ou `4w` (trifásico 4 fios).
+- `udin`: tensão declarada, base dos eventos: fase–N, ou fase–fase em 3 fios.
+
+### `pq_window`: janela base (10 ciclos em 50 Hz, 12 em 60 Hz, ~200 ms)
+
+```json
+{"type":"pq_window","seq":41,"start":131200,"n":3200,"dur":0.2,"cycles":12,"flags":0,"hz":60.0002,
+ "v":[127,127,127,0.5],"i":[50,50,50,0.1],"vll":[219.97,219.97,219.97],
+ "thd_v":[2.5,2.4,2.6],"thd_i":[8.1,8,8.2],"p":[5499.3,5499.2,5499.3],"q1":[3175,3175,3175],
+ "s":[6350,6350,6350],"u2":0.05,"u0":0.02,"fund":[[127,0],[-63.5,-110],[...],...]}
+```
+
+| Campo | Significado |
+|---|---|
+| `seq` | Número da janela. Um salto indica janela perdida na saída. |
+| `start`, `n` | Primeira amostra e amostras da janela. As janelas são contíguas: a próxima começa em `start + n`. |
+| `dur`, `cycles`, `hz` | Duração exata em segundos (de cruzamento a cruzamento), ciclos e frequência da janela. |
+| `v` | RMS de V1, V2, V3 (fase–N) e PE–N. |
+| `i` | RMS de I1, I2, I3 e IN. |
+| `vll` | RMS de V12, V23 e V31. |
+| `thd_v`, `thd_i` | THD por subgrupos, 2ª a 50ª, em % da fundamental, por fase. |
+| `p`, `q1`, `s` | Por fase: potência ativa (W), reativa da fundamental (var; positiva = indutiva) e aparente (VA = Vrms·Irms). |
+| `u2`, `u0` | Desequilíbrio de sequência negativa e zero (%). |
+| `fund` | Fundamental [re, im] em RMS, com fase absoluta na janela, dos 8 canais na ordem de `channels`. Só os ângulos relativos têm sentido. |
+
+### `pq_agg`: agregações
+
+Saem a cada 150/180 ciclos (3 s), na fronteira de 10 min e na de 2 h. Trazem os mesmos campos de `pq_window`, agregados pela raiz da média dos quadrados (P, Q e S pela média), mais:
+
+| Campo | Significado |
+|---|---|
+| `level` | `150c`, `10min` ou `2h` |
+| `start`, `samples`, `count` | Primeira amostra, amostras e janelas agregadas (`count` de `2h` = intervalos de 10 min) |
+| `h_v`, `h_i` | Harmônicas 1ª a 50ª (RMS, subgrupos) de V1–V3 e I1–I3: 3 listas de 50 valores |
+
+### `pq_event`: afundamento, elevação, interrupção
+
+Sai quando o evento termina. O método é Urms(1/2) com a regra polifásica e histerese.
+
+```json
+{"type":"pq_event","kind":"dip","channel":0,"start":8112,"duration_ms":108.4,"extreme_pct":49.96}
+```
+
+- `kind`: `dip`, `swell` ou `interruption`.
+- `extreme_pct`: residual (dip, interruption) ou máximo (swell), em % de `udin`.
+- `channel`: canal do valor extremo (0 = V1, ou V12 em 3 fios).
+
+### `pq_freq`: frequência de 10 s
+
+```json
+{"type":"pq_freq","start":160000,"hz":59.873,"cycles":598,"flags":0}
+```
+
+### `pq_wave`: forma de onda (sob demanda)
+
+São os 2 primeiros ciclos de uma janela, a partir do cruzamento de V1. Os 8 canais são decimados até no máximo 400 pontos e quantizados em int16 com escala própria por canal.
+
+```json
+{"type":"pq_wave","seq":40,"start":128000,"fs":8000,"n":267,"scale":[0.0055,...],"data":"<base64>"}
+```
+
+`data` é base64 de `n × 8` int16 little-endian, amostra a amostra (V1 V2 V3 VPE I1 I2 I3 IN). O valor físico é `int16 × scale[canal]`.
+
+### `status`: diagnóstico (a cada 5 s)
+
+Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s).
+
+### Marcas (`flags`)
+
+| Bit | Valor | Significado |
+|---|---|---|
+| 0 | 1 | Sem sincronismo: sem tensão na referência, janela de duração nominal |
+| 1 | 2 | Houve afundamento, elevação ou interrupção (IEC 61000-4-30 §4.7) |
+| 2 | 4 | Falha de aquisição: CRC errado, ADC de tensão fora de sincronismo, DRDY ou amostra perdida |
+| 3 | 8 | Saturação: alguma amostra ≥ 98 % do fundo de escala |
+| 4 | 16 | Intervalo parcial: agregação ou frequência que não cobriu o intervalo inteiro |
+
+**Valor marcado não é valor válido para relatório de conformidade.** O host deve mostrar a marca e não deve misturar valores marcados com os demais em estatísticas de conformidade.
+
+## Host → aparelho
+
+São linhas JSON terminadas em `\n`, com no máximo 127 caracteres. O aparelho ignora comandos desconhecidos.
+
+| Comando | Efeito |
+|---|---|
+| `{"cmd":"info"}` | Reenvia `pq_info` |
+| `{"cmd":"wave","every":N}` | `pq_wave` a cada N janelas (0 desliga; até 1000). O app pede `every: 2` ao conectar. |
+
+## Versões
+
+`protocol` em `pq_info` sobe quando um campo muda de significado ou some. Campos novos podem aparecer sem mudar a versão, e o host deve ignorar o que não conhece.

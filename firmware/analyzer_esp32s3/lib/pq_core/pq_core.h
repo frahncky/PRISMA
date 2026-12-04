@@ -120,6 +120,9 @@ class Listener {
  public:
   virtual ~Listener() {}
   virtual void onWindow(const Window &) {}
+  // Amostras da janela (n linhas de kCh valores físicos, a 1ª começa no cruzamento
+  // ascendente da referência), chamado logo antes de onWindow. Para osciloscópio.
+  virtual void onSamples(const Window &, const float * /*rows*/, uint32_t /*n*/) {}
   virtual void onEvent(const Event &) {}
   virtual void onFrequency(const Frequency &) {}
   virtual void onAggregate(const Aggregate &) {}

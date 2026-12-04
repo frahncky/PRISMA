@@ -449,7 +449,10 @@ void Engine::processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tSt
     }
   }
 
-  if (out_) out_->onWindow(w);
+  if (out_) {
+    out_->onSamples(w, buf_, n);
+    out_->onWindow(w);
+  }
   aggregate(w);
 }
 

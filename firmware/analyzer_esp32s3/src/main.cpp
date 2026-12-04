@@ -107,6 +107,10 @@
 #define ANALYZER_I_DELAY_US 0.0f  // atraso de fase do sensor de corrente (calibração)
 #endif
 
+#ifndef ANALYZER_FIRMWARE
+#define ANALYZER_FIRMWARE "0.2.0"
+#endif
+
 // ---------- rede (opcional, com include/secrets.h) ----------
 #ifndef PRISMA_TCP_PORT
 #define PRISMA_TCP_PORT 3333
@@ -149,6 +153,7 @@ bool adcOk = false, psram = false, memoryOk = false;
 // Processamento → saída.
 StreamBufferHandle_t outStream = nullptr;
 std::atomic<uint32_t> procMaxUs{0}, outDropLines{0}, windows{0}, flaggedWindows{0};
+std::atomic<int32_t> waveEvery{0};  // forma de onda a cada N janelas (comando "wave")
 pq::Engine engine;
 float fs = 16000;
 
@@ -278,10 +283,14 @@ void acquisition(void *) {
 // Resultados do núcleo → linhas JSON no stream buffer (uma linha inteira ou nada).
 class Output : public pq::Listener {
  public:
+  void onSamples(const pq::Window &w, const float *rows, uint32_t n) override {
+    const int32_t every = waveEvery.load(std::memory_order_relaxed);
+    if (every > 0 && w.seq % static_cast<uint32_t>(every) == 0) send(pqjson::wave(w, rows, n, fs, line_, sizeof line_));
+  }
   void onWindow(const pq::Window &w) override {
     ++windows;
     if (w.flags) ++flaggedWindows;
-    send(pqjson::window(w, line_, sizeof line_));
+    send(pqjson::window(w, fs, line_, sizeof line_));
   }
   void onAggregate(const pq::Aggregate &a) override { send(pqjson::aggregate(a, line_, sizeof line_)); }
   void onEvent(const pq::Event &e) override { send(pqjson::event(e, fs, line_, sizeof line_)); }
@@ -348,6 +357,40 @@ void writeOut(const uint8_t *data, size_t len) {
 #endif
 }
 
+void sendInfo() {
+  static char line[512];
+  pqjson::Info i{ANALYZER_FIRMWARE, fs, ANALYZER_F_NOMINAL, ANALYZER_UDIN,
+                 ANALYZER_WIRING == 1   ? pq::Wiring::OnePhase
+                 : ANALYZER_WIRING == 3 ? pq::Wiring::ThreePhase3W
+                                        : pq::Wiring::ThreePhase4W,
+                 ANALYZER_PGA_V, ANALYZER_PGA_I};
+  const size_t n = pqjson::info(i, line, sizeof line);
+  if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
+}
+
+// Comandos do host: uma linha JSON por comando, pela USB ou pelo TCP.
+struct LineIn {
+  char buf[128];
+  size_t len = 0;
+  void feed(int c) {
+    if (c == 0x0A || c == 0x0D) {
+      if (len) {
+        buf[len] = 0;
+        pqjson::Command cmd;
+        if (pqjson::parseCommand(buf, cmd)) {
+          if (cmd.cmd == pqjson::Cmd::Info) sendInfo();
+          if (cmd.cmd == pqjson::Cmd::Wave) waveEvery.store(cmd.every, std::memory_order_relaxed);
+        }
+      }
+      len = 0;
+    } else if (len < sizeof buf - 1) {
+      buf[len++] = static_cast<char>(c);
+    } else {
+      len = 0;  // linha longa demais: descarta
+    }
+  }
+};
+LineIn usbIn, tcpIn;
 void serviceNetwork() {
 #if ANALYZER_WIFI
   if (WiFi.status() != WL_CONNECTED) return;
@@ -363,8 +406,7 @@ void serviceNetwork() {
     tcpClient = incoming;
     tcpClient.setNoDelay(true);
   }
-  // Comandos do host chegam com o protocolo do ANALYZER (pendente); por ora, descarta.
-  for (int budget = 256; budget-- && tcpClient && tcpClient.available();) tcpClient.read();
+  for (int budget = 256; budget-- && tcpClient && tcpClient.available();) tcpIn.feed(tcpClient.read());
 #endif
 }
 
@@ -377,7 +419,7 @@ void sendStatus() {
       "\"adc\":{\"adc_id_i\":%u,\"adc_id_v\":%u,\"spi_hz_i\":%lu,\"spi_hz_v\":%lu,\"crc_err_i\":%lu,"
       "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
-      "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%s,\"psram\":%s,\"out_drop_lines\":%lu,"
+      "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
       "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu}}\r\n",
       !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
       static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
@@ -388,8 +430,8 @@ void sendStatus() {
       static_cast<unsigned long>(acqMax), static_cast<unsigned long>(ring.capacity()),
       static_cast<unsigned long>(ring.highWater()), static_cast<unsigned long>(ringOverflow.load()),
       static_cast<unsigned long>(procMax), static_cast<unsigned long>(windows.load()),
-      static_cast<unsigned long>(flaggedWindows.load()), engine.synced() ? "true" : "false",
-      psram ? "true" : "false", static_cast<unsigned long>(outDropLines.load()),
+      static_cast<unsigned long>(flaggedWindows.load()), engine.synced() ? 1 : 0, psram ? 1 : 0,
+      static_cast<unsigned long>(outDropLines.load()),
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
       static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
@@ -403,6 +445,8 @@ void *allocate(size_t bytes) {
   }
   return heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
+
+
 
 uint32_t lastStatus = 0;
 
@@ -452,11 +496,12 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.begin(PRISMA_WIFI_SSID, PRISMA_WIFI_PASSWORD);
 #endif
+  sendInfo();
   sendStatus();
 }
 
 void loop() {
-  while (Serial.available()) Serial.read();  // comandos: protocolo do ANALYZER (pendente)
+  for (int budget = 256; budget-- && Serial.available();) usbIn.feed(Serial.read());
   serviceNetwork();
   // Só linhas inteiras saem daqui, para a linha de estado nunca cair no meio de outra.
   static uint8_t pending[pqjson::kMaxLine + 2048];

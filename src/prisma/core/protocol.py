@@ -67,10 +67,14 @@ def parse_burst(payload: dict) -> SampleBlock:
     return SampleBlock(seq, fs, tuple(channels), samples, int(_number(mask, "adc_timeout_mask")))
 
 
-def parse_message(line: bytes | str) -> Sample | HardwareStatus | SampleBlock:
+def parse_message(line: bytes | str):
+    """Uma linha JSON: amostra, status, rajada ou mensagem ``pq_*`` do PRISMA ANALYZER."""
     payload = json.loads(line)
     if isinstance(payload, dict) and payload.get("type") == "burst":
         return parse_burst(payload)
+    if isinstance(payload, dict) and str(payload.get("type", "")).startswith("pq_"):
+        from .analyzer import parse_analyzer  # PRISMA ANALYZER (import tardio: analyzer usa measurement)
+        return parse_analyzer(payload)
     if not isinstance(payload, dict) or payload.get("type") != "status":
         return parse_sample(line)
     digital = []

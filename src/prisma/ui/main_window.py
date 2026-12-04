@@ -22,6 +22,8 @@ from prisma import __version__
 from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIMIT_UNBALANCE_PERCENT, MeterStats, SignalBuffer, analyze,
                                      sequence_components, three_phase, with_wiring, WIRINGS, WIRING_LABELS)
 from prisma.core.protocol import CMD_INFO, Sample
+from prisma.core.analyzer import (AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerInfo, AnalyzerWave,
+                                  AnalyzerWindow, analyzer_measurement, command as analyzer_command, flag_text)
 from prisma.core.recording import CsvRecorder
 from prisma.core.link import link_label, network_url
 from prisma.core.serial_reader import SerialReader
@@ -110,6 +112,16 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._summary_t: float | None = None      # base de tempo da energia: soma das janelas
         self._last_summary_seq: int | None = None
         self.summaries_lost = 0
+        # PRISMA ANALYZER: o aparelho mede (IEC 61000-4-30 classe S) e o app exibe.
+        self.analyzer_info: AnalyzerInfo | None = None
+        self.analyzer_window: AnalyzerWindow | None = None
+        self.analyzer_frequency: AnalyzerFrequency | None = None
+        self.analyzer_harmonics: list[float] = []  # % da fundamental de V1, da última agregação de 150/180 ciclos
+        self.analyzer_events: list[AnalyzerEvent] = []
+        self._analyzer_clock: float | None = None  # relógio do PC na chegada da última janela
+        self._analyzer_t: float | None = None      # base de tempo da energia: soma das durações das janelas
+        self._analyzer_seq: int | None = None
+        self._analyzer_asked = False
         self.energy = self.stats.energy
         self.reader: SerialReader | None = None
         self.kiosk = False
@@ -702,8 +714,10 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.reader.block_received.connect(lambda block: self._on_block(block) if self.reader is reader else None)
         self.reader.summary_received.connect(lambda summary: self._on_summary(summary) if self.reader is reader else None)
         self.reader.reply_received.connect(lambda reply: self._on_command_reply(reply) if self.reader is reader else None)
+        self.reader.analyzer_received.connect(lambda item: self._on_analyzer(item) if self.reader is reader else None)
         self._pending_commands.clear()
         self._board_info_asked = False
+        self._analyzer_asked = False
         self.board_info = None
         self.reader.message.connect(self._log)
         self.reader.disconnected.connect(lambda: self._on_disconnected() if self.reader is reader else None)
@@ -874,6 +888,83 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 self._log(f"Dados da placa recebidos: frequência em Automática (40–70 Hz). Calibração ativa: "
                           f"{self.calibration.name}.")
 
+    def _analyzer_fresh(self) -> bool:
+        """Chegou janela do PRISMA ANALYZER há pouco: as grandezas vêm do aparelho."""
+        return self._analyzer_clock is not None and self._clock() - self._analyzer_clock < 3.0
+
+    def _on_analyzer(self, item) -> None:
+        """Mensagem do PRISMA ANALYZER: o aparelho já mediu, o app exibe e acumula."""
+        self._mark_data()
+        if not self._analyzer_asked and self.reader is not None:
+            self.reader.send(analyzer_command("info"))
+            self.reader.send(analyzer_command("wave", every=2))  # osciloscópio: 2 ciclos a cada 2 janelas
+            self._analyzer_asked = True
+        if self.raw_counts:  # valores físicos, já calibrados no aparelho
+            self.raw_counts = False
+            self._apply_units()
+        if isinstance(item, AnalyzerInfo):
+            if item != self.analyzer_info:
+                self._log(f"PRISMA ANALYZER · firmware {item.firmware} · {item.fs:.0f} amostras/s · "
+                          f"{item.f_nominal:.0f} Hz · Udin {item.udin:g} V · ligação {item.wiring} · "
+                          f"medição no aparelho (IEC 61000-4-30 classe S).")
+            self.analyzer_info = item
+        elif isinstance(item, AnalyzerWindow):
+            self._on_analyzer_window(item)
+        elif isinstance(item, AnalyzerAggregate):
+            if item.level == "150c":
+                self.analyzer_harmonics = item.harmonic_percent(0)
+            else:
+                flags = f" · {flag_text(item.flags)}" if item.flags else ""
+                self._log(f"Agregação {item.level}: V {item.v[0]:.2f}/{item.v[1]:.2f}/{item.v[2]:.2f} V · "
+                          f"THD {item.thd_v[0]:.2f} % · u2 {item.u2:.2f} %{flags}")
+        elif isinstance(item, AnalyzerEvent):
+            self.analyzer_events.append(item)
+            del self.analyzer_events[:-500]
+            self._log(item.describe())
+        elif isinstance(item, AnalyzerFrequency):
+            self.analyzer_frequency = item
+        elif isinstance(item, AnalyzerWave):
+            # Cada forma de onda começa no cruzamento de V1: o osciloscópio mostra a última.
+            self.buffer.clear()
+            for k, row in enumerate(item.values):
+                self.buffer.add(Sample(k / item.fs, *map(float, row[:3]), *map(float, row[4:7])))
+
+    def _on_analyzer_window(self, window: AnalyzerWindow) -> None:
+        if self._analyzer_seq is not None and window.seq > self._analyzer_seq + 1:
+            self.summaries_lost += window.seq - self._analyzer_seq - 1
+        self._analyzer_seq = window.seq
+        self.analyzer_window = window
+        self._analyzer_clock = self._clock()
+        if self._analyzer_t is None:
+            self._analyzer_t = self._analyzer_clock
+        self._analyzer_t += window.duration_s
+        result = with_wiring(analyzer_measurement(window, self.analyzer_harmonics), self.wiring)
+        self.stats.update(self._analyzer_t, result)
+        values = " · ".join(f"V{p.lower()} {result.rms[p]:.2f} V" for p in result.phases)
+        values += " · " + " · ".join(f"I{p.lower()} {result.current_rms[p]:.3f} A" for p in result.phases)
+        problems = [flag_text(window.flags)] if window.flags else []
+        if self.summaries_lost:
+            problems.append(f"{self.summaries_lost} janela(s) perdida(s)")
+        self.continuous_label.setText(
+            f"<b>PRISMA ANALYZER</b> · janela {window.seq}: {window.cycles} ciclos ({window.duration_s:.4f} s) · "
+            f"f = {window.frequency_hz:.3f} Hz · RMS {values}"
+            + (f" · <span style='color:{theme.WARNING}'>⚠ {', '.join(problems)}</span>" if problems else ""))
+
+    def _draw_analyzer(self) -> None:
+        """Osciloscópio com a última forma de onda e as grandezas medidas pelo aparelho."""
+        t, values = self.buffer.arrays(duration_s=1.0)
+        used = WIRINGS[self.wiring]
+        if t.size:
+            x = t - t[0]
+            self.wave.setXRange(0.0, float(x[-1]), padding=0)
+        for i, phase in enumerate(("A", "B", "C")):
+            if t.size and phase in used:
+                self.curves[phase].setData(x, values[:, i])
+            else:
+                self.curves[phase].setData([], [])
+        result = with_wiring(analyzer_measurement(self.analyzer_window, self.analyzer_harmonics), self.wiring)
+        self._show_result(result, self._analyzer_t - self.analyzer_window.duration_s, self._analyzer_t)
+
     def _on_block(self, block) -> None:
         """Rajada de taxa fixa: um reinício do firmware (seq menor) recomeça o buffer."""
         self._enter_raw_mode()
@@ -929,6 +1020,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.hardware_view.setPlainText("Demonstração: nenhum estado físico recebido.")
         self.last_summary = None
         self._summary_clock = None
+        self._analyzer_clock = None
         self.demo_index = 0
         self._set_link_status("Serial desconectada", theme.SUBTLE)
         self._connect_button(False)
@@ -980,6 +1072,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
     def _draw_signals(self) -> None:
         if self.paused:
+            return
+        if self._analyzer_fresh():
+            self._draw_analyzer()
             return
         t, values = self.buffer.arrays(duration_s=0.25)
         if t.size < 12:
@@ -1039,8 +1134,20 @@ class MainWindow(FeaturesMixin, QMainWindow):
             else:
                 self.details.setText(f"Análise indisponível: {exc}")
             return
+        self._show_result(result, float(t[0]), float(t[-1]))
+
+    def _show_result(self, result, t_start: float, t_end: float) -> None:
+        """Fasores, harmônicas, medidor, potências, sequência e energia de uma medição."""
         self._last_frequency = result.frequency_hz
-        if self._summary_fresh() and self.last_summary.synced:
+        if self._analyzer_fresh():
+            f = self.analyzer_frequency
+            if f is not None and not f.flags & 0x01:
+                self.frequency_label.setText(f"{f.hz:.3f} Hz")
+                self.frequency_hint.setText("IEC 61000-4-30 · 10 s")
+            else:
+                self.frequency_label.setText(f"{result.frequency_hz:.3f} Hz")
+                self.frequency_hint.setText("janela de 10/12 ciclos")
+        elif self._summary_fresh() and self.last_summary.synced:
             self.frequency_label.setText(f"{self.last_summary.frequency_hz:.3f} Hz")
             self.frequency_hint.setText("medição contínua · janela de ~1 s")
         else:
@@ -1107,7 +1214,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self.harmonics.setYRange(0, 5, padding=0)
             self.thd_hint.setText("THD indisponível (taxa insuficiente)")
         self.meter.show_result(result, rotation, self._pin_volts())
-        self._show_energy(result, float(t[-1]))
+        self._show_energy(result, t_end)
         self.power_view.clearContents()
         for row, (phase, power) in enumerate((p, x) for p, x in result.power.items() if p in result.phases):
             cells = [phase, f"{result.current_rms[phase]:.3f}", f"{power.active_w:.3f}",
@@ -1135,7 +1242,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.record_trend(result)
         self.last_analysis = (result, self.mode,
             json.dumps({"name": self.calibration.name, "channels": self.calibration.channels}, ensure_ascii=False),
-            float(t[0]), float(t[-1]))
+            t_start, t_end)
 
     def _show_energy(self, result, t_end: float) -> None:
         """Acumula energia, demanda e tendência pelo relógio do computador.
@@ -1146,7 +1253,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         de novo, e uma serial parada não acumula valor antigo.
         """
         # Com resumos da placa a energia já vem deles (_on_summary), sem lacunas.
-        if t_end != self._energy_sample_t and not self._summary_fresh():
+        if t_end != self._energy_sample_t and not self._summary_fresh() and not self._analyzer_fresh():
             self._energy_sample_t = t_end
             self.stats.update(self._clock(), result)
         if not result.power:
@@ -1165,6 +1272,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._energy_sample_t = None
         self._summary_t = None
         self._last_summary_seq = None
+        self._analyzer_t = None
+        self._analyzer_seq = None
         self.summaries_lost = 0
         if hasattr(self, "energy_label"):
             self.energy_label.setText("0 Wh")
