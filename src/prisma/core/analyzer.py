@@ -186,8 +186,38 @@ class AnalyzerAck:
     error: str = ""
 
 
+SENSOR_STATES = ("empty", "short", "foreign", "invalid", "identified", "bus_error")
+SENSOR_TYPES = ("ct_voltage", "ct_current", "rogowski", "rogowski_integrated")
+
+
+@dataclass(frozen=True)
+class AnalyzerSensor:
+    """Identificação do sensor de corrente de um conector (``pq_sensor``, placa rev B)."""
+    port: int                 # 0..3 = I1, I2, I3, IN
+    channel: int              # 4..7
+    state: str                # SENSOR_STATES
+    rom: str = ""             # ROM 1-Wire (16 dígitos hex): número de série eletrônico
+    why: str = ""             # motivo, quando não identificado
+    sensor: str = ""          # SENSOR_TYPES (só identificado)
+    model: str = ""
+    cert: str = ""
+    cal_utc: int = 0
+    ratio: float = 0.0
+    delay_us: float = 0.0
+    f_ref: int = 0
+    i_nom: float = 0.0
+    i_max: float = 0.0
+    class_pct: float = 0.0
+    pga: int = 0
+    points: int = 0
+
+    @property
+    def identified(self) -> bool:
+        return self.state == "identified"
+
+
 ANALYZER_TYPES = (AnalyzerInfo, AnalyzerWindow, AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerWave,
-                  AnalyzerConfig, AnalyzerAck)
+                  AnalyzerConfig, AnalyzerAck, AnalyzerSensor)
 
 
 def _num(payload: dict, key: str) -> float:
@@ -319,6 +349,25 @@ def parse_analyzer(payload: dict):
                               _flags(payload, "rogowski"), _flags(payload, "cal_rogowski"))
     if kind == "pq_ack":
         return AnalyzerAck(_text(payload, "cmd", 16), bool(_int(payload, "ok", 0, 1)), _text(payload, "error", 80))
+    if kind == "pq_sensor":
+        state = payload.get("state")
+        if state not in SENSOR_STATES:
+            raise ValueError("pq_sensor: estado desconhecido")
+        rom = _text(payload, "rom", 16)
+        if rom and (len(rom) != 16 or any(c not in "0123456789ABCDEF" for c in rom)):
+            raise ValueError("pq_sensor: 'rom' deve ter 16 dígitos hex")
+        base = dict(port=_int(payload, "port", 0, 3), channel=_int(payload, "ch", 4, 7), state=state, rom=rom,
+                    why=_text(payload, "why", 60))
+        if state != "identified":
+            return AnalyzerSensor(**base)
+        if payload.get("sensor") not in SENSOR_TYPES:
+            raise ValueError("pq_sensor: tipo de sensor desconhecido")
+        return AnalyzerSensor(**base, sensor=payload["sensor"], model=_text(payload, "model", 16),
+                              cert=_text(payload, "cert", 16), cal_utc=_int(payload, "cal_utc", 0, 2 ** 32 - 1),
+                              ratio=_num(payload, "ratio"), delay_us=_num(payload, "delay_us"),
+                              f_ref=_int(payload, "f_ref", 50, 60), i_nom=_num(payload, "i_nom"),
+                              i_max=_num(payload, "i_max"), class_pct=_num(payload, "class"),
+                              pga=_int(payload, "pga", 1, 128), points=_int(payload, "points", 0, 8))
     raise ValueError(f"Mensagem do ANALYZER desconhecida: {kind}")
 
 
@@ -417,5 +466,5 @@ def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] |
 
 
 __all__ = ["ANALYZER_TYPES", "AnalyzerAck", "AnalyzerAggregate", "AnalyzerConfig", "AnalyzerEvent",
-           "AnalyzerFrequency", "AnalyzerInfo", "AnalyzerWave", "AnalyzerWindow", "CHANNELS", "CalibrationProposal",
+           "AnalyzerFrequency", "AnalyzerInfo", "AnalyzerSensor", "AnalyzerWave", "AnalyzerWindow", "CHANNELS", "CalibrationProposal",
            "PROTOCOL", "analyzer_measurement", "command", "flag_text", "parse_analyzer", "propose_calibration"]

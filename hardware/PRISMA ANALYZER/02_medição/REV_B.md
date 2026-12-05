@@ -128,7 +128,7 @@ Registro gravado no sensor (128 bytes, little-endian, versão 1):
 - **Firmware:** `lib/analyzer_acq/sensor_id` faz a leitura, a validação e a escrita do registro. Também calcula a escala nominal do canal e a correção de razão por corrente, interpolada entre os pontos.
 - **App:** `prisma.core.sensor_record` grava o registro a partir do certificado.
 - **Testes cruzados:** o registro gravado pelo app é lido pelo firmware e recodificado igual, byte a byte.
-- **Falta:** o driver DS2484/TMUX1108/PCA9536, que depende da placa rev B.
+- **Driver:** `lib/analyzer_acq/sensor_link` (firmware 0.6, `ANALYZER_SENSOR_ID=1`): varredura de um conector a cada 500 ms, troca de sensor confirmada em duas leituras, linha `pq_sensor` e gravação do registro com conferência. Testado no PC contra o barramento simulado; falta a placa.
 
 Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nesse caso:
 - o canal usa a calibração do aparelho;
@@ -187,7 +187,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
    - quadro de 10 palavras;
    - dois hosts SPI com transação simultânea;
    - canais 4–7 de cada ADC num bloco de diagnóstico, fora do anel principal.
-2. Novo `sensor_id`: varredura 1-Wire na partida e a cada 2 s, leitura e validação do registro, evento quando o sensor é trocado.
+2. ~~Novo `sensor_id`: varredura 1-Wire na partida e a cada 2 s, leitura e validação do registro, evento quando o sensor é trocado.~~ Feito no firmware 0.6 (`sensor_link`, linha `pq_sensor`); falta a bancada.
 3. Calibração v3:
    - `r_cal` de cada referência;
    - temperatura da calibração;

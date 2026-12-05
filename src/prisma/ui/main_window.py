@@ -24,7 +24,7 @@ from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIM
                                      sequence_components, three_phase, with_wiring, WIRINGS, WIRING_LABELS)
 from prisma.core.protocol import CMD_INFO, Sample
 from prisma.core.analyzer import (GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
-                                  AnalyzerFrequency, AnalyzerInfo, AnalyzerWave, AnalyzerWindow,
+                                  AnalyzerFrequency, AnalyzerInfo, AnalyzerSensor, AnalyzerWave, AnalyzerWindow,
                                   analyzer_measurement, command as analyzer_command, flag_text)
 from prisma.core.analyzer_diagnostics import AnalyzerDiagnostics
 from prisma.core.recording import CsvRecorder
@@ -960,6 +960,14 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 self._log(f"O aparelho recusou o comando {item.cmd or '(inválido)'}: {item.error}")
             elif item.cmd == "save":
                 self._log("Calibração gravada no aparelho.")
+        elif isinstance(item, AnalyzerSensor):
+            name = ("I1", "I2", "I3", "IN")[item.port]
+            states = {"empty": "sem sensor identificável", "short": "pino de identificação em curto",
+                      "foreign": f"dispositivo desconhecido ({item.why})",
+                      "invalid": f"registro inválido ({item.why})", "bus_error": f"falha no barramento ({item.why})"}
+            self._log(f"Sensor {name}: {item.model} · {item.sensor} · classe {item.class_pct:g} % · "
+                      f"{item.i_nom:g} A · certificado {item.cert or '—'} · ROM {item.rom}" if item.identified
+                      else f"Sensor {name}: {states.get(item.state, item.state)}.")
         if isinstance(item, (AnalyzerInfo, AnalyzerConfig, AnalyzerWindow)):
             self._report_diagnosis()
         if isinstance(item, AnalyzerWave):

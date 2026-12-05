@@ -12,10 +12,12 @@
 //   status     diagnóstico (a cada 5 s)
 //   pq_config  calibração e configuração de medição (comando "config" e depois de mudar)
 //   pq_ack     resposta a um comando que muda o aparelho
+//   pq_sensor  identificação do sensor de corrente de um conector (rev B: na troca e no comando "sensors")
 // Host → aparelho (uma linha JSON por comando, até 127 caracteres):
 //   {"cmd":"info"}                     reenvia pq_info
 //   {"cmd":"wave","every":N}           forma de onda a cada N janelas (0 desliga)
 //   {"cmd":"config"}                   manda pq_config
+//   {"cmd":"sensors"}                  manda pq_sensor dos 4 conectores (rev B)
 // Só pela USB (mudam o aparelho; pela rede o firmware responde pq_ack com erro):
 //   {"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D,"pga":G}   canal C (0..7), qualquer subconjunto
 //   {"cmd":"set","ch":C,"rogowski":1}  corrente C (4..7) vem de bobina de Rogowski (0 = TC)
@@ -29,6 +31,7 @@
 
 #include "analyzer_cal.h"
 #include "pq_core.h"
+#include "sensor_link.h"
 
 namespace pqjson {
 
@@ -56,11 +59,13 @@ size_t frequency(const pq::Frequency &f, char *out, size_t capacity, double utcM
 // saved: os valores em uso são os gravados na flash.
 size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity);
 size_t ack(const char *cmd, const char *error, char *out, size_t capacity);  // error nullptr = ok
+// Estado do conector port (0..3) de I1, I2, I3, IN.
+size_t sensorPort(unsigned port, const sensor::Port &p, char *out, size_t capacity);
 // Os 2 primeiros ciclos da janela (ou menos, se a janela for curta), decimados até
 // kWavePoints, como int16 por canal com escala própria, em base64.
 size_t wave(const pq::Window &w, const float *rows, uint32_t n, float fs, char *out, size_t capacity);
 
-enum class Cmd : uint8_t { None, Info, Wave, Config, Set, Save, Defaults, Time };
+enum class Cmd : uint8_t { None, Info, Wave, Config, Set, Save, Defaults, Time, Sensors };
 struct Command {
   Cmd cmd = Cmd::None;
   int32_t every = 0;

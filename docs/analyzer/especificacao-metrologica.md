@@ -153,7 +153,7 @@ Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV
 - [x] Janelas 10/12 ciclos exatas, harmônicas IEC 61000-4-7, eventos Urms(1/2), frequência de 10 s, agregação com marcas (`lib/pq_core`, testado no PC e ligado ao `main.cpp`; falta medir o tempo no ESP32-S3).
 - [x] Coeficientes de calibração no aparelho: escala, offset e atraso por canal, Udin, f nominal e ligação na flash, com CRC, limites e identificação; alteração só pela USB; assistente no app (testado no PC; falta bancada).
 - [x] Autodiagnóstico da §7 no que não depende de hardware novo: calibração, relógio, aquisição, saturação e ligação.
-- [ ] Coeficientes do sensor de corrente pela identificação no conector; deriva pela referência interna e temperatura (rev B: quadro de 10 palavras, dois SPI, calibração v3; ver REV_B.md).
+- [ ] Coeficientes do sensor de corrente pela identificação no conector; deriva pela referência interna e temperatura (rev B: quadro de 10 palavras, dois SPI, calibração v3; ver REV_B.md). **Pronto:** leitura e gravação da EEPROM do sensor pelo I2C, com a linha `pq_sensor` (firmware 0.6, testado no PC).
 - [x] Integrador digital para Rogowski passivo por canal (vale também na rev A): trapézio + passa-altas de 0,5 Hz, resposta trocada pela ideal raia a raia, erro < 3e-5 na bancada simulada; tipo de sensor gravado com a calibração (testado no PC; falta medir o tempo no ESP32-S3).
 - [x] Hora UTC pelo NTP ou pelo PC (USB), com fronteiras de 10 s, 10 min e 2 h no relógio e `utc` nas mensagens.
 - [ ] RTC com cristal de 32,768 kHz e bateria: hoje a hora se perde ao desligar e, sem NTP, deriva com o cristal X1 entre acertos.

@@ -24,6 +24,7 @@
 #include <ESPmDNS.h>
 #include <Preferences.h>
 #include <WiFi.h>
+#include <Wire.h>
 #include <sys/time.h>
 
 #include <atomic>
@@ -41,6 +42,7 @@
 #include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
+#include "sensor_link.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -118,7 +120,19 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.5.0"
+#define ANALYZER_FIRMWARE "0.6.0"
+#endif
+
+// ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
+// DS2484 + PCA9536 + TMUX1108 no I2C do J10 (pinos 14 e 15). A rev A não tem: 0.
+#ifndef ANALYZER_SENSOR_ID
+#define ANALYZER_SENSOR_ID 0
+#endif
+#ifndef ANALYZER_PIN_SDA
+#define ANALYZER_PIN_SDA 1  // provisório: o mapa de pinos do ESP na rev B ainda não existe
+#endif
+#ifndef ANALYZER_PIN_SCL
+#define ANALYZER_PIN_SCL 2
 #endif
 
 // ---------- rede (opcional, com include/secrets.h) ----------
@@ -449,6 +463,51 @@ void sendAck(pqjson::Cmd cmd, const char *error) {
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
+// ---------- identificação dos sensores ----------
+#if ANALYZER_SENSOR_ID
+class WireBus : public sensor::I2c {
+ public:
+  bool write(uint8_t addr, const uint8_t *data, size_t n) override {
+    Wire.beginTransmission(addr);
+    Wire.write(data, n);
+    return Wire.endTransmission() == 0;
+  }
+  bool read(uint8_t addr, uint8_t *data, size_t n) override {
+    if (Wire.requestFrom(addr, n) != n) return false;
+    for (size_t i = 0; i < n; ++i) data[i] = static_cast<uint8_t>(Wire.read());
+    return true;
+  }
+  void waitUs(uint32_t us) override {
+    if (us >= 1000) vTaskDelay(pdMS_TO_TICKS((us + 999) / 1000));  // tPROG: não segura o núcleo
+    else delayMicroseconds(us);
+  }
+};
+WireBus wireBus;
+sensor::Link sensorLink(wireBus);
+sensor::Scanner sensorScan(sensorLink);
+bool sensorBusReady = false;
+uint32_t lastSensorStep = 0;
+
+void sendSensor(unsigned port) {
+  char line[512];
+  const size_t n = pqjson::sensorPort(port, sensorScan.port(port), line, sizeof line);
+  if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
+}
+
+// Um conector a cada 500 ms (cada um a cada 2 s); manda pq_sensor quando muda.
+void serviceSensors() {
+  if (millis() - lastSensorStep < 500) return;
+  lastSensorStep = millis();
+  if (!sensorBusReady) sensorBusReady = sensorLink.begin();  // de novo se o DS2484 reiniciou
+  const int k = sensorBusReady ? sensorScan.step() : -1;
+  if (k < 0) return;
+  if (sensorScan.port(k).state == sensor::State::BusError) sensorBusReady = false;
+  sendSensor(k);
+}
+#else
+void serviceSensors() {}
+#endif
+
 void postSettings() {
   targetPga.store(acq::packPga(settings.pga), std::memory_order_relaxed);  // a aquisição troca a faixa
   portENTER_CRITICAL(&handoff);
@@ -507,6 +566,13 @@ void handle(const pqjson::Command &cmd, bool usb) {
     case Cmd::Info: sendInfo(); return;
     case Cmd::Wave: waveEvery.store(cmd.every, std::memory_order_relaxed); return;
     case Cmd::Config: sendConfig(); return;
+    case Cmd::Sensors:
+#if ANALYZER_SENSOR_ID
+      for (unsigned k = 0; k < sensor::kPorts; ++k) sendSensor(k);
+#else
+      sendAck(cmd.cmd, "sem identificacao de sensor nesta placa");
+#endif
+      return;
     default: break;
   }
   if (!usb) {
@@ -678,6 +744,10 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.begin(PRISMA_WIFI_SSID, PRISMA_WIFI_PASSWORD);
 #endif
+#if ANALYZER_SENSOR_ID
+  Wire.begin(ANALYZER_PIN_SDA, ANALYZER_PIN_SCL, 100000);
+  sensorBusReady = sensorLink.begin();
+#endif
   sendInfo();
   sendStatus();
 }
@@ -685,6 +755,7 @@ void setup() {
 void loop() {
   for (int budget = 256; budget-- && Serial.available();) usbIn.feed(Serial.read());
   serviceNetwork();
+  serviceSensors();
   // Só linhas inteiras saem daqui, para a linha de estado nunca cair no meio de outra.
   static uint8_t pending[pqjson::kMaxLine + 2048];
   static size_t have = 0;

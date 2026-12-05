@@ -334,3 +334,31 @@ def test_registro_do_sensor_corrompido_ou_invalido(check):
         SensorRecord.decode(bytes(raw))
     tc = json.loads(check("sensor", replace(_rogowski_record(), type=1, ratio=300.3, pga=1).encode().hex(), 60, 2))
     assert tc["rogowski"] == 0 and tc["scale"] == pytest.approx(600.6, rel=1e-6)   # rev A: atenuador ÷2
+
+
+def test_driver_le_e_grava_o_sensor_pelo_1wire(check):
+    # DS2484 + PCA9536 + TMUX1108 + DS28E07 simulados: o registro gravado pelo app
+    # é gravado na EEPROM pelo driver e lido de volta pela varredura.
+    out = check("link", _rogowski_record().encode().hex()).splitlines()
+    assert out[-1].strip() == "ok link"
+    ports = [json.loads(x) for x in out[:-1] if x.strip()]
+    assert [p["state"] for p in ports] == ["identified", "empty", "short", "identified"]
+    assert [p["ch"] for p in ports] == [4, 5, 6, 7]
+    a, d = ports[0], ports[3]
+    assert len(a["rom"]) == 16 and a["rom"].endswith("2D")  # família do DS28E07 no byte baixo
+    assert a["rom"] != d["rom"]
+    assert d["sensor"] == "rogowski" and d["model"] == "RFX-3000" and d["cert"] == "CERT-S-01"
+    assert d["pga"] == 16 and d["points"] == 3 and d["i_nom"] == 1000 and d["class"] == 1
+    assert d["ratio"] == pytest.approx(85e-6 / 50, rel=1e-6)
+    from prisma.core.protocol import parse_message
+    from prisma.core.analyzer import AnalyzerSensor
+    seen = [parse_message(x) for x in out[:-1] if x.strip()]
+    assert all(isinstance(x, AnalyzerSensor) for x in seen)
+    assert [x.identified for x in seen] == [True, False, False, True]
+    assert seen[3].sensor == "rogowski" and seen[3].model == "RFX-3000" and seen[3].pga == 16 and seen[3].channel == 7
+    assert seen[2].state == "short" and seen[2].rom == ""
+
+
+def test_comando_sensors(check):
+    from_fw = check("cmd", '{"cmd":"sensors"}', '{"cmd":"sensor"}').split()
+    assert from_fw[:2] == ["1", "8"] and from_fw[3:5] == ["0", "0"]  # Cmd::Sensors; nome errado recusado

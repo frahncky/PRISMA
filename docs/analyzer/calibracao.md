@@ -108,5 +108,6 @@ A decisão fica com o usuário: só volto a perguntar quando a declaração de i
 - [ ] Calibração v3 no firmware (rev B): `r_cal`, temperatura e ROM dos sensores ([REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md#impacto-no-firmware)).
 - [ ] Ferramenta para gravar o registro do sensor na EEPROM a partir do certificado.
   - **Pronto:** o formato e a codificação (`prisma.core.sensor_record`), com testes cruzados com o firmware.
-  - **Falta:** a tela no app e o gravador 1-Wire (pode ser o próprio aparelho rev B, por um comando USB).
+  - **Pronto:** a gravação 1-Wire no driver do aparelho (`sensor::Link::write`, com conferência).
+  - **Falta:** o comando USB que leva o registro ao aparelho e a tela no app.
 - [ ] Relatório de calibração gerado pelo app, por número de série.

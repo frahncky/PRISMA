@@ -19,6 +19,11 @@
 //       decodifica o registro do sensor (256 dígitos hex), imprime o que o firmware
 //       entendeu (JSON), a escala do canal e a correção na corrente irms, e o
 //       registro recodificado pelo firmware ("raw").
+//   acq_check link HEX
+//       simula o I2C da placa rev B (DS2484, PCA9536, TMUX1108 e um DS28E07 por
+//       conector) e passa o driver sensor_link por varredura, troca de sensor,
+//       gravação do registro HEX, curto, falhas e memória protegida. Imprime as
+//       linhas pq_sensor depois da gravação e "ok link".
 //   acq_check cal LINHA...
 //       aplica cada comando à calibração como o firmware (set, save, defaults,
 //       config) e imprime as linhas pq_ack e pq_config; save fecha o CRC e confere.
@@ -28,6 +33,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <deque>
 #include <map>
 #include <string>
 
@@ -37,6 +43,7 @@
 #include "pq_core.h"
 #include "pq_json.h"
 #include "sensor_id.h"
+#include "sensor_link.h"
 
 namespace {
 
@@ -439,7 +446,276 @@ int sensorRecord(int argc, char **argv) {
   return 0;
 }
 
+// ---------- identificação do sensor: DS2484 + PCA9536 + TMUX1108 + DS28E07 simulados ----------
+
+namespace {
+
+struct SimEeprom {
+  bool present = true, shorted = false, protect = false;
+  uint8_t rom[8] = {};
+  uint8_t mem[sensor::kSize];
+  uint8_t scratch[8] = {}, ta1 = 0, ta2 = 0, es = 0;
+  SimEeprom(uint64_t serial, uint8_t family = sensor::kFamily) {
+    memset(mem, 0xFF, sizeof mem);
+    rom[0] = family;
+    for (int k = 1; k < 7; ++k) rom[k] = (uint8_t)(serial >> (8 * (k - 1)));
+    rom[7] = sensor::crc8(rom, 7);
+  }
+  uint64_t id() const {
+    uint64_t v = 0;
+    for (int k = 7; k >= 0; --k) v = v << 8 | rom[k];
+    return v;
+  }
+};
+
+// O barramento I2C da placa rev B, em nível de byte do 1-Wire.
+class SimBus : public sensor::I2c {
+ public:
+  SimEeprom *plug[sensor::kPorts] = {};
+  bool ds2484 = true, pca = true;
+  uint8_t pcaOut = 0xFF, pcaCfg = 0xFF;  // na partida: tudo entrada (EN no pull-down)
+  uint64_t clockUs = 0;
+  unsigned owReads = 0, enabledAfterProbe = 0;
+
+  bool write(uint8_t addr, const uint8_t *d, size_t n) override {
+    if (addr == sensor::kPca9536) {
+      if (!pca || n != 2) return false;
+      if (d[0] == 0x01) pcaOut = d[1];
+      if (d[0] == 0x03) pcaCfg = d[1];
+      return true;
+    }
+    if (addr != sensor::kDs2484 || !ds2484 || !n) return false;
+    switch (d[0]) {
+      case 0xF0: status_ = 0x10; cfg_ = 0; pointer_ = 0xF0; return n == 1;
+      case 0xD2:
+        if (n != 2 || ((d[1] >> 4) ^ 0x0F) != (d[1] & 0x0F)) return false;
+        cfg_ = d[1] & 0x0F;
+        status_ &= ~0x10;
+        pointer_ = 0xC3;
+        return true;
+      case 0xE1: pointer_ = d[1]; return n == 2;
+      case 0xB4: owReset(); busy_ = 2; pointer_ = 0xF0; return n == 1;
+      case 0xA5: owWrite(d[1]); busy_ = 1; pointer_ = 0xF0; return n == 2;
+      case 0x96: data_ = owRead(); busy_ = 1; pointer_ = 0xF0; return n == 1;
+    }
+    return false;
+  }
+  bool read(uint8_t addr, uint8_t *d, size_t n) override {
+    if (addr != sensor::kDs2484 || !ds2484 || n != 1) return false;
+    if (pointer_ == 0xF0) d[0] = (uint8_t)(status_ | (busy_ ? (--busy_, 0x01) : 0));
+    else if (pointer_ == 0xC3) d[0] = cfg_;
+    else d[0] = data_;
+    return true;
+  }
+  void waitUs(uint32_t us) override { clockUs += us; }
+  bool enabled() const { return !(pcaCfg & 0x08) && (pcaOut & 0x08); }
+
+ private:
+  uint8_t status_ = 0x10, cfg_ = 0, data_ = 0, pointer_ = 0xF0, busy_ = 0;
+  enum class Ow { Idle, Rom, Func, Args } ow_ = Ow::Idle;
+  SimEeprom *dev_ = nullptr;
+  uint8_t fn_ = 0, args_[16] = {}, nArgs_ = 0, need_ = 0;
+  std::deque<uint8_t> out_;
+  uint64_t copyAt_ = 0;
+  bool copying_ = false;
+
+  SimEeprom *selected() {
+    if (!enabled()) return nullptr;
+    const unsigned a = (pcaCfg & 0x07) ? 0 : (pcaOut & 0x07);
+    return a < sensor::kPorts ? plug[a] : nullptr;
+  }
+  void owReset() {
+    dev_ = selected();
+    out_.clear();
+    copying_ = false;
+    status_ &= ~0x06;
+    if (dev_ && dev_->shorted) status_ |= 0x04;
+    else if (dev_ && dev_->present) status_ |= 0x02;
+    else dev_ = nullptr;
+    ow_ = dev_ && !dev_->shorted ? Ow::Rom : Ow::Idle;
+  }
+  void owWrite(uint8_t v) {
+    if (!dev_) return;
+    if (ow_ == Ow::Rom) {
+      if (v == 0x33) out_.assign(dev_->rom, dev_->rom + 8);
+      ow_ = (v == 0x33 || v == 0xCC) ? Ow::Func : Ow::Idle;
+    } else if (ow_ == Ow::Func) {
+      fn_ = v;
+      nArgs_ = 0;
+      need_ = v == 0xF0 ? 2 : v == 0x0F ? 10 : v == 0x55 ? 3 : 0;
+      ow_ = need_ ? Ow::Args : Ow::Idle;
+      if (v == 0xAA) {
+        uint8_t f[12] = {0xAA, dev_->ta1, dev_->ta2, dev_->es};
+        memcpy(f + 4, dev_->scratch, 8);
+        const uint16_t c = (uint16_t)~sensor::crc16(f, 12);
+        out_.assign(f + 1, f + 12);
+        out_.push_back((uint8_t)c);
+        out_.push_back((uint8_t)(c >> 8));
+      }
+    } else if (ow_ == Ow::Args) {
+      args_[nArgs_++] = v;
+      if (nArgs_ < need_) return;
+      ow_ = Ow::Idle;
+      if (fn_ == 0xF0) {
+        for (unsigned a = args_[0] | args_[1] << 8; a < sensor::kSize; ++a) out_.push_back(dev_->mem[a]);
+      } else if (fn_ == 0x0F) {
+        dev_->ta1 = args_[0];
+        dev_->ta2 = args_[1];
+        memcpy(dev_->scratch, args_ + 2, 8);
+        dev_->es = 0x07;
+        uint8_t f[11] = {0x0F};
+        memcpy(f + 1, args_, 10);
+        const uint16_t c = (uint16_t)~sensor::crc16(f, 11);
+        out_ = {(uint8_t)c, (uint8_t)(c >> 8)};
+      } else if (fn_ == 0x55) {
+        if (args_[0] == dev_->ta1 && args_[1] == dev_->ta2 && args_[2] == dev_->es && !dev_->protect &&
+            dev_->ta1 + 8 <= (int)sensor::kSize) {
+          memcpy(dev_->mem + dev_->ta1, dev_->scratch, 8);
+          dev_->es |= 0x80;
+          copying_ = true;
+          copyAt_ = clockUs;
+        }
+      }
+    }
+  }
+  uint8_t owRead() {
+    ++owReads;
+    if (!dev_) return 0xFF;
+    if (copying_) return clockUs - copyAt_ >= 10000 ? 0xAA : 0xFF;  // ocupado até tPROG
+    if (out_.empty()) return 0xFF;
+    const uint8_t v = out_.front();
+    out_.pop_front();
+    return v;
+  }
+};
+
+// Roda n passos da varredura; devolve os conectores que mudaram, na ordem.
+std::string scan(sensor::Scanner &s, SimBus &bus, int n) {
+  std::string changed;
+  for (int i = 0; i < n; ++i) {
+    const int k = s.step();
+    if (k >= 0) changed += (char)('0' + k);
+    if (bus.enabled()) ++bus.enabledAfterProbe;
+  }
+  return changed;
+}
+
+}  // namespace
+
+// acq_check link HEX: o registro HEX (gravado pelo app) é gravado e lido pelo driver.
+int link(int argc, char **argv) {
+  using sensor::State;
+  uint8_t raw[sensor::kSize];
+  const char *hex = argc > 2 ? argv[2] : "";
+  if (strlen(hex) != 2 * sensor::kSize) return fprintf(stderr, "registro: 256 digitos hex\n"), 2;
+  for (size_t i = 0; i < sensor::kSize; ++i) {
+    unsigned v;
+    sscanf(hex + 2 * i, "%2x", &v);
+    raw[i] = (uint8_t)v;
+  }
+  SimBus bus;
+  SimEeprom a(0x1001), blank(0x1003), other(0x1004), foreign(0x2001, 0x28);
+  SimEeprom shorted(0x1002);
+  shorted.shorted = true;
+  memcpy(a.mem, raw, sizeof raw);
+  bus.plug[0] = &a;
+  bus.plug[2] = &shorted;
+  bus.plug[3] = &blank;
+
+  sensor::Link link(bus);
+  expect(!bus.enabled(), "multiplexador desligado na partida");
+  expect(link.begin(), "begin");
+  expect(bus.pcaCfg == 0xF0 && !bus.enabled(), "PCA9536: saídas com EN = 0");
+  sensor::Scanner scanner(link);
+
+  // 1ª volta: só o curto vale na hora; 2ª volta confirma os sensores.
+  expect(scan(scanner, bus, 4) == "2", "curto acusado na hora");
+  expect(scanner.port(2).state == State::Short, "estado curto");
+  expect(scan(scanner, bus, 4) == "03", "sensores confirmados na 2a leitura");
+  const sensor::Port &p0 = scanner.port(0);
+  sensor::Record r;
+  expect(sensor::parse(raw, r) == nullptr, "registro do app");
+  expect(p0.state == State::Identified && p0.rom == a.id() && strcmp(p0.record.model, r.model) == 0 &&
+             p0.record.ratio == r.ratio && p0.record.nPoints == r.nPoints,
+         "conector 0 identificado com o registro");
+  expect(scanner.port(1).state == State::Empty, "conector 1 vazio");
+  expect(scanner.port(3).state == State::Invalid && strcmp(scanner.port(3).why, "sem registro PRISMA") == 0,
+         "EEPROM em branco");
+  expect(bus.enabledAfterProbe == 0, "multiplexador desligado depois de cada leitura");
+
+  // O mesmo sensor: só a ROM (8 leituras de byte), sem reler a memória.
+  bus.owReads = 0;
+  expect(scan(scanner, bus, 1) == "", "sem mudança");
+  expect(bus.owReads == 8, "só a ROM na releitura");
+
+  // Gravar a EEPROM em branco pelo driver.
+  const char *why = link.write(3, other.id(), raw);
+  expect(why && strcmp(why, "outro sensor no conector") == 0, "recusa outro sensor");
+  uint8_t bad[sensor::kSize];
+  memcpy(bad, raw, sizeof bad);
+  bad[10] ^= 1;
+  why = link.write(3, 0, bad);
+  expect(why && strcmp(why, "CRC nao confere") == 0, "recusa registro inválido");
+  expect(blank.mem[0] == 0xFF, "nada gravado ainda");
+  const uint64_t before = bus.clockUs;
+  why = link.write(3, blank.id(), raw);
+  expect(why == nullptr, why ? why : "gravação");
+  expect(memcmp(blank.mem, raw, sizeof raw) == 0, "EEPROM igual ao registro");
+  expect(bus.clockUs - before >= 16 * 10000, "espera tPROG em cada uma das 16 linhas");
+  expect(!bus.enabled(), "multiplexador desligado depois de gravar");
+  scanner.invalidate(3);
+  expect(scan(scanner, bus, 1) == "", "regravado: espera confirmar");
+  expect(scan(scanner, bus, 4) == "3", "regravado: identificado");
+  expect(scanner.port(3).state == State::Identified && scanner.port(3).rom == blank.id(), "conector 3 identificado");
+  std::string lines;  // pq_sensor dos 4 conectores neste ponto
+  for (unsigned k = 0; k < sensor::kPorts; ++k) {
+    char line[512];
+    lines.append(line, pqjson::sensorPort(k, scanner.port(k), line, sizeof line));
+  }
+
+  // Memória protegida: a cópia não confirma.
+  SimEeprom locked(0x1005);
+  locked.protect = true;
+  bus.plug[1] = &locked;
+  why = link.write(1, 0, raw);
+  expect(why && strncmp(why, "copia nao confirmada", 20) == 0, "memória protegida");
+  bus.plug[1] = nullptr;
+
+  // Troca de sensor no conector 0: sai na hora, entra depois de duas leituras.
+  a.present = false;
+  expect(scan(scanner, bus, 4) == "0", "sensor retirado vale na hora");
+  expect(scanner.port(0).state == State::Empty, "conector 0 vazio");
+  bus.plug[0] = &other;
+  memcpy(other.mem, raw, sizeof raw);
+  expect(scan(scanner, bus, 4) == "", "sensor novo: primeira leitura");
+  expect(scan(scanner, bus, 4) == "0", "sensor novo confirmado");
+  expect(scanner.port(0).rom == other.id(), "ROM do sensor novo");
+
+  // Outro tipo de 1-Wire e ROM corrompida.
+  bus.plug[2] = &foreign;
+  scan(scanner, bus, 8);
+  expect(scanner.port(2).state == State::Foreign && strcmp(scanner.port(2).why, "nao e DS28E07") == 0,
+         "família errada");
+  foreign.rom[0] = sensor::kFamily;  // CRC deixa de conferir
+  scan(scanner, bus, 8);
+  expect(strcmp(scanner.port(2).why, "CRC da ROM nao confere") == 0, "CRC da ROM");
+
+  // DS2484 fora: falha do barramento vale na hora.
+  bus.ds2484 = false;
+  expect(scan(scanner, bus, 4) == "0123", "falha do barramento");
+  expect(scanner.port(0).state == State::BusError, "estado de falha");
+  bus.ds2484 = true;
+
+  expect(sensor::crc8((const uint8_t *)"\x02\x1C\xB8\x01\x00\x00\x00", 7) == 0xA2, "CRC-8 do 1-Wire");
+  expect(sensor::crc16((const uint8_t *)"123456789", 9) == 0xBB3D, "CRC-16 do 1-Wire");
+  if (failures) return 1;
+  fputs(lines.c_str(), stdout);
+  printf("ok link\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "link") == 0) return link(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "sensor") == 0) return sensorRecord(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "cal") == 0) return calibration(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "unit") == 0) return unit();

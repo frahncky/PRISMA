@@ -119,6 +119,26 @@ Sai no comando `config` e depois de `set`, `save` e `defaults`.
 {"type":"pq_ack","cmd":"set","ok":0,"error":"scale fora de 0.001..1e6"}
 ```
 
+### `pq_sensor`: identificação do sensor de corrente (placa rev B)
+
+Sai quando o estado de um conector muda e, para os 4, no comando `sensors`. A varredura lê um conector a cada 500 ms. Um sensor novo só vale depois de aparecer em duas leituras seguidas; a saída do sensor vale na hora. Firmware ≥ 0.6 compilado com `ANALYZER_SENSOR_ID=1`; sem isso, `sensors` responde `pq_ack` com erro.
+
+```json
+{"type":"pq_sensor","port":3,"ch":7,"state":"identified","rom":"F20000000010032D","sensor":"rogowski",
+ "model":"RFX-3000","cert":"CERT-S-01","cal_utc":1733300000,"ratio":1.7e-06,"delay_us":-3.5,"f_ref":50,
+ "i_nom":1000,"i_max":3000,"class":1,"pga":16,"points":3}
+```
+
+| Campo | Significado |
+|---|---|
+| `port`, `ch` | conector 0–3 (I1, I2, I3, IN) e canal correspondente (4–7) |
+| `state` | `empty` (sem pulso de presença), `short` (pino ID em curto), `foreign` (ROM com CRC errado ou que não é DS28E07), `invalid` (registro recusado), `identified`, `bus_error` (DS2484 ou PCA9536 não respondem) |
+| `rom` | ROM 1-Wire de 64 bits em 16 dígitos hex, família (0x2D) no byte baixo: número de série eletrônico do sensor. Ausente sem dispositivo |
+| `why` | motivo, em `foreign`, `invalid` e `bus_error` (ex.: `"CRC nao confere"`) |
+| `sensor` … `points` | só em `identified`: o registro da EEPROM ([formato](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md#identificação-do-sensor-eeprom)). `sensor` = `ct_voltage`, `ct_current`, `rogowski` ou `rogowski_integrated`; `ratio` em A/V (TC) ou V/(A·Hz) (Rogowski passivo); `points` = número de pontos de correção por corrente |
+
+Por enquanto a linha só informa: a escala do canal continua vindo da calibração do aparelho. Os coeficientes do sensor entram com a calibração v3.
+
 ### `status`: diagnóstico (a cada 5 s)
 
 Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s).
@@ -144,6 +164,7 @@ São linhas JSON terminadas em `\n`, com no máximo 127 caracteres. O aparelho i
 | `{"cmd":"info"}` | Reenvia `pq_info` |
 | `{"cmd":"config"}` | Manda `pq_config` |
 | `{"cmd":"wave","every":N}` | `pq_wave` a cada N janelas (0 desliga; até 1000). O app pede `every: 2` ao conectar. |
+| `{"cmd":"sensors"}` | Manda `pq_sensor` dos 4 conectores (placa rev B) |
 
 Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error":"so pela USB"`):
 

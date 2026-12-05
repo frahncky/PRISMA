@@ -229,6 +229,7 @@ const char *cmdName(Cmd c) {
     case Cmd::Save: return "save";
     case Cmd::Defaults: return "defaults";
     case Cmd::Time: return "time";
+    case Cmd::Sensors: return "sensors";
     default: return "";
   }
 }
@@ -238,7 +239,8 @@ bool parseCommand(const char *line, Command &out) {
   char name[12];
   bool present = false;
   if (!text(line, "cmd", name, sizeof name, present) || !present) return false;
-  static const Cmd all[] = {Cmd::Info, Cmd::Wave, Cmd::Config, Cmd::Set, Cmd::Save, Cmd::Defaults, Cmd::Time};
+  static const Cmd all[] = {Cmd::Info, Cmd::Wave,     Cmd::Config, Cmd::Set,
+                            Cmd::Save, Cmd::Defaults, Cmd::Time,   Cmd::Sensors};
   for (Cmd c : all)
     if (strcmp(name, cmdName(c)) == 0) out.cmd = c;
   double v;
@@ -246,6 +248,7 @@ bool parseCommand(const char *line, Command &out) {
     case Cmd::Info:
     case Cmd::Config:
     case Cmd::Defaults:
+    case Cmd::Sensors:
       return true;
     case Cmd::Wave:
       if (!number(line, "every", v) || !(v >= 0 && v <= 1000) || v != floor(v)) break;
@@ -360,6 +363,23 @@ size_t ack(const char *cmd, const char *error, char *out, size_t capacity) {
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_ack\",\"cmd\":\"%s\",\"ok\":%d", cmd, error ? 0 : 1);
   if (error) o.f(",\"error\":\"%s\"", error);
+  return o.end();
+}
+
+size_t sensorPort(unsigned port, const sensor::Port &p, char *out, size_t capacity) {
+  static const char *types[] = {"", "ct_voltage", "ct_current", "rogowski", "rogowski_integrated"};
+  Out o{out, capacity, 0, capacity > 0};
+  o.f("{\"type\":\"pq_sensor\",\"port\":%u,\"ch\":%u,\"state\":\"%s\"", port, (unsigned)pq::I1 + port,
+      sensor::stateName(p.state));
+  if (p.rom) o.f(",\"rom\":\"%016llX\"", (unsigned long long)p.rom);
+  if (p.why) o.f(",\"why\":\"%s\"", p.why);
+  if (p.state == sensor::State::Identified) {
+    const sensor::Record &r = p.record;
+    o.f(",\"sensor\":\"%s\",\"model\":\"%s\",\"cert\":\"%s\",\"cal_utc\":%lu,\"ratio\":%.9g,\"delay_us\":%.6g,"
+        "\"f_ref\":%u,\"i_nom\":%.6g,\"i_max\":%.6g,\"class\":%.4g,\"pga\":%u,\"points\":%u",
+        types[(unsigned)r.type % 5], r.model, r.cert, (unsigned long)r.calUtc, (double)r.ratio, (double)r.delayUs,
+        r.fRef, (double)r.iNom, (double)r.iMax, (double)r.classPct, r.pga, r.nPoints);
+  }
   return o.end();
 }
 

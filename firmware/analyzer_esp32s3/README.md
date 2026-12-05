@@ -86,6 +86,8 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_SPI_HZ_I` / `_V` | 16 MHz / 8 MHz | SCLK de cada ADC. Se o driver recusar (atraso dos isoladores), cai pela metade até aceitar. O valor usado sai em `spi_hz_*` |
 | `ANALYZER_ISO_DELAY_NS` | 150 | atraso de ida e volta pelos isoladores, compensado na leitura do MISO_V |
 | `PRISMA_NTP_SERVER` | `pool.ntp.org` | servidor de hora (só com Wi-Fi) |
+| `ANALYZER_SENSOR_ID` | 0 | 1 = placa 02 rev B: varre a identificação dos sensores de corrente pelo I2C |
+| `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B (provisório: o mapa de pinos do ESP na rev B ainda não existe) |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
 
@@ -132,6 +134,17 @@ Cada corrente (I1–IN) pode vir de um TC ou de uma bobina de Rogowski passiva: 
 - **Partida:** o passa-altas leva 6 constantes de tempo (≈ 1,9 s) para assentar o transitório. Até lá as janelas saem marcadas (bit 2). Trocar o tipo de sensor recomeça a medição, e os intervalos abertos saem parciais.
 - **Calibração:** a escala vale para o tipo de sensor com que foi medida (`cal_rogowski`). Trocar o sensor sem recalibrar deixa `calibrated: 0`, e o diagnóstico do app acusa os canais.
 - **Custo:** 4 canais × 3 operações em `double` por amostra. O ESP32-S3 não tem FPU de `double`, então é preciso medir o `proc_max_us` em bancada com os 4 canais integrando.
+
+## Identificação dos sensores de corrente (`lib/analyzer_acq/sensor_link`, rev B)
+
+Com `ANALYZER_SENSOR_ID=1`, o laço lê um conector a cada 500 ms pelo DS2484 (mestre 1-Wire, I2C 0x18), com o TMUX1108 escolhendo o conector pelo PCA9536 (0x41). O multiplexador fica desligado entre leituras.
+
+- **Leitura:** reset com pulso de presença → Read ROM (CRC-8, família 0x2D do DS28E07) → Read Memory dos 128 bytes → `sensor::parse` (CRC-32 e limites). O mesmo sensor (mesma ROM) não tem a memória relida: ~10 ms por conector em vez de ~100 ms.
+- **Troca de sensor:** um sensor novo só vale depois de duas leituras seguidas iguais (plugue mal encaixado); a saída, o curto e a falha do barramento valem na hora. Cada mudança sai numa linha `pq_sensor` ([protocolo](../../docs/analyzer/protocolo.md#pq_sensor-identificação-do-sensor-de-corrente-placa-rev-b)).
+- **Gravação:** `sensor::Link::write` grava o registro de 8 em 8 bytes (Write Scratchpad com CRC-16 → Read Scratchpad conferido → Copy Scratchpad com autorização e espera de tPROG) e relê a memória toda. Recusa um registro que não passaria em `parse` e, se a ROM for dada, outro sensor no conector. Ainda não há comando USB que a use.
+- **Falta:** aplicar os coeficientes do sensor à escala do canal (calibração v3) e conferir em bancada os valores marcados **[conferir]** em `sensor_link.h` (família e tPROG do DS28E07).
+
+O driver não depende do Arduino (interface `sensor::I2c`) e é testado no PC contra um DS2484/PCA9536/TMUX1108/DS28E07 simulados em nível de byte (`acq_check link`).
 
 ## Relógio
 
