@@ -55,9 +55,10 @@ Fonte das cotas: desenho OKW 00013728 (CARRYTEC L, B4213\*0\*, escala 1:2) e pá
 
 ## Pendências
 
-- [ ] Baixar o STEP 00013728 e conferir no 3D: altura das pegadas por dentro, posição das colunas da base e da tampa, folga entre a pilha da tela e o Pi e a placa de montagem.
+- [ ] Conferir no STEP 00013728: altura das pegadas por dentro, posição das colunas da base e da tampa, folga entre a pilha da tela e o Pi e a placa de montagem.
 - [ ] Confirmar as medidas da Touch Display 2 de 10,1" no desenho mecânico da Raspberry e desenhar a janela da tampa e a moldura.
 - [x] Conectores de painel (2026-12-06): **M8** Phoenix SACC-DSI-M8FS-4CON-L-180 (1694376), fêmea, código A, IP67, 30 V / 4 A, rosca M12 × 1 com porca chata por dentro, solda para fio (4 furos para M12 na face de baixo); **bornes** Hirschmann SEB 2610 F4,8, 4 mm de segurança, CAT III 1000 V, 25 A, furo de 12,2 mm, painel até 6 mm, faston de 4,8 mm (5 furos na lateral esquerda; cores: L1 vermelho, L2 preto, L3 cinza, N azul, PE verde/amarelo).
 - [ ] Desenhar a placa de montagem interna (policarbonato) com a furação das placas 01 e 02.
 - [x] Placa 02: footprints trocados por ligação por fio (J1–J5 ilhas de 0,5 mm², J6–J9 JST PH de 4 vias); ERC e DRC limpos.
-- [ ] Placa 01: USB-C, jack e XT30 na borda direita, de frente para a parede.
+- [x] Placa 01: sem mudança na placa. Ela vai girada 180° no canto de baixo à direita: a borda x = 0 (USB-C J1 em y = 14 mm, jack J2 em y = 40 mm, medidos do topo da placa) encosta na lateral direita da caixa, e o XT30 (J3) fica para dentro, do lado da 18650. Os recortes da parede seguem essas posições. **[conferir]** com o STEP a distância entre a coluna da base e a parede: o USB-C sai cerca de 1 mm da borda da placa.
+- [ ] STEP 00013728: o download pede login no site da OKW (cadastro gratuito). O PDF 3D público usa U3D/PRC e não serve para medir aqui.
