@@ -47,6 +47,8 @@ python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # propost
 6. **`serigrafia.py`:** cada referência vai para perto da peça, sem cobrir pad, outra serigrafia nem a borda (0,8 mm de altura, traço 0,15 mm). Sem lugar livre, ela vai para a F.Fab e continua no desenho de montagem.
 7. **DRC final**, com paridade do esquema.
 
+Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/fabricacao/` o `.zip` de Gerber + furação (Excellon, mm, PTH/NPTH separados), `bom.csv` agrupado por valor e footprint, `posicao.csv` (mm, para montagem automática) e `montagem.pdf` (F.Fab + serigrafia, com todas as referências). Ele só roda se o `drc_final.json` estiver limpo e for mais novo que a PCB. Enquanto houver itens **[conferir]** na documentação da placa, esses arquivos são de rascunho.
+
 ## Arquivos
 
 | Arquivo | Roda com | O que faz |
@@ -62,6 +64,7 @@ python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # propost
 | `alargar.py`, `ajustes.py` | Python do KiCad | largura das trilhas de potência (placa 01) |
 | `potencia.py` | Python do KiCad | áreas de cobre de potência e vias de costura |
 | `serigrafia.py` | Python do KiCad | posição das referências na serigrafia |
+| `fabricar.py` | Python | Gerber, furação, BOM, posição e PDF de montagem de uma placa já gerada |
 | `lacos_boost.py` | Python do KiCad | mede os laços SW → indutor e VOUT → 100 nF dos boosts (diagnóstico) |
 
 ## Decisões que estão no código
