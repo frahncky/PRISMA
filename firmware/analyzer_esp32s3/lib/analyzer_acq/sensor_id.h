@@ -64,4 +64,9 @@ Channel channel(const Record &r, float fNominal, float boardGain);
 // nessa corrente (interpolação linear entre os pontos; 1 sem pontos).
 float ratioCorrection(const Record &r, float iRms);
 
+// Os pontos como curva de nível do núcleo: corrente em A, ganho 1/(1+erro) e o atraso
+// adicional de cada ponto. O núcleo interpola o ganho (aqui acima, o erro): a diferença
+// é de segunda ordem no erro (< 1 ppm com erros de 1 %).
+void linearity(const Record &r, pq::Linearity &out);
+
 }  // namespace sensor

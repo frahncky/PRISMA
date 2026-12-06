@@ -16,6 +16,9 @@
 //   rog (0; 1 = correntes vêm de bobina de Rogowski: v ∝ di/dt, o núcleo integra)  hp (0.5, Hz, passa-altas)
 //   clock "t_s:epoch_ms" (acerta o relógio no instante t)  recal "t_s:fator" (multiplica as escalas
 //   informadas à calibração no instante t)  renom "t_s:fnom" (troca a frequência nominal no instante t)
+//   sens "erro:atraso_us" (erro de razão e atraso a mais do sensor de corrente nesta corrente)
+//   lin "A:erro:atraso_us/..." (curva de nível informada ao núcleo nas correntes I1..I3; ganho 1/(1+erro))
+//   linv (0; 1 = põe a curva também em V1: o núcleo tem de recusar)
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -148,7 +151,30 @@ int main(int argc, char **argv) {
                                                                            : pq::Wiring::ThreePhase4W;
   const double f = num("f", 60), seconds = num("sec", 2);
   const double vrms = num("vrms", 127), irms = num("irms", 50), phi = num("phi", 30) * kPi / 180;
-  const double delayUs = num("delay", 0), calDelayUs = num("caldelay", delayUs);
+  const auto sens = triple("sens");
+  const double sensErr = sens.size() == 2 ? sens[0] : 0;
+  const double delayUs = num("delay", 0) + (sens.size() == 2 ? sens[1] : 0);
+  const double calDelayUs = num("caldelay", num("delay", 0));
+  {
+    pq::Linearity lin;
+    std::string s = str("lin", "");
+    size_t pos = 0;
+    while (pos < s.size() && lin.n < pq::kLinPoints) {
+      size_t slash = s.find('/', pos);
+      args["_pt"] = s.substr(pos, slash == std::string::npos ? std::string::npos : slash - pos);
+      const auto pt = triple("_pt");
+      if (pt.size() == 3) {
+        lin.level[lin.n] = (float)pt[0];
+        lin.gain[lin.n] = (float)(1 / (1 + pt[1]));
+        lin.delayUs[lin.n] = (float)pt[2];
+        ++lin.n;
+      }
+      if (slash == std::string::npos) break;
+      pos = slash + 1;
+    }
+    for (unsigned k = 0; k < 3; ++k) cfg.lin[pq::I1 + k] = lin;
+    if (num("linv", 0) != 0) cfg.lin[pq::V1] = lin;
+  }
   cfg.uDin = (float)num("udin", wiring == "3w" ? vrms * sqrt(3.0) : vrms);
   const double noise = num("noise", 0);
   const double vScale = 943.9, iScale = 148.1, vOffset = 0.001, iOffset = -0.0005;
@@ -168,8 +194,9 @@ int main(int argc, char **argv) {
     const double amp = k == 1 ? 1 + unb : 1;
     comp[k].push_back({vrms * amp, f, shift});
     for (auto &h : vh) comp[k].push_back({vrms * amp * h.second / 100, h.first * f, h.first * shift});
-    comp[pq::I1 + k].push_back({irms, f, shift - phi});
-    for (auto &h : ih) comp[pq::I1 + k].push_back({irms * h.second / 100, h.first * f, h.first * (shift - phi)});
+    const double isens = irms * (1 + sensErr);  // o sensor lê a mais nesta corrente
+    comp[pq::I1 + k].push_back({isens, f, shift - phi});
+    for (auto &h : ih) comp[pq::I1 + k].push_back({isens * h.second / 100, h.first * f, h.first * (shift - phi)});
   }
 
   // Modelo da entrada: RC (amplitude e fase) e sinc3 (amplitude; a fase linear é

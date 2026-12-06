@@ -171,6 +171,7 @@ class AnalyzerConfig:
     div_tc: float = 0.0                  # coeficiente térmico do divisor (ppm/°C)
     t_cal: tuple[float | None, ...] = ()  # °C (tensão, corrente) na gravação; None = sem medida
     r_cal: tuple[float, ...] = ()        # referência lida na gravação (V no pino); 0 = sem medida
+    lin_points: tuple[int, ...] = ()     # pontos da correção por corrente do sensor em uso (0 = sem)
 
     def sensor_mismatch(self) -> list[int]:
         """Canais cuja escala foi medida com outro tipo de sensor (TC × Rogowski).
@@ -299,6 +300,14 @@ def _roms(payload: dict) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _points(payload: dict) -> tuple[int, ...]:
+    value = payload.get("lin_points", [])
+    if not isinstance(value, list) or len(value) not in (0, 8) or any(
+            isinstance(x, bool) or not isinstance(x, int) or not 0 <= x <= 8 for x in value):
+        raise ValueError("pq: 'lin_points' deve ter 8 inteiros de 0 a 8")
+    return tuple(value)
+
+
 def _temps(payload: dict) -> tuple[float | None, ...]:
     value = payload.get("t_cal", [])
     if not isinstance(value, list) or len(value) not in (0, 2):
@@ -383,7 +392,8 @@ def parse_analyzer(payload: dict):
                               _flags(payload, "from_sensor"), _flags(payload, "sensor_missing"),
                               _flags(payload, "sensor_changed"), _roms(payload),
                               _num(payload, "div_tc") if "div_tc" in payload else 0.0,
-                              _temps(payload), _vec(payload, "r_cal", 2) if "r_cal" in payload else ())
+                              _temps(payload), _vec(payload, "r_cal", 2) if "r_cal" in payload else (),
+                              _points(payload))
     if kind == "pq_ack":
         return AnalyzerAck(_text(payload, "cmd", 16), bool(_int(payload, "ok", 0, 1)), _text(payload, "error", 80))
     if kind == "pq_sensor":

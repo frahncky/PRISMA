@@ -120,7 +120,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.7.0"
+#define ANALYZER_FIRMWARE "0.8.0"
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------

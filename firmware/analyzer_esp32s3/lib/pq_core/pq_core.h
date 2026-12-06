@@ -18,7 +18,9 @@
 //
 // O ADC entrega sinc3 (ADS131M04) e há um filtro RC na entrada: as harmônicas são
 // corrigidas pela resposta conhecida dos dois, e cada canal pelo seu atraso de
-// fase (delayUs, da calibração).
+// fase (delayUs, da calibração). Um canal com curva de nível (Config::lin) é
+// corrigido por janela: ganho e atraso pelo RMS da janela. As amostras entregues
+// a onSamples não levam essa correção.
 //
 // Bobina de Rogowski (Config::integrate): o canal entrega v = M·di/dt. O núcleo
 // integra (trapézio) com um passa-altas de integHpHz para não acumular offset,
@@ -49,11 +51,28 @@ constexpr uint8_t kFlagPartial = 0x10;    // intervalo de agregação incompleto
 
 constexpr double kClockStepMs = 1000;  // ajuste de relógio acima disso é um salto
 
+// Correção dependente do nível (erro de razão e de fase de um TC, que mudam com a
+// corrente): a cada janela, o RMS do canal escolhe, por interpolação linear entre os
+// pontos (constante fora deles), um ganho e um atraso adicional para a janela toda.
+// O RMS usado é o já corrigido pela escala, sem esta correção (o erro de razão é
+// pequeno e a curva é suave: a diferença não muda o ponto escolhido). Só nos canais
+// de corrente (I1..IN): begin/reconfigure recusam uma curva num canal de tensão.
+constexpr unsigned kLinPoints = 8;
+struct Linearity {
+  uint8_t n = 0;                 // pontos usados (0 = sem correção)
+  float level[kLinPoints] = {};  // RMS do ponto (unidade física), em ordem crescente
+  float gain[kLinPoints] = {};   // multiplica o canal nesse nível
+  float delayUs[kLinPoints] = {};  // soma-se ao delayUs do canal nesse nível
+};
+
 struct ChannelCal {
   float scale = 1;    // unidade física (V ou A) por volt no pino do ADC
   float offset = 0;   // volts no pino que correspondem a zero
   float delayUs = 0;  // atraso do canal (sensor + entrada); positivo = canal atrasado
-};
+};  // gravado como está na calibração (cal::Settings): não mudar o leiaute
+
+// Ganho e atraso adicional da curva no nível rms (1 e 0 sem pontos).
+void linearityAt(const Linearity &l, float rms, float &gain, float &delayUs);
 
 struct Config {
   float fs = 16000;        // amostras/s de cada canal
@@ -67,6 +86,7 @@ struct Config {
   uint8_t integrate = 0;         // bit c: canal c é bobina de Rogowski (integrado)
   float integHpHz = 0.5f;        // passa-altas do integrador (Hz)
   ChannelCal cal[kCh];
+  Linearity lin[kCh];            // curva de nível por canal (só I1..IN)
 };
 
 struct Phasor {

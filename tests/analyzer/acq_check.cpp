@@ -787,6 +787,20 @@ int calV3(int argc, char **argv) {
   expect(near(cfg.cal[pq::I2].scale, sc.scale, 1e-6) && near(sc.scale, 1.009 / (ports[1].record.ratio * 50), 1e-6),
          "escala pelo sensor");
   expect(near(cfg.cal[pq::I2].delayUs, 2 + ports[1].record.delayUs, 1e-6), "atraso somado");
+  {
+    const sensor::Record &r = ports[1].record;
+    const pq::Linearity &l = cfg.lin[pq::I2];
+    bool ok = r.nPoints > 0 && l.n == r.nPoints;
+    for (unsigned k = 0; ok && k < l.n; ++k)
+      ok = near(l.level[k], r.points[k].pctIn / 100 * r.iNom, 1e-6) &&
+           near(l.gain[k], 1 / (1 + r.points[k].ratioErr), 1e-7) && near(l.delayUs[k], r.points[k].delayUs, 1e-6);
+    expect(ok, "pontos do sensor viram a curva do canal");
+    float g, d;
+    const float i = r.iNom * 0.06f;  // entre 5 % e 20 %
+    pq::linearityAt(l, i, g, d);
+    expect(near(g, sensor::ratioCorrection(r, i), 2e-6), "curva = correção de razão do registro");
+    expect(cfg.lin[pq::I1].n == 0 && cfg.lin[pq::V1].n == 0, "sem curva fora do canal pelo sensor");
+  }
   expect(cfg.integrate == (1u << pq::I2), "Rogowski pela EEPROM integra");
   expect(fx.missing == 0 && fx.changed == 0, "sem problema");
   expect(cal::sensorsMatch(t), "tipo do canal pelo sensor não conta");
@@ -800,7 +814,9 @@ int calV3(int argc, char **argv) {
   // Sem o sensor: o canal mede 0 e é acusado.
   ports[1].state = State::Empty;
   fx = cal::apply(t, live, cfg);
-  expect(fx.missing == (1u << pq::I2) && cfg.cal[pq::I2].scale == 0 && cfg.integrate == 0, "sensor ausente");
+  expect(fx.missing == (1u << pq::I2) && cfg.cal[pq::I2].scale == 0 && cfg.integrate == 0 &&
+             cfg.lin[pq::I2].n == 0,
+         "sensor ausente");
   ports[1].state = State::Identified;
 
   // I1 pelo sistema, gravada com um sensor: outro no lugar é acusado.

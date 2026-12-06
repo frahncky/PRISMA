@@ -173,6 +173,7 @@ Effect apply(const Settings &s, const Live &live, pq::Config &cfg) {
   cfg.uDin = s.uDin;
   cfg.wiring = wiringOf(s.wiring);
   memcpy(cfg.cal, s.ch, sizeof cfg.cal);
+  for (pq::Linearity &l : cfg.lin) l = pq::Linearity{};
   uint8_t integrate = (uint8_t)(s.sensor & 0x0F & ~s.fromSensor);
   // Tensões: coeficiente térmico do divisor, se houver as duas temperaturas.
   if (s.divTcPpm != 0 && std::isfinite(live.temp[0]) && std::isfinite(s.tCal[0])) {
@@ -193,6 +194,7 @@ Effect apply(const Settings &s, const Live &live, pq::Config &cfg) {
       const sensor::Channel sc = sensor::channel(port->record, s.fNominal, s.ch[c].scale);
       cfg.cal[c].scale = sc.scale;
       cfg.cal[c].delayUs = s.ch[c].delayUs + sc.delayUs;
+      sensor::linearity(port->record, cfg.lin[c]);  // erro de razão e fase por corrente
       if (sc.rogowski) integrate |= bit;
     } else if (live.ports && s.calRom[k] && (!identified || port->rom != s.calRom[k])) {
       fx.changed |= (uint8_t)(1u << c);

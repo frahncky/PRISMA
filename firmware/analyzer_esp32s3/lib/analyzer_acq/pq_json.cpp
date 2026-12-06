@@ -383,6 +383,8 @@ size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity, co
   for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", (fx.missing >> c) & 1);
   o.f("],\"sensor_changed\":[");
   for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", (fx.changed >> c) & 1);
+  o.f("],\"lin_points\":[");  // pontos da correção por corrente em uso (do sensor)
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%u", c ? "," : "", applied ? (unsigned)applied->lin[c].n : 0u);
   o.f("],\"cal_rom\":[");
   for (unsigned k = 0; k < cal::kPorts; ++k) {
     if (s.calRom[k]) o.f("%s\"%016llX\"", k ? "," : "", (unsigned long long)s.calRom[k]);

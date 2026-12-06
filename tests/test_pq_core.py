@@ -294,3 +294,64 @@ def test_rogowski_marca_a_partida_ate_o_integrador_assentar(run):
             assert w["flags"] & 0x04                # amostras do transitório marcadas
     assert flags[-1] == 0
 
+
+
+def _curve(points, level):
+    """Ganho e atraso da curva no nível, como o núcleo interpola (constante fora)."""
+    levels = [a for a, _, _ in points]
+    gains = [1 / (1 + e) for _, e, _ in points]
+    delays = [d for _, _, d in points]
+    if level <= levels[0]:
+        return gains[0], delays[0]
+    if level >= levels[-1]:
+        return gains[-1], delays[-1]
+    k = next(i for i, a in enumerate(levels) if a >= level)
+    t = (level - levels[k - 1]) / (levels[k] - levels[k - 1])
+    return gains[k - 1] + t * (gains[k] - gains[k - 1]), delays[k - 1] + t * (delays[k] - delays[k - 1])
+
+
+def _lin(points):
+    return "/".join(f"{a}:{e}:{d}" for a, e, d in points)
+
+
+@pytest.mark.parametrize("rog", [0, 1])
+def test_curva_do_sensor_corrige_razao_e_fase_pela_corrente(run, rog):
+    """TC que lê 1,2 % a mais e atrasa 30 µs nesta corrente: a curva do certificado desfaz os dois."""
+    points = [(5, 0.012, 30), (100, 0.012, 30)]
+    out = run(sec=4 if rog else 1.2, rog=rog, phi=60, irms=50, ih="5:20", sens="0.012:30", lin=_lin(points))
+    windows = [w for w in out["w"] if w["flags"] == 0 and w["seq"] >= 3]
+    assert windows
+    irms = 50 * math.sqrt(1 + 0.2**2)
+    p, q = 127 * 50 * 0.5, 127 * 50 * math.sin(math.radians(60))
+    for w in windows:
+        for k in range(3):
+            assert rel(w["rms"][4 + k], irms) < 5e-5
+            assert rel(w["harm"][4 + k][1], 50) < 5e-5
+            assert rel(w["harm"][4 + k][5], 10) < 2e-4
+            assert rel(w["p"][k], p) < 1e-4
+            assert rel(w["q1"][k], q) < 1e-4
+            assert rel(w["rms"][k], 127) < 2e-5          # as tensões não mudam
+    # Sem a curva, o mesmo sensor erra 1,2 % na corrente e 0,65° na fase: Q sai ~1,9 % alto.
+    raw = steady(run(sec=1.2, phi=60, irms=50, sens="0.012:30")["w"])[-1]
+    assert rel(raw["rms"][4], 50 * 1.012) < 5e-5
+    assert rel(raw["q1"][0], q) > 0.015
+
+
+@pytest.mark.parametrize("irms", [2, 20, 50, 150])
+def test_curva_escolhe_o_ponto_pelo_rms_da_janela(run, irms):
+    """Entre os pontos o ganho e o atraso são interpolados pelo RMS medido; fora deles, constantes."""
+    points = [(5, 0.02, 40), (20, 0.008, 15), (100, -0.003, 0)]
+    err, dly = 0.006, 10                                # o que o sensor de verdade faz nesta corrente
+    w = steady(run(sec=1.2, phi=30, irms=irms, sens=f"{err}:{dly}", lin=_lin(points))["w"])[-1]
+    level = irms * (1 + err)                            # o núcleo vê a corrente ainda sem a correção
+    gain, delay = _curve(points, level)
+    i = level * gain
+    resid = math.radians(360 * 60 * (dly - delay) * 1e-6)   # atraso que sobra: a corrente atrasa mais
+    assert rel(w["rms"][4], i) < 5e-5
+    assert rel(w["p"][0], 127 * i * math.cos(math.radians(30) + resid)) < 1e-4
+    assert rel(w["q1"][0], 127 * i * math.sin(math.radians(30) + resid)) < 1e-4
+
+
+def test_curva_num_canal_de_tensao_e_recusada(run):
+    with pytest.raises(AssertionError):
+        run(sec=0.2, lin="5:0.01:0/100:0.01:0", linv=1)

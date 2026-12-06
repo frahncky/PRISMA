@@ -35,10 +35,21 @@ uint32_t nominalWindowOf(const Config &c) {
   return (uint32_t)lround((c.fNominal < 55 ? 10 : 12) * c.fs / c.fNominal);
 }
 
+bool usableLin(const Linearity &l) {
+  if (l.n > kLinPoints) return false;
+  for (unsigned k = 0; k < l.n; ++k) {
+    if (!std::isfinite(l.level[k]) || !(l.gain[k] > 0) || !std::isfinite(l.gain[k]) || !std::isfinite(l.delayUs[k]))
+      return false;
+    if (k && !(l.level[k] > l.level[k - 1])) return false;
+  }
+  return true;
+}
+
 bool usable(const Config &c, uint32_t capacity) {
   if (!(c.fs > 0) || !(c.fNominal >= 40 && c.fNominal <= 70) || !(c.uDin > 0)) return false;
   for (unsigned k = 0; k < kCh; ++k)
-    if (!std::isfinite(c.cal[k].scale) || !std::isfinite(c.cal[k].offset) || !std::isfinite(c.cal[k].delayUs))
+    if (!std::isfinite(c.cal[k].scale) || !std::isfinite(c.cal[k].offset) || !std::isfinite(c.cal[k].delayUs) ||
+        !usableLin(c.lin[k]) || (k < I1 && c.lin[k].n))
       return false;
   if (c.integrate && !(c.integHpHz > 0 && c.integHpHz < c.fNominal / 10)) return false;
   return capacity <= kMaxWindow && capacity >= nominalWindowOf(c) * 3 / 2;
@@ -52,6 +63,28 @@ bool sameExceptCalAndClock(const Config &a, const Config &b) {
 }
 
 }  // namespace
+
+void linearityAt(const Linearity &l, float rms, float &gain, float &delayUs) {
+  gain = 1;
+  delayUs = 0;
+  if (!l.n || !(rms >= 0)) return;
+  if (rms <= l.level[0]) {
+    gain = l.gain[0];
+    delayUs = l.delayUs[0];
+    return;
+  }
+  const unsigned last = l.n - 1u;
+  if (rms >= l.level[last]) {
+    gain = l.gain[last];
+    delayUs = l.delayUs[last];
+    return;
+  }
+  unsigned k = 1;
+  while (l.level[k] < rms) ++k;
+  const float t = (rms - l.level[k - 1]) / (l.level[k] - l.level[k - 1]);
+  gain = l.gain[k - 1] + t * (l.gain[k] - l.gain[k - 1]);
+  delayUs = l.delayUs[k - 1] + t * (l.delayUs[k] - l.delayUs[k - 1]);
+}
 
 bool Engine::begin(const Config &config, float *buffer, uint32_t capacity, Listener *listener) {
   if (!buffer || !usable(config, capacity)) return false;
@@ -432,6 +465,23 @@ void Engine::processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tSt
   };
   for (int e = 0; e < 4; ++e) sums(rowAt(edge[e]), edgeW[e]);
   for (uint32_t i = 1; i + 1 < n; ++i) sums(rowAt((int32_t)i), 1.0);
+
+  // Curva de nível: ganho e atraso da janela pelo RMS (sem a CC de um canal integrado).
+  double gain[kCh], delayUs[kCh];
+  for (unsigned c = 0; c < kCh; ++c) {
+    float g = 1, d = 0;
+    if (cfg_.lin[c].n) {
+      const double dc = s1[c] / T;
+      double ms = s2[c] / T;
+      if (cfg_.integrate & (1u << c)) ms -= dc * dc;
+      linearityAt(cfg_.lin[c], (float)sqrt(ms > 0 ? ms : 0), g, d);
+    }
+    gain[c] = g;
+    delayUs[c] = cfg_.cal[c].delayUs + d;
+    s1[c] *= g;
+    s2[c] *= (double)g * g;
+  }
+  for (unsigned k = 0; k < kPhases; ++k) pr[k] *= gain[k] * gain[I1 + k];
   for (unsigned c = 0; c < kCh; ++c) w.dc[c] = (float)(s1[c] / T);
   // A referência usa a CC desta janela na próxima (o detector não vê offset).
   refDc_ = w.dc[V1];
@@ -496,8 +546,8 @@ void Engine::processWindow(uint32_t n, uint8_t cycles, uint8_t flags, double tSt
       }
       Cplx raw[kCh], cor[kCh];
       for (unsigned c = 0; c < kCh; ++c) {
-        raw[c] = {re[c] * kNorm, im[c] * kNorm};
-        const double th = 2 * kPi * f * cfg_.cal[c].delayUs * 1e-6;
+        raw[c] = {re[c] * kNorm * gain[c], im[c] * kNorm * gain[c]};
+        const double th = 2 * kPi * f * delayUs[c] * 1e-6;
         cor[c] = mul(mul(raw[c], common), Cplx{cos(th), sin(th)});
         if (cfg_.integrate & (1u << c)) cor[c] = mul(cor[c], integ);
         h2[c][h] += norm2(cor[c]);

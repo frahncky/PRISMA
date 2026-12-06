@@ -159,4 +159,15 @@ float ratioCorrection(const Record &r, float iRms) {
   return 1 / (1 + err);
 }
 
+void linearity(const Record &r, pq::Linearity &out) {
+  out = pq::Linearity{};
+  const unsigned n = r.nPoints < pq::kLinPoints ? r.nPoints : pq::kLinPoints;
+  for (unsigned k = 0; k < n; ++k) {
+    out.level[k] = r.points[k].pctIn / 100 * r.iNom;
+    out.gain[k] = 1 / (1 + r.points[k].ratioErr);
+    out.delayUs[k] = r.points[k].delayUs;
+  }
+  out.n = (uint8_t)n;
+}
+
 }  // namespace sensor

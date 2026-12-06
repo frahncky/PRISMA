@@ -120,6 +120,7 @@ Campos da calibração v3 (firmware ≥ 0.7):
 | `from_sensor` | 1 = a corrente usa os coeficientes da EEPROM do sensor identificado (só I1–IN). Nesse canal, `scale` é o **ganho da entrada** (V no conector por V no pino, ≈ 1; limites 0,5–4) e `delay_us` o atraso da entrada. A escala aplicada é a do sensor × esse ganho, o atraso é o do sensor + o da entrada, e o tipo (TC ou Rogowski) vem do sensor |
 | `sensor_missing` | canal pelo sensor sem sensor identificado no conector: mede 0 |
 | `sensor_changed` | canal pelo sistema com outro sensor (ou nenhum) no lugar do que estava na gravação |
+| `lin_points` | pontos da correção por corrente em uso em cada canal (firmware ≥ 0.8): os do certificado gravado na EEPROM, num canal pelo sensor identificado; 0 = sem correção |
 | `cal_rom` | ROM do sensor de cada conector (I1, I2, I3, IN) na gravação; `""` = nenhum identificado |
 | `div_tc` | variação da escala das tensões por °C (ppm/°C), aplicada com a temperatura do lado da tensão (rev B) |
 | `t_cal` | temperatura (°C) dos NTCs do lado da tensão e da corrente na gravação; `null` = sem medida |
