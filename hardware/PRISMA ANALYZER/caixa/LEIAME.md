@@ -1,64 +1,92 @@
-# Caixa do PRISMA ANALYZER
+# Caixa do PRISMA ANALYZER (impressa em 3D)
 
-**Decisão do usuário (2026-12-06):** OKW **CARRYTEC L**, código **B4213208** (ASA+PC, UL 94 V-0, cor "lava"), com tela touch de **10,1"**. A CARRYTEC M (B4210208, 270 × 246 × 91 mm) foi descartada: o rebaixo dela (219,5 × 162,5 mm) não recebe o vidro de 10,1", e por dentro as colunas da tampa caem sobre ele.
+**Decisão do usuário (2026-12-06):** a caixa inteira é impressa em 3D, numa **Bambu Lab P2S** (volume de 256 × 256 × 256 mm), em **PLA**. Ela substitui a OKW CARRYTEC L (B4213208). A tela continua sendo a de 10,1".
 
-Fonte das cotas: desenho OKW 00013728 (CARRYTEC L, B4213\*0\*, escala 1:2) e página do produto. A OKW avisa que as cotas são de orientação: **conferir na peça ou no modelo 3D** (STEP 00013728, no site da OKW) antes de usinar.
+O modelo paramétrico está em [caixa.scad](caixa.scad) (OpenSCAD 2021.01). As peças prontas para fatiar estão em [stl/](stl/), e as vistas em [img/](img/).
 
-## Dados da caixa
-
-| Item | Valor | Observação |
-|---|---|---|
-| Externo | 348,0 × 302,6 × 116,4 mm | com a alça |
-| Material | ASA+PC, UL 94 V-0 | a variante B4213107 é ABS HB: não usar (invólucro contra fogo, IEC 61010-1) |
-| Proteção | IP 54 com o kit de vedação B4313001 | vale para a caixa sem furos: cada furo precisa de vedação própria |
-| Rebaixo da frente (teclado de membrana) | 284,5 × 209,5 mm | recebe a tela |
-| Área de placa, tampa | 300 × 216 mm (contorno de 305 com recortes) | colunas Ø 2,7 mm para parafuso 2,5 × 8 mm (A0325080) |
-| Área de placa, base | 310 × 213 mm acima das pegadas; 210 × 170 mm no miolo | furação VESA MIS-D 100 no miolo |
-| Profundidade interna | até ≈ 108 mm (corte A-A) | menor nas bordas, por causa da curvatura do fundo |
-| Paredes | 2 a 3 mm | o kit de pilhas da OKW pede 3 mm |
-| Peso | 1211 g (vazia) | |
-
-## Disposição proposta
-
-```
-                 alça (200 mm)
-   ┌────────────────────────────────────────┐
-   │  ┌──────────────────────────────────┐  │
- L │  │                                  │  │ U
- 1 │  │      tela 10,1" (vidro no        │  │ S
- L │  │      rebaixo de 284,5 × 209,5)   │  │ B
- 2 │  │                                  │  │ |
- L │  │                                  │  │ C
- 3 │  └──────────────────────────────────┘  │ 1
- N │      alto-falante · microfone          │ 2
- PE└────────────────────────────────────────┘ V
-            M8: I1  I2  I3  IN  (face de baixo)
+```sh
+openscad -D 'peca="bacia"' -o stl/bacia.stl caixa.scad
+openscad -D 'peca="tampa"' -o stl/tampa.stl caixa.scad
+openscad caixa.scad                      # montagem com tela, Pi, placas e conectores (só visualização)
 ```
 
-- **Frente:** a Raspberry Pi Touch Display 2 de 10,1" (≈ 248 × 162 mm; as fontes variam até 249 × 167) colada ou presa por moldura no rebaixo, com uma janela na tampa para o corpo do módulo. A faixa livre de baixo (≈ 20 mm) leva a grade do alto-falante e o furo do microfone.
-- **Raspberry Pi:** nas costas da tela, na furação própria dela.
-- **Lateral esquerda:** os 5 bornes de segurança de 4 mm (L1, L2, L3, N, PE) em coluna, passo ≈ 19 mm, marcados "CAT III 300 V". A placa 02 já tem os bornes na borda esquerda.
-- **Face de baixo:** os 4 M8 dos sensores de corrente. Com o aparelho pendurado pela alça, os cabos dos sensores descem. A placa 02 já tem os M8 na borda de baixo.
-- **Lateral direita:** USB-C, jack de 12 V e botão liga/desliga, perto da placa 01.
-- **Base, por dentro:** a placa 02 (160 × 120 mm) no canto de baixo à esquerda e a placa 01 (120 × 90 mm) à direita, lado a lado numa placa de montagem de policarbonato (não de metal) parafusada nas colunas da base, acima das pegadas. Não empilhar a placa 01 (fontes chaveadas) sobre a 02 (medição).
-- **Bateria 18650:** num suporte junto da placa 01, longe da placa 02.
+## Peças
 
-**Bornes e M8 no painel, ligados por fios curtos.** Os bornes e os M8 ficam presos na parede da caixa, e não soldados na borda da placa. Assim a placa não sustenta o esforço dos cabos, e a posição exata da parede não depende da placa. Na placa 02, os footprints provisórios (borne genérico e barra de 4 pinos) viram pontos de fio ou conectores de placa. Isso entra na revisão dos footprints, junto com a escolha do M8.
+| Peça | Medidas | Como imprimir |
+| --- | --- | --- |
+| **Bacia**: frente, janela da tela e as 4 paredes | 254 × 210 × 82,5 mm | frente na mesa, sem suporte |
+| **Tampa**: traseira, colunas das placas e nervura isolante | 254 × 210 × 32,5 mm | face de fora na mesa, sem suporte |
 
-## CAT III 300 V na caixa
+A caixa fechada mede 254 × 210 × 85 mm, com paredes de 2,5 mm e cantos de raio 6 mm. A largura de 254 mm é o limite que a mesa de 256 mm permite.
 
-- Caixa de plástico V-0, sem metal acessível por fora. Os parafusos da caixa e os insertos ficam a pelo menos 5,5 mm de qualquer parte do lado da rede (bornes, fios dos bornes, lado esquerdo da placa 02) **[conferir na norma]**.
-- Bornes de segurança com proteção contra toque, furo da parede justo ao corpo do borne, e marcação de categoria na caixa.
-- Divisória de plástico entre a região dos bornes e da placa 02 e o resto (Pi, placa 01, bateria).
-- Tampa da bateria só com ferramenta.
-- Cada furo de painel com vedação para manter o IP54: bornes, M8 (IP67 de série), USB-C e jack com capa.
+**Sugestão de fatiamento:**
+
+- 0,2 mm de camada, 4 perímetros, 15 % de giroide.
+- Brim nos cantos da bacia: a peça é grande, e o PLA pode descolar.
+- Os furos de 12 mm nas paredes ficam na vertical durante a impressão e fecham em ponte. A P2S faz isso sem suporte.
+
+## Disposição (vista de frente)
+
+```text
+        L1  L2  L3  N  PE                ventilação
+   ┌────○───○───○───○──○─────────────┬───────────────┐
+   │ ┌───────────────────────────────────────────┐   │
+ I1○ │            tela 10,1" (janela de           │  ◻ USB-C
+ I2○ │            217,6 × 136,4 mm)               │  ○ 12 V
+ I3○ │                                            │  ○ liga/desliga
+ IN○ └───────────────────────────────────────────┘   │
+   │  mic                                  ◎ alto-falante
+   └───────────────────────────────────────────────────┘
+```
+
+- **Tela:** Raspberry Pi Touch Display 2 de 10,1". Contorno de 248,1 × 166,9 mm e 15,55 mm de espessura, conforme o product brief da Raspberry ("Physical specification").
+  - O vidro apoia por dentro da frente, centrado nas paredes, com um batente embaixo.
+  - Ele é preso com fita VHB na borda preta (≈ 15 mm em volta da área visível).
+- **Raspberry Pi 5:** nas costas da tela, na furação própria (M2,5, 49 × 58 mm).
+- **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 35–195 mm). Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa, com insertos M3.
+- **Placa 01 (alimentação, 120 × 90 mm):** girada 180°, em cima à direita (x 129–249, y 14–104 mm). O USB-C (J1) e o jack (J2) ficam junto da lateral direita, e o XT30 para dentro.
+- **Bateria 18650:** num suporte comprado, embaixo da placa 01, preso em 2 colunas M3 da tampa.
+- **Face de cima:** 5 furos de 12,2 mm para os bornes Hirschmann SEB 2610 (L1, L2, L3, N, PE), com passo de 19 mm. A parede tem um reforço de 4 mm em volta de cada furo, e o borne aceita painel de até 6 mm.
+- **Lateral esquerda:** 4 furos de 12,4 mm para os M8 Phoenix 1694376 (rosca M12 × 1): I1, I2, I3 e IN, em frente aos JST.
+- **Lateral direita:**
+  - recorte de 10 × 4 mm para o USB-C;
+  - furo de 9 mm para o jack de 12 V;
+  - furo de 12,2 mm para um botão de painel, ligado por fio ao QON.
+- **Faixa de baixo da frente:** grade para alto-falante de 28 mm e furo de 1,5 mm do microfone.
+- **Ventilação:** só na metade direita (em cima, embaixo e na tampa), sobre o Pi, a placa 01 e a bateria. Não há rasgos do lado da rede.
+- **Fechamento:** 6 parafusos M3 escareados pela tampa, em insertos térmicos nas colunas da bacia. A tampa tem um degrau que encaixa por dentro das paredes.
+  - As colunas de cima começam atrás da tela, com mão-francesa de 45° para imprimir sem suporte.
+  - As de baixo descem até a frente.
+
+**Conferência de montagem:** as caixas envolventes da tela, do Pi, das placas, da chapa V-0 e da bateria foram cruzadas com as colunas, a nervura, os berços e o degrau, sem choque. As folgas para as paredes são:
+
+- tela: 0,45 mm;
+- placa 02: 1,5 mm;
+- placa 01: 2,5 mm.
+
+O volume do Pi com o cooler (22 mm) e a altura dos componentes (20 mm na placa 02, 15 mm na placa 01) são estimativas **[conferir]**.
+
+## Material e segurança: PLA serve para protótipo de bancada, não para campo
+
+O PLA comum é **HB** (UL 94) e amolece por volta de 55–60 °C. A IEC 61010-1 pede invólucro contra fogo para circuitos ligados à rede, e o aparelho vai trabalhar em CAT III 300 V. Por isso:
+
+1. **Chapa V-0 sobre a placa 02:** policarbonato V-0 ou FR4 sem cobre, com 1,5 mm de espessura, do tamanho da placa. Ela vai na frente dos componentes e é presa nos mesmos parafusos da placa, com espaçadores de 22 mm. Junto com a nervura da tampa, ela fecha a região da rede.
+2. Usar a caixa em PLA **só na bancada, sob supervisão**, sem deixar o aparelho ligado na rede dentro de painel fechado ou ao sol.
+3. **Para uso em campo**, reimprimir as mesmas peças num material com classificação de chama, como ASA ou PC-ABS V-0, ou PETG FR. É preciso conferir se a P2S imprime o material escolhido (bico, câmara e temperatura).
+4. Nenhum metal acessível por fora: os parafusos da tampa ficam rebaixados no escareado, e os insertos ficam por dentro.
+5. Marcar "CAT III 300 V" junto dos bornes, que já são de segurança, com proteção contra toque e furo justo.
+
+As distâncias de isolação até os parafusos e insertos ainda precisam ser conferidas na norma (≈ 5,5 mm) **[conferir]**. Hoje, a coluna de canto mais próxima fica a cerca de 13 mm do corpo do borne L1.
 
 ## Pendências
 
-- [ ] Conferir no STEP 00013728: altura das pegadas por dentro, posição das colunas da base e da tampa, folga entre a pilha da tela e o Pi e a placa de montagem.
-- [ ] Confirmar as medidas da Touch Display 2 de 10,1" no desenho mecânico da Raspberry e desenhar a janela da tampa e a moldura.
-- [x] Conectores de painel (2026-12-06): **M8** Phoenix SACC-DSI-M8FS-4CON-L-180 (1694376), fêmea, código A, IP67, 30 V / 4 A, rosca M12 × 1 com porca chata por dentro, solda para fio (4 furos para M12 na face de baixo); **bornes** Hirschmann SEB 2610 F4,8, 4 mm de segurança, CAT III 1000 V, 25 A, furo de 12,2 mm, painel até 6 mm, faston de 4,8 mm (5 furos na lateral esquerda; cores: L1 vermelho, L2 preto, L3 cinza, N azul, PE verde/amarelo).
-- [ ] Desenhar a placa de montagem interna (policarbonato) com a furação das placas 01 e 02.
-- [x] Placa 02: footprints trocados por ligação por fio (J1–J5 ilhas de 0,5 mm², J6–J9 JST PH de 4 vias); ERC e DRC limpos.
-- [x] Placa 01: sem mudança na placa. Ela vai girada 180° no canto de baixo à direita: a borda x = 0 (USB-C J1 em y = 14 mm, jack J2 em y = 40 mm, medidos do topo da placa) encosta na lateral direita da caixa, e o XT30 (J3) fica para dentro, do lado da 18650. Os recortes da parede seguem essas posições. **[conferir]** com o STEP a distância entre a coluna da base e a parede: o USB-C sai cerca de 1 mm da borda da placa.
-- [ ] STEP 00013728: o download pede login no site da OKW (cadastro gratuito). O PDF 3D público usa U3D/PRC e não serve para medir aqui.
+- [ ] Medir na peça e ajustar no `caixa.scad`:
+  - furo do M8 (12,4 mm);
+  - altura do centro do USB-C e do jack em relação à placa 01;
+  - Pi 5 com o cooler;
+  - alto-falante;
+  - suporte da 18650;
+  - botão de painel.
+- [ ] Imprimir primeiro só uma faixa de teste com os furos dos bornes, do M8 e de um inserto, e conferir o aperto.
+- [ ] Chicote dos M8 (pinagem) e fios dos bornes com isolação de 600 V ou mais.
+- [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.
