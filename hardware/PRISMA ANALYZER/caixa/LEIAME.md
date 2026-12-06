@@ -7,6 +7,7 @@ O modelo paramétrico está em [caixa.scad](caixa.scad) (OpenSCAD 2021.01). As p
 ```sh
 openscad -D 'peca="bacia"' -o stl/bacia.stl caixa.scad
 openscad -D 'peca="tampa"' -o stl/tampa.stl caixa.scad
+openscad -D 'peca="teste"' -o stl/teste_furos.stl caixa.scad
 openscad caixa.scad                      # montagem com tela, Pi, placas e conectores (só visualização)
 ```
 
@@ -24,6 +25,24 @@ A caixa fechada mede 254 × 210 × 85 mm, com paredes de 2,5 mm e cantos de raio
 - 0,2 mm de camada, 4 perímetros, 15 % de giroide.
 - Brim nos cantos da bacia: a peça é grande, e o PLA pode descolar.
 - Os furos de 12 mm nas paredes ficam na vertical durante a impressão e fecham em ponte. A P2S faz isso sem suporte.
+
+## Faixa de teste dos furos
+
+Antes da caixa inteira (cerca de 10 h de impressão), imprima [stl/teste_furos.stl](stl/teste_furos.stl): 130 × 25 × 46 mm, cerca de 15 g de PLA e menos de 1 h, com os mesmos ajustes de fatiamento da caixa. Ela é um pedaço de parede de 2,5 mm, impresso **em pé** como as paredes da bacia, com o pé na mesa. Assim os furos saem com a mesma ponte e a mesma deformação da caixa. Cada furo tem a medida gravada embaixo, em mm.
+
+![faixa de teste](img/teste_furos.png)
+
+| Furo | Medidas | O que conferir |
+|---|---|---|
+| Borne SEB 2610 (B) | 12,0 · **12,2** · 12,4 | entra sem forçar, a porca aperta e o borne não gira; reforço de 1,5 mm por dentro, parede de 4 mm como na caixa |
+| M8 Phoenix 1694376 (M8) | 12,2 · **12,4** · 12,6 | a rosca M12 × 1 passa e a porca chata aperta; idem reforço |
+| Jack de 12 V (J) | 9 | o corpo do jack da placa 01 passa com folga |
+| Botão (BT) | 12,2 | o botão de painel escolhido entra e trava |
+| USB-C | 10 × 4 | o plugue entra até o fim (o recorte fica na frente do conector da placa) |
+| Coluna com inserto (no pé) | furo de 4,2 × 6 mm | o inserto M3 entra reto com o ferro e segura o parafuso sem girar |
+| Furo escareado (no pé) | 3,4 mm, cabeça de 6,6 mm | o parafuso M3 escareado fica rente à face de baixo |
+
+As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque `borne_d`, `m8_d`, `botao_d` ou `ins_d` no começo do `caixa.scad` e gere os STLs de novo. A faixa de teste usa os mesmos parâmetros.
 
 ## Disposição (vista de frente)
 
@@ -87,6 +106,6 @@ As distâncias de isolação até os parafusos e insertos ainda precisam ser con
   - alto-falante;
   - suporte da 18650;
   - botão de painel.
-- [ ] Imprimir primeiro só uma faixa de teste com os furos dos bornes, do M8 e de um inserto, e conferir o aperto.
+- [ ] Imprimir a faixa de teste (abaixo) e passar as medidas que deram certo para o `caixa.scad`.
 - [ ] Chicote dos M8 (pinagem) e fios dos bornes com isolação de 600 V ou mais.
 - [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.

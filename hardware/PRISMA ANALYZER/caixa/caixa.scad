@@ -173,6 +173,47 @@ module montagem() {
     bloco(140, 117, Dt - 25, 78, 22, 20, "yellow");                                // 18650 no suporte
 }
 
-if (peca == "bacia") bacia();
+// --- faixa de teste: um pedaço de parede impresso EM PÉ, como a parede da bacia sai na mesa ---
+// Linha de baixo: furo do borne e do M8 em 3 medidas (o do meio é o valor em uso); linha de cima: jack, botão e
+// USB-C. Por dentro, o reforço de 1,5 mm igual ao da caixa. No pé: uma coluna com inserto (como as das placas e
+// do fechamento) e um furo escareado igual ao da tampa. Gravação em mm na face de fora.
+teste_passo = 20;
+teste_furos = [[borne_d - 0.2, "B"], [borne_d, "B"], [borne_d + 0.2, "B"],
+               [m8_d - 0.2, "M8"], [m8_d, "M8"], [m8_d + 0.2, "M8"]];
+teste_L = len(teste_furos) * teste_passo + 10;
+teste_H = 46;  teste_pe = 25;  teste_z1 = 14;  teste_z2 = 34;
+
+module rotulo(x, z, txt) translate([x, 0.61, z]) rotate([90, 0, 0])
+    linear_extrude(0.62) text(txt, size = 3.2, halign = "center", font = "Liberation Sans:style=Bold");
+
+module furo_y(x, z, d) translate([x, -1, z]) rotate([-90, 0, 0]) cylinder(d = d, h = t + reforco + 2);
+
+module teste() {
+    xs = [for (i = [0 : len(teste_furos) - 1]) 5 + teste_passo / 2 + i * teste_passo];
+    xb = teste_L / 2;
+    difference() {
+        union() {
+            cube([teste_L, t, teste_H]);                                          // parede
+            cube([teste_L, teste_pe, tl]);                                        // pé (espessura da tampa)
+            for (x = xs) translate([x, t - 0.01, teste_z1]) rotate([-90, 0, 0]) cylinder(d = 18, h = reforco);
+            translate([20, 17, 0]) cylinder(d = boss_d, h = tl + placa_hs);       // coluna com inserto
+        }
+        for (i = [0 : len(teste_furos) - 1]) {
+            furo_y(xs[i], teste_z1, teste_furos[i][0]);
+            rotulo(xs[i], 2, str(teste_furos[i][1], " ", teste_furos[i][0]));
+        }
+        furo_y(xb - 35, teste_z2, 9);                     rotulo(xb - 35, 24, "J 9");
+        furo_y(xb, teste_z2, botao_d);                    rotulo(xb, 24, str("BT ", botao_d));
+        translate([xb + 35 - 5, -1, teste_z2 - 2]) cube([10, t + 2, 4]);  rotulo(xb + 35, 24, "USB");
+        translate([20, 17, tl + placa_hs - ins_h]) cylinder(d = ins_d, h = ins_h + 1);
+        translate([teste_L - 20, 17, -1]) {                                       // escareado da tampa, por baixo
+            cylinder(d = parafuso_d, h = tl + 2);
+            translate([0, 0, 1 - 0.01]) cylinder(d1 = 6.6, d2 = parafuso_d, h = 1.6);
+        }
+    }
+}
+
+if (peca == "teste") teste();
+else if (peca == "bacia") bacia();
 else if (peca == "tampa") rotate([180, 0, 0]) translate([0, 0, -D]) tampa();      // face de fora na mesa
 else if (peca == "montagem") montagem();
