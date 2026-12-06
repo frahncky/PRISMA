@@ -12,7 +12,7 @@ python esquema_02b.py "saida/02_medição_revB/02_medição.kicad_sch"
 A rev B leva a placa ao que a [especificação metrológica](../../../docs/analyzer/especificacao-metrologica.md) pede para a classe S com alta confiabilidade:
 - **A cadeia se autoverifica:** referência externa e temperatura medidas o tempo todo.
 - **O sensor de corrente é identificado:** os coeficientes vêm do próprio sensor.
-- **A isolação é reforçada:** serve para CAT III 600 V em campo.
+- **A isolação é reforçada:** serve para CAT III 300 V em campo (decidido em 2026-12-06; ver [Isolação](#isolação-o-que-a-cat-iii-600-v-pede-2026-12-06)).
 
 As decisões de sensor estão em [Decisões do usuário](#decisões-do-usuário).
 
@@ -26,7 +26,7 @@ As decisões de sensor estão em [Decisões do usuário](#decisões-do-usuário)
 | Filtro antialiasing | 1k + 1k / 10 nF (fc ≈ 3,9 kHz na tensão) | 470 + 470 / **2,2 nF** C0G (fc ≈ 24 kHz na tensão, 77 kHz na corrente) | harmônicas até a 50ª sem queda relevante; o RC vira um atraso fixo |
 | Entrada de corrente | jack P2, carga 27 Ω + jumper, ÷2 | **M8 4 pinos com trava**, só entrada em tensão, polarização 100k | sem jumper, sem secundário de TC aberto, sensor identificado |
 | Identificação do sensor | — | EEPROM 1-Wire DS28E07 no plugue; DS2484 + TMUX1108 + PCA9536 no I2C | razão, fase, classe e número de série vêm do sensor |
-| Isoladores | ADuM5402 + ADuM1400 (**básica**, 2,5 kV) | **ISOW7741** (isoPower + SPI) + **ISO7762** (clock, ~SYNC, ~DRDY), reforçados | CAT III 600 V em campo |
+| Isoladores | ADuM5402 + ADuM1400 (**básica**, 2,5 kV) | **ISOW7741** (isoPower + SPI) + **ISO7762** (clock, ~SYNC, ~DRDY), reforçados | CAT III 300 V em campo |
 | Interface com o ESP | J10 2×6, um SPI | J10 **2×8**: dois SPI independentes + I2C | ADS131M08 tem 10 palavras por amostra: em série não cabe no período |
 
 ## Mapa de canais
@@ -47,7 +47,7 @@ Os canais 0–3 seguem a numeração atual do firmware e do protocolo. A ordem d
 | Divisor | 4 × 499 kΩ 0,1 % MELF 0207 (filme fino, pulso) + 2,10 kΩ 0,1 % 10 ppm/°C. Razão 951,5 : 1 |
 | Faixa | 600 V rms → 0,89 V pico; 120 % → 1,07 V pico (FS ±1,2 V, ganho 1) |
 | Dissipação | 0,18 W na cadeia a 600 V (45 mW por resistor) |
-| Pulso | 6 kV (CAT III 600 V) divididos por 4 resistores ≈ 1,5 kV cada; a série MELF escolhida tem que suportar **[conferir]** |
+| Pulso | 4 kV (CAT III 300 V) divididos por 4 resistores ≈ 1 kV cada; a série MELF escolhida tem que suportar **[conferir]**. O divisor continua dimensionado para 600 V rms de faixa |
 | Filtro | 470 + 470 Ω / 2,2 nF C0G. Com a perna baixa (2,1 kΩ) em série, τ ≈ 6,7 µs e fc ≈ 24 kHz |
 
 **Por que o filtro mudou.** Na rev A a perna baixa do divisor somava 2,1 kΩ ao filtro e deixava fc perto de 3,9 kHz. Isso derruba a 50ª harmônica (2,5 kHz a 50 Hz; 3 kHz a 60 Hz) em vários por cento. Com fc ≈ 24 kHz:
@@ -239,6 +239,7 @@ Para revisar à mão no KiCad antes de fabricar:
 ## Decisões do usuário
 
 - **Sensor de corrente:** TC classe 0,5 **e** Rogowski classe 1. Entrada configurável por canal, identificação no conector (2026-12-04).
+- **Categoria de medição:** CAT III 300 V ao terra (2026-12-06), em vez de CAT III 600 V. Cobre 127/220, 220/380 e 277/480 V com neutro aterrado.
 - **Padrão de calibração:** ainda não definido. O projeto não depende dele; as rotas estão em [calibracao.md](../../../docs/analyzer/calibracao.md).
 
 ## Isolação: o que a CAT III 600 V pede (2026-12-06)
@@ -262,6 +263,8 @@ Caminhos:
 2. **Declarar CAT III 300 V** (cobre sistemas de até 480 V entre fases com neutro aterrado): a placa atual serve.
 3. **Declarar CAT II 600 V:** para medições depois da tomada, não no quadro.
 
+**Decisão do usuário (2026-12-06): CAT III 300 V.** A barreira atual (ISOW7741 + ISO7762, 7,25 mm entre pads) fica. O manual e a marcação dos bornes têm de dizer "CAT III 300 V". Sistemas de 480 V em triângulo sem neutro ficam fora do uso previsto.
+
 ## Conferido nos datasheets (2026-12-06)
 
 | Item | Fonte | Resultado | Ação |
@@ -283,7 +286,7 @@ Caminhos:
 - [x] Datasheets do ADS131M08, ISOW7741, ISO7762 e ESD9B5.0 conferidos ([tabela](#conferido-nos-datasheets-2026-12-06)). O esquema ganhou o REFIN com 100 nF e o desacoplamento do isoPower conforme o leiaute de referência (ERC limpo, 152 peças; PCB regenerada com DRC limpo).
 - [ ] Ainda **[conferir]**:
   - pulso dos MELF (depende da série escolhida);
-  - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 600 V;
+  - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V (estimada em ≈ 5,5 mm, contra 7,25 mm na placa);
   - deriva da impedância de entrada do ADC (bancada).
 - [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
 - [ ] Escolher a rede casada de 4 resistores do divisor da referência (ex.: LT5400 ou ACAS AT) **[conferir]**.
