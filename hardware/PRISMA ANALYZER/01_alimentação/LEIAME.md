@@ -95,7 +95,7 @@ Para revisar à mão no KiCad antes de fabricar:
 
 ## PCB (rev A, rascunho revisado)
 
-120 × 90 mm, 4 camadas, 4 furos M3 nos cantos. Montada a partir da netlist do esquema, roteada com o Freerouting e depois revisada para potência. DRC (kicad-cli): **0 erros, 0 conexões faltando, placa igual ao esquema**. Sobram 89 avisos de serigrafia, todos estéticos.
+120 × 90 mm, 4 camadas, 4 furos M3 nos cantos. Montada a partir da netlist do esquema, roteada com o Freerouting e depois revisada para potência. DRC (kicad-cli): **0 erros, 0 conexões faltando, placa igual ao esquema**. A placa instalada no projeto ainda tem 89 avisos de serigrafia, todos estéticos. Gerada de novo (`gerar_pcb.py 01`, com `serigrafia.py`), ela sai com 24 avisos: 20 de cobre isolado e 4 de contorno de J2/J3 na borda. `--instalar` troca a placa do projeto por essa e apaga qualquer edição feita à mão.
 
 | Camada | Uso |
 |---|---|
