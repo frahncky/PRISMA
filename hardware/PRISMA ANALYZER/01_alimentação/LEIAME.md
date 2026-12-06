@@ -90,7 +90,7 @@ Para revisar à mão no KiCad antes de fabricar:
 - [x] Rev B: DS3231SN e CR2032 no esquema proposto (`esquema_01b.py`).
 - [x] Rev B: U5, C43, C44 e BT1 posicionados e roteados (`gerar_pcb.py 01b`, DRC limpo).
 - [x] Rev B: nenhuma trilha de sinal sob a pilha (áreas proibidas em `placa_01.py`).
-- [ ] Rev B: pilha na borda (depende da caixa) e projeto da rev B no KiCad.
+- [ ] Rev B: projeto da rev B no KiCad. A pilha não vai mais na borda da placa: com a caixa impressa, a 18650 fica num suporte abaixo da placa 01 ([caixa](../caixa/LEIAME.md)).
 - [ ] Layout: laços de comutação curtos (VBUS/PMID/SYS caps no U1; VIN/VOUT caps nos U2/U3), plano de GND contínuo, trilhas de 5 A no SYS/BAT/+5V_HMI.
 
 ## PCB (rev A, rascunho revisado)
@@ -129,5 +129,5 @@ Para revisar à mão no KiCad antes de fabricar:
 - [ ] **Ligação BQ25798 → bateria.** Engrossar BAT/BAT_PACK onde a área de cobre ficou estreita (perto do U1 e do R8). Considerar uma 2ª camada em paralelo, com vias, para 6 A.
 - [ ] **Saída +5V_HMI.** Os ~3,5 A de U2 até J6/J7 correm por trilha + área de cobre. Medir a largura mínima no KiCad e, se precisar, abrir espaço.
 - [ ] **Pads térmicos.** Vias de GND sob o TPS61089 e o BQ25798 (o footprint do TPS61089 já traz vias).
-- [ ] **Conectores.** Conferir a orientação do USB-C, do jack e do XT30 com o gabinete.
+- [ ] **Conectores.** A orientação está definida na caixa impressa: placa girada 180°, USB-C e jack na lateral direita, XT30 para dentro. Falta medir a altura do centro do USB-C e do jack na peça (`usb_z` e `jack_z` no `caixa.scad`).
 - [x] **Serigrafia.** `serigrafia.py` (etapa 6 do `gerar_pcb.py`) põe cada referência ao lado da peça, sem cobrir pad nem outra serigrafia. Na rev B, 10 sem lugar livre ficam só na F.Fab (C4, C11, C12, C17, C30, C40, R4, R14, R16, R19). Sobram 4 avisos de contorno de J2/J3 na borda, que é de propósito. Falta só conferir a leitura no KiCad.

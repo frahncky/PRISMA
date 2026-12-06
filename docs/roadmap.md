@@ -91,7 +91,7 @@
 - [ ] RTC com bateria
 - [x] Autodiagnóstico: calibração (validade, ganho), relógio, aquisição e ligação (fase ausente, sequência, TC invertido ou em outra fase, neutro, PE–N)
 - [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
-- [ ] Rev B da placa 02. Esquema proposto ([REV_B.md](../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md)): ADS131M08 com referência e temperatura contínuas, isolação reforçada, sensores TC e Rogowski identificados por EEPROM. Falta a PCB, o protótipo e o firmware
+- [ ] Rev B da placa 02. Esquema proposto ([REV_B.md](../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md)): ADS131M08 com referência e temperatura contínuas, isolação reforçada, sensores TC e Rogowski identificados por EEPROM. PCB gerada (DRC limpo) e firmware pronto (0.10–0.13); falta a revisão manual, o protótipo e a bancada
 - [ ] Rotas de calibração comparadas ([calibracao.md](analyzer/calibracao.md)); falta escolher o padrão
 - [ ] Gravação no ESP32-S3 e medição dos tempos de aquisição e processamento
 - [ ] Calibração contra padrão rastreável e ensaios da IEC 62586-2

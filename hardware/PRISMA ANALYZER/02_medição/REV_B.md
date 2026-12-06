@@ -231,9 +231,13 @@ Comprimentos medidos depois da rota (filtro → pino do ADC): 7–19 mm por pern
 
 Para revisar à mão no KiCad antes de fabricar:
 
-- Conectores de painel ligados por fio: conferir a ordem dos pinos do chicote M8 → JST PH e a bitola e o isolamento do fio dos bornes (0,5 mm², isolação para 600 V ou mais).
-- Laço do isoPower: o leiaute já segue a Figura 12-1 (C41/C42/C14, FB2/FB4, áreas de regra "ISOW7741 sem plano"). Conferir à mão se as trilhas VISOOUT/GND2 até os capacitores ficaram simétricas, como pede o datasheet.
-- Tamanho da placa: sobra área no canto de baixo à esquerda e no meio de cima. Encolher quando a caixa estiver definida.
+- ~~Conectores de painel ligados por fio.~~ Resolvido em 2026-12-06: os M8 vão soldados na [placa 03](../03_adaptador_m8/LEIAME.md), com cabo JST–JST pino a pino; bornes com fio de PTFE de 600 V ([chicotes.md](../caixa/chicotes.md)).
+- Laço do isoPower: o leiaute já segue a Figura 12-1 (C41/C42/C14, FB2/FB4, áreas de regra "ISOW7741 sem plano"). Medido por script na placa gerada em 2026-12-06:
+  - VISOOUT (pino 12) e GND2 (pino 11) correm em par até C41/C42/C14, paralelas a 1,2 mm, com ≈ 10 mm cada: simétricas, como pede o datasheet.
+  - GND2 (pino 13) não tem caminho curto até o pino 11, porque a trilha do pino 12 fica no meio. Ele dá a volta por baixo, com ≈ 10 mm, até a FB4, e fecha um segundo laço de ≈ 10 × 2,4 mm em volta da VISOOUT.
+  - Esse laço não encurta na F.Cu: a parte de baixo do corpo é a faixa da barreira, e as áreas de regra proíbem trilha nas outras camadas ali.
+  - **[conferir]** no KiCad: pôr um dos 10 nF entre os pinos 12 e 13, colado no U3, para o pino 13 ter o próprio laço curto. Se o ruído irradiado aparecer na bancada, comparar com o leiaute da EVM da TI.
+- Tamanho da placa: com a caixa impressa definida, os 160 × 120 mm cabem na coluna da esquerda (girada 90°). Não é preciso encolher.
 - Serigrafia: conferir a leitura das referências e onde pôr as que ficaram na F.Fab (ou deixar só no desenho de montagem).
 
 ## Decisões do usuário

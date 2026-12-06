@@ -102,4 +102,4 @@ Cada perna tem TVS bidirecional ao GND e atenuador 1k/1k (0,1 %). Só uma perna 
 - [ ] **Resistores de alta tensão.** Conferir a tensão de trabalho e de pulso dos 330 kΩ escolhidos e a distância entre seus pads (1206 → ~1,9 mm entre pads, com ~140 V de pico em cada um).
 - [ ] **Bornes de 4 mm.** O footprint é genérico (Banana_Jack_1Pin). Trocar pelo do borne de segurança comprado.
 - [ ] **Roteamento analógico.** Encurtar e simetrizar as trilhas P/N de cada canal até o ADC (U1 e U4), longe do clock (X1) e do SPI.
-- [ ] **Serigrafia.** `gerar_pcb.py 02` já sai sem aviso de referência (`serigrafia.py`); falta instalar no projeto (`--instalar`, apaga edições feitas à mão).
+- [x] **Serigrafia e instalação.** Placa regenerada e instalada no projeto em 2026-12-06 (`gerar_pcb.py 02 --instalar`): DRC sem erros. Ficam 32 avisos de serigrafia perto da borda e 4 de footprint diferente da biblioteca (J6–J9, de propósito).
