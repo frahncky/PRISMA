@@ -6,7 +6,7 @@ Rodar com o Python do KiCad (gerar_pcb.py faz isso):
 Carrega os footprints, liga as redes aos pads, posiciona (tabela P), desenha o
 contorno e os planos internos (In1 = GND, In2 = SYS) e exporta o DSN do Freerouting.
 """
-import re, sys
+import math, re, sys
 import pcbnew
 
 from kicad_env import FOOTPRINTS as KI
@@ -131,6 +131,9 @@ for ref, c in sorted(comps.items()):
         n = padnet.get((ref, pad.GetNumber()))
         if n:
             pad.SetNet(nets[n])
+    if ref == "BT1":
+        # Os dois pads "+" do suporte são o mesmo clipe: ligados por dentro, sem trilha.
+        fp.SetDuplicatePadNumbersAreJumpers(True)
     if ref.startswith("Q"):
         # O footprint VSON NexFET traz folga local de 0,15 mm, mas seus pads S/G ficam a
         # 0,14 mm entre si: 0,12 mm só neste footprint (fabricantes aceitam >= 0,1 mm).
@@ -173,6 +176,34 @@ def zone(layer, net, prio, margin=0.5):
         ol.Append(p.x, p.y)
     board.Add(zn)
     return zn
+
+def keepout_pilha(ref, raio, lado):
+    """Sem trilha nem via em F.Cu sob a pilha: a face de baixo da CR2032 é o "−" e só a
+    máscara a separaria das trilhas. O miolo já é o pad "−" (quadrado de lado 2·lado, GND);
+    faltam as quatro faixas entre os lados do quadrado e a borda da pilha. São quatro
+    segmentos de círculo: o Freerouting descarta a área proibida que contém o centro de um
+    pad SMD, e nenhum segmento contém (os pads "+" ficam fora do raio). O GND pode encher."""
+    pos = board.FindFootprintByReference(ref).GetPosition()
+    meio = math.acos(lado / raio)            # meia abertura do segmento
+    for k in range(4):
+        zn = pcbnew.ZONE(board)
+        zn.SetIsRuleArea(True)
+        zn.SetLayer(pcbnew.F_Cu)
+        zn.SetDoNotAllowTracks(True)
+        zn.SetDoNotAllowVias(True)
+        zn.SetDoNotAllowPads(False)
+        zn.SetDoNotAllowFootprints(False)
+        zn.SetDoNotAllowZoneFills(False)
+        ol = zn.Outline()
+        ol.NewOutline()
+        eixo = k * math.pi / 2
+        for i in range(13):                  # arco da borda da pilha; a corda fecha no lado do pad
+            a = eixo - meio + 2 * meio * i / 12
+            ol.Append(pos.x + pcbnew.FromMM(raio * math.cos(a)), pos.y + pcbnew.FromMM(raio * math.sin(a)))
+        board.Add(zn)
+
+if "BT1" in comps:
+    keepout_pilha("BT1", 10.3, 8.95)  # CR2032 Ø 20 mm + 0,3 mm; pad "−" de 17,8 mm (corda 0,05 mm fora)
 
 # planos: In1 = GND inteiro; In2 = SYS (barramento de 3,5-4,2 V que alimenta os dois boosts)
 board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
