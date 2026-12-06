@@ -95,7 +95,10 @@ O PLA comum é **HB** (UL 94) e amolece por volta de 55–60 °C. A IEC 61010-1 
 4. Nenhum metal acessível por fora: os parafusos da tampa ficam rebaixados no escareado, e os insertos ficam por dentro.
 5. Marcar "CAT III 300 V" junto dos bornes, que já são de segurança, com proteção contra toque e furo justo.
 
-As distâncias de isolação até os parafusos e insertos ainda precisam ser conferidas na norma (≈ 5,5 mm) **[conferir]**. Hoje, a coluna de canto mais próxima fica a cerca de 13 mm do corpo do borne L1.
+Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada. Para CAT III 300 V, isso dá de 5,5 a 6,5 mm nas fontes secundárias ([REV_B.md](../02_medição/REV_B.md#isolação-o-que-a-cat-iii-600-v-pede-2026-12-06)). Use 6,5 mm, o valor maior, até conferir no texto da norma. Hoje:
+
+- **Coluna de canto mais próxima até o corpo do borne L1:** cerca de 13 mm.
+- **Placa 03 (M8, lado do sistema) até o cobre da rede na placa 02:** pelo menos 7,4 mm na altura, fora a distância em profundidade.
 
 ## Pendências
 

@@ -252,7 +252,9 @@ A norma não é pública. Os números abaixo vêm de fontes secundárias e preci
 - **TI SLLA563 (IEC 61010-1, Tabela K.2, rede em categoria II):** 3,0 mm básica / 6,0 mm reforçada de 300 a 600 V. Essa é a base do certificado "reforçado EN 61010-1 até 600 V rms" dos isoladores, e **não** se aplica a entrada de medição CAT III.
 - **Pela IEC 60664-1 (estimativa):** o impulso da CAT III 600 V é de 6 kV, e a isolação reforçada sobe um nível, para 8 kV. Isso dá ≈ 8 mm no ar, contra os 10,5 mm do relatório. A diferença tem de ser resolvida na norma.
 
-Com qualquer desses números, os **7,25 mm** entre os pads do U3/U4 **não bastam para isolação reforçada em CAT III 600 V**. Os 8 mm dos próprios isoladores também não. Com **CAT III 300 V** (impulso de 4 kV, reforçada a 6 kV ≈ 5,5 mm), a placa atual atende.
+- **Broadcom AV02-2041EN, "Regulatory Guide to Isolation Circuits", Tabela 4.1.3** (IEC 61010-1 a partir da IEC 60664, grau de poluição 2, placa sem verniz; pela data, da 2ª edição da norma): em CAT III, **300 V: 3 / 3 mm na básica e 6,5 / 6,5 mm na reforçada** (no ar / na superfície); 600 V: 5,5 / 5,5 e 11,5 / 11,5 mm. É a única tabela completa achada em fonte legível (lida em 2026-12-06) e a mais conservadora para 300 V.
+
+Com qualquer desses números, os **7,25 mm** entre os pads do U3/U4 **não bastam para isolação reforçada em CAT III 600 V**. Os 8 mm dos próprios isoladores também não. Com **CAT III 300 V**, a placa atual atende mesmo pelo valor mais conservador: o impulso de 4 kV, com a reforçada a 6 kV, dá ≈ 5,5 mm, e a tabela da Broadcom pede 6,5 mm. A placa tem 7,25 mm. Acima de 2000 m de altitude as distâncias no ar aumentam (fator da IEC 60664-1), e o aparelho é especificado até 2000 m.
 
 O que decide é a tensão **ao terra** nas entradas:
 - 480Y/277 V, 380/220 V ou 220/127 V com neutro aterrado: no máximo 277 V ao terra. CAT III 300 V cobre.
@@ -287,9 +289,9 @@ Caminhos:
 
 - [x] Datasheets do ADS131M08, ISOW7741, ISO7762 e ESD9B5.0 conferidos ([tabela](#conferido-nos-datasheets-2026-12-06)). O esquema ganhou o REFIN com 100 nF e o desacoplamento do isoPower conforme o leiaute de referência (ERC limpo, 152 peças; PCB regenerada com DRC limpo).
 - [ ] Ainda **[conferir]**:
-  - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V (estimada em ≈ 5,5 mm, contra 7,25 mm na placa);
+  - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V: de 5,5 a 6,5 mm nas fontes secundárias, contra 7,25 mm na placa; falta só o texto da norma;
   - deriva da impedância de entrada do ADC (bancada).
-- [x] Conectores (decisão do usuário, 2026-12-06): M8 Phoenix 1694376 e bornes Hirschmann SEB 2610 F4,8 (4 mm, CAT III 1000 V, furo de 12,2 mm, faston de 4,8 mm), os dois no painel da [caixa](../caixa/LEIAME.md). Na placa: JST PH de 4 vias (J6–J9) e ilhas para fio de 0,5 mm² (J1–J5). **[conferir]** se o M8 de 2012 ainda é fabricado.
+- [x] Conectores (decisão do usuário, 2026-12-06): M8 Phoenix 1694376 e bornes Hirschmann SEB 2610 F4,8 (4 mm, CAT III 1000 V, furo de 12,2 mm, faston de 4,8 mm), os dois no painel da [caixa](../caixa/LEIAME.md). Na placa: JST PH de 4 vias (J6–J9) e ilhas para fio de 0,5 mm² (J1–J5). O M8 de 2012 ainda é vendido (Farnell, Bürklin) e tem pinos para placa: ver a [placa 03](../03_adaptador_m8/LEIAME.md).
 - [x] Rede casada do divisor da referência: **LT5400AIMS8E-1** (4 × 10 kΩ, grau A, −40 a 85 °C; decisão do usuário, 2026-12-06), RN1/RN2. Conferido no datasheet (rev C, cópia do chipsmall; o site da Analog não respondeu): pinagem R1 = 1–8, R2 = 2–7, R3 = 3–6, R4 = 4–5; pad exposto (9) isolado dos resistores, ligado ao GND do lado como blindagem AC, como o datasheet recomenda; pad de 1,88 × 1,68 mm. A biblioteca do KiCad não tem o LT5400: `esquema_02b.py` gera o símbolo `PRISMA:LT5400` (R_Pack04 + pino 9) e a `PRISMA.kicad_sym` ao lado do esquema.
 - [x] PCB (`placa_02b.py`, `gerar_pcb.py 02b`): monitores perto dos ADCs, NTC de tensão junto ao divisor, filtros nos pinos; DRC limpo.
 - [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo).
