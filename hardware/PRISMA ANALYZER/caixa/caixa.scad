@@ -43,10 +43,11 @@ p01_furos = [[132.5, 17.5], [245.5, 17.5], [132.5, 100.5], [245.5, 100.5]];
 borne_d = 12.2;                                // Hirschmann SEB 2610 F4,8: furo de 12,2 mm
 bornes_x = [26, 45, 64, 83, 102];              // L1, L2, L3, N, PE (face de cima, metade esquerda)
 z_bornes = 50;
-m8_d = 12.4;                                   // Phoenix 1694376: rosca M12 × 1 [conferir furo]
+m8_d = 12.2;  m8_chato = 10;                   // Phoenix 1694376: furo Ø 12,2 em "D", chato a 10 mm (datasheet)
 m8_y = [131, 147, 163, 179];                   // I1, I2, I3, IN (lateral esquerda), em frente aos JST J6–J9
 z_m8 = 40;
-reforco = 1.5;                                 // parede local de 4 mm em volta dos bornes e dos M8
+reforco = 1.5;                                 // bornes: parede local de 4 mm (painel até 6 mm)
+reforco_m8 = 1.0;                              // M8: parede de 3,5 mm (painel até 4,0 mm no datasheet)
 usb_y = 14 + 76;  usb_z = z_placa - 1.6 - 1.6; // USB-C (J1 da placa 01) [conferir altura]
 jack_y = 14 + 50; jack_z = z_placa - 1.6 - 6.5;// jack 12 V (J2) [conferir altura do centro]
 botao_y = 140;  botao_z = 40;  botao_d = 12.2; // botão liga/desliga de painel (fio até o QON) [conferir]
@@ -68,17 +69,25 @@ module caixa_arred(w, h, d, r) {
 }
 
 // furo passante numa parede, eixo perpendicular a ela
-module furo_parede(lado, pos, z, d) {
-    if (lado == "cima")  at(pos, -1, z)    rotate([90, 0, 0]) cylinder(d = d, h = t + reforco + 2);
-    if (lado == "baixo") at(pos, H + 1, z) rotate([-90, 0, 0]) cylinder(d = d, h = t + reforco + 2);
-    if (lado == "esq")   at(-1, pos, z)    rotate([0, -90, 0]) cylinder(d = d, h = t + reforco + 2);
-    if (lado == "dir")   at(W + 1, pos, z) rotate([0, 90, 0]) cylinder(d = d, h = t + reforco + 2);
+// furo redondo, ou em "D" com o chato a `chato` mm do lado oposto (no eixo x local)
+module furo_d(d, h, chato = 0) {
+    if (chato > 0) intersection() { cylinder(d = d, h = h); translate([-d / 2, -d / 2, -1]) cube([chato, d, h + 2]); }
+    else cylinder(d = d, h = h);
+}
+
+// furo passante numa parede, eixo perpendicular a ela (no "D", o chato fica para o lado da tampa)
+module furo_parede(lado, pos, z, d, chato = 0) {
+    h = t + reforco + 2;
+    if (lado == "cima")  at(pos, -1, z)    rotate([90, 0, 0]) furo_d(d, h, chato);
+    if (lado == "baixo") at(pos, H + 1, z) rotate([-90, 0, 0]) furo_d(d, h, chato);
+    if (lado == "esq")   at(-1, pos, z)    rotate([0, -90, 0]) furo_d(d, h, chato);
+    if (lado == "dir")   at(W + 1, pos, z) rotate([0, 90, 0]) furo_d(d, h, chato);
 }
 
 // disco de reforço por dentro da parede
-module reforco_parede(lado, pos, z, d) {
-    if (lado == "cima") at(pos, t - 0.01, z) rotate([90, 0, 0]) cylinder(d = d, h = reforco);
-    if (lado == "esq")  at(t - 0.01, pos, z) rotate([0, -90, 0]) cylinder(d = d, h = reforco);
+module reforco_parede(lado, pos, z, d, h = reforco) {
+    if (lado == "cima") at(pos, t - 0.01, z) rotate([90, 0, 0]) cylinder(d = d, h = h);
+    if (lado == "esq")  at(t - 0.01, pos, z) rotate([0, -90, 0]) cylinder(d = d, h = h);
 }
 
 // coluna de fechamento presa na parede, com mão-francesa de 45° por baixo (imprime sem suporte)
@@ -106,7 +115,7 @@ module bacia() {
             // anel do alto-falante de 28 mm (faixa livre embaixo da tela: ≈ 35 mm) [conferir]
             at(190, 190, tf) difference() { cylinder(d = 33, h = 3); translate([0, 0, -1]) cylinder(d = 29, h = 5); }
             for (x = bornes_x) reforco_parede("cima", x, z_bornes, 18);
-            for (y = m8_y) reforco_parede("esq", y, z_m8, 18);
+            for (y = m8_y) reforco_parede("esq", y, z_m8, 18, reforco_m8);
         }
         // janela da área visível
         bloco_v((W - vis_w) / 2, tela_y + (tela_h - vis_h) / 2, vis_w, vis_h, -1, tf + 2);
@@ -117,7 +126,7 @@ module bacia() {
         for (p = fecho) at(p[0], p[1], Dt - ins_h) cylinder(d = ins_d, h = ins_h + 1);
         // painel
         for (x = bornes_x) furo_parede("cima", x, z_bornes, borne_d);
-        for (y = m8_y) furo_parede("esq", y, z_m8, m8_d);
+        for (y = m8_y) furo_parede("esq", y, z_m8, m8_d, m8_chato);
         bloco_v(W - t - 1, usb_y - 5, t + 2, 10, usb_z - 2, 4);                 // USB-C 10 × 4
         furo_parede("dir", jack_y, jack_z, 9);                                   // jack 12 V
         furo_parede("dir", botao_y, botao_z, botao_d);
@@ -178,15 +187,17 @@ module montagem() {
 // USB-C. Por dentro, o reforço de 1,5 mm igual ao da caixa. No pé: uma coluna com inserto (como as das placas e
 // do fechamento) e um furo escareado igual ao da tampa. Gravação em mm na face de fora.
 teste_passo = 20;
-teste_furos = [[borne_d - 0.2, "B"], [borne_d, "B"], [borne_d + 0.2, "B"],
-               [m8_d - 0.2, "M8"], [m8_d, "M8"], [m8_d + 0.2, "M8"]];
+// [diâmetro, rótulo, chato, reforço]
+teste_furos = [[borne_d - 0.2, "B", 0, reforco], [borne_d, "B", 0, reforco], [borne_d + 0.2, "B", 0, reforco],
+               [m8_d - 0.2, "M8", m8_chato, reforco_m8], [m8_d, "M8", m8_chato, reforco_m8],
+               [m8_d + 0.2, "M8", m8_chato + 0.2, reforco_m8]];
 teste_L = len(teste_furos) * teste_passo + 10;
 teste_H = 46;  teste_pe = 25;  teste_z1 = 14;  teste_z2 = 34;
 
 module rotulo(x, z, txt) translate([x, 0.61, z]) rotate([90, 0, 0])
     linear_extrude(0.62) text(txt, size = 3.2, halign = "center", font = "Liberation Sans:style=Bold");
 
-module furo_y(x, z, d) translate([x, -1, z]) rotate([-90, 0, 0]) cylinder(d = d, h = t + reforco + 2);
+module furo_y(x, z, d, chato = 0) translate([x, -1, z]) rotate([-90, 0, 0]) furo_d(d, t + reforco + 2, chato);
 
 module teste() {
     xs = [for (i = [0 : len(teste_furos) - 1]) 5 + teste_passo / 2 + i * teste_passo];
@@ -195,11 +206,11 @@ module teste() {
         union() {
             cube([teste_L, t, teste_H]);                                          // parede
             cube([teste_L, teste_pe, tl]);                                        // pé (espessura da tampa)
-            for (x = xs) translate([x, t - 0.01, teste_z1]) rotate([-90, 0, 0]) cylinder(d = 18, h = reforco);
+            for (i = [0 : len(xs) - 1]) translate([xs[i], t - 0.01, teste_z1]) rotate([-90, 0, 0]) cylinder(d = 18, h = teste_furos[i][3]);
             translate([20, 17, 0]) cylinder(d = boss_d, h = tl + placa_hs);       // coluna com inserto
         }
         for (i = [0 : len(teste_furos) - 1]) {
-            furo_y(xs[i], teste_z1, teste_furos[i][0]);
+            furo_y(xs[i], teste_z1, teste_furos[i][0], teste_furos[i][2]);
             rotulo(xs[i], 2, str(teste_furos[i][1], " ", teste_furos[i][0]));
         }
         furo_y(xb - 35, teste_z2, 9);                     rotulo(xb - 35, 24, "J 9");

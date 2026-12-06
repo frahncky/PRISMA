@@ -82,7 +82,7 @@ Por que não há carga nem jumper na placa:
 - **Configuração.** O modo de cada canal é escolhido pelo sensor. Não sobra jumper para esquecer.
 
 Cada canal tem:
-- **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. Peça escolhida (2026-12-06): Phoenix SACC-DSI-M8FS-4CON-L-180 (1694376), fêmea, código A, IP67, rosca M12 com porca por dentro da caixa, solda para fio. Ele fica na lateral esquerda da caixa impressa; um chicote curto leva ao JST PH de 4 vias (J6–J9) na placa (pinagem em ../caixa/chicotes.md).
+- **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. Peça escolhida (2026-12-06): Phoenix SACC-DSI-M8FS-4CON-L-180 (1694376), fêmea, código A, IP67, 30 V / 4 A, rosca M12 × 1, montagem por trás com porca chata por fora, furo em "D" (Ø 12,2 com chato a 10 mm), painel de até 4,0 mm. A saída é por 4 pinos de Ø 0,6 mm para solda em placa, e não por copos para fio (datasheet de 2012). Ele fica na lateral esquerda da caixa impressa; um chicote curto leva ao JST PH de 4 vias (J6–J9) na placa (pinagem em ../caixa/chicotes.md).
 - **Supressores ESD9B5.0ST5G nos três pinos:** bidirecionais, 15 pF típicos (0 V, 1 MHz), V_RWM = 5,0 V e fuga ≤ 100 nA a 5 V (datasheet onsemi). Com sinais ≤ 1,2 V a fuga é bem menor e só gera offset DC, que a medição em CA descarta. TVS grandes (SMAJ) teriam capacitância de nF, que varia com a tensão e distorce o sinal de uma bobina.
 - **Polarização:** 100 kΩ por perna ao GND, que fixa o modo comum de um sensor flutuante. Com a fonte da bobina na faixa de 100–400 Ω, a carga de 200 kΩ diferencial vale 0,2 %, que a calibração absorve.
 - **Filtro:** 470 + 470 Ω 0,1 % / 2,2 nF C0G, com fc ≈ 77 kHz e τ ≈ 2 µs.

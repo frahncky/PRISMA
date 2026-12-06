@@ -35,7 +35,7 @@ Antes da caixa inteira (cerca de 10 h de impressão), imprima [stl/teste_furos.s
 | Furo | Medidas | O que conferir |
 |---|---|---|
 | Borne SEB 2610 (B) | 12,0 · **12,2** · 12,4 | entra sem forçar, a porca aperta e o borne não gira; reforço de 1,5 mm por dentro, parede de 4 mm como na caixa |
-| M8 Phoenix 1694376 (M8) | 12,2 · **12,4** · 12,6 | a rosca M12 × 1 passa e a porca chata aperta; idem reforço |
+| M8 Phoenix 1694376 (M8) | furo em "D": 12,0 · **12,2** · 12,4, chato a 10 mm (10,2 no maior) | a rosca M12 × 1 passa, o chato impede o giro e a porca chata aperta; reforço de 1,0 mm, parede de 3,5 mm (o datasheet aceita até 4,0) |
 | Jack de 12 V (J) | 9 | o corpo do jack da placa 01 passa com folga |
 | Botão (BT) | 12,2 | o botão de painel escolhido entra e trava |
 | USB-C | 10 × 4 | o plugue entra até o fim (o recorte fica na frente do conector da placa) |
@@ -66,7 +66,7 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
 - **Placa 01 (alimentação, 120 × 90 mm):** girada 180°, em cima à direita (x 129–249, y 14–104 mm). O USB-C (J1) e o jack (J2) ficam junto da lateral direita, e o XT30 para dentro.
 - **Bateria 18650:** num suporte comprado, embaixo da placa 01, preso em 2 colunas M3 da tampa.
 - **Face de cima:** 5 furos de 12,2 mm para os bornes Hirschmann SEB 2610 (L1, L2, L3, N, PE), com passo de 19 mm. A parede tem um reforço de 4 mm em volta de cada furo, e o borne aceita painel de até 6 mm.
-- **Lateral esquerda:** 4 furos de 12,4 mm para os M8 Phoenix 1694376 (rosca M12 × 1): I1, I2, I3 e IN, em frente aos JST.
+- **Lateral esquerda:** 4 furos em "D" para os M8 Phoenix 1694376 (Ø 12,2 mm com chato a 10 mm, conforme o datasheet), na frente dos JST: I1, I2, I3 e IN. A parede fica com 3,5 mm nesse ponto, abaixo do máximo de 4,0 mm do conector. O conector entra por dentro, e a porca chata aperta por fora.
 - **Lateral direita:**
   - recorte de 10 × 4 mm para o USB-C;
   - furo de 9 mm para o jack de 12 V;
@@ -100,12 +100,11 @@ As distâncias de isolação até os parafusos e insertos ainda precisam ser con
 ## Pendências
 
 - [ ] Medir na peça e ajustar no `caixa.scad`:
-  - furo do M8 (12,4 mm);
   - altura do centro do USB-C e do jack em relação à placa 01;
   - Pi 5 com o cooler;
   - alto-falante;
   - suporte da 18650;
   - botão de painel.
 - [ ] Imprimir a faixa de teste (abaixo) e passar as medidas que deram certo para o `caixa.scad`.
-- [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Ainda falta conferir a numeração dos copos do M8 e o contato JST.
+- [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Falta decidir como ligar os fios aos pinos do M8 (ver chicotes.md).
 - [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.
