@@ -214,4 +214,4 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 - [ ] PCB (`placa_02b.py`): barreira mais larga, monitores perto dos ADCs, NTC de tensão junto ao divisor, roteamento simétrico P/N.
 - [x] Firmware: itens 1–5 acima (testado no PC, firmware 0.10).
 - [ ] Bancada da primeira placa: [roteiro e critérios](../../../docs/analyzer/bancada-rev-b.md) (`scripts/bancada_analyzer.py`).
-- [x] RTC com bateria: fica na placa 01 rev B (DS3231SN + CR2032, I2C 0x68 no J5; ver o LEIAME da 01). Firmware 0.11 com `ANALYZER_RTC=1`. Falta pôr no esquema da placa 01.
+- [x] RTC com bateria: fica na placa 01 rev B (DS3231SN + CR2032, I2C 0x68 no J5; ver o LEIAME da 01). Firmware 0.11 com `ANALYZER_RTC=1`; esquema proposto em `ferramentas/esquema_01b.py`. Falta a PCB.

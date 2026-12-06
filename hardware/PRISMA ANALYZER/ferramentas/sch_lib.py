@@ -94,8 +94,9 @@ def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n',
 
 def fmt(v): return ("%.2f" % v).rstrip('0').rstrip('.')
 
-def place(lib, name, ref, value, x, y, nets, fp=None, extra=None):
-    """nets: {pin number or pin name: net}. Net 'GND' -> power symbol, 'NC' -> no_connect."""
+def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None):
+    """nets: {pin number or pin name: net}. Net 'GND' -> power symbol, 'NC' -> no_connect.
+    ref_at: (x, y) da referência (o valor vai 2,54 mm abaixo), quando a posição automática colide."""
     lid = f"{lib}:{name}"
     if lid not in lib_syms:
         lib_syms[lid] = flat_sym(lib, name)
@@ -116,6 +117,8 @@ def place(lib, name, ref, value, x, y, nets, fp=None, extra=None):
         top = y - max(p["y"] for p in pins) - 6.35
         left = x + min(p["x"] for p in pins) + 2.54
         rp, vp = (left, top - 2.54), (left, top)
+    if ref_at:
+        rp, vp = ref_at, (ref_at[0], ref_at[1] + 2.54)
     props = [("Reference", ref, rp[0], rp[1]), ("Value", value, vp[0], vp[1]),
              ("Footprint", fp, x, y), ("Datasheet", ds, x, y)]
     if extra:

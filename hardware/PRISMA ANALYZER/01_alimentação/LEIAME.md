@@ -55,12 +55,20 @@ D+/D− ficam abertos. A detecção BC1.2 cai em "adaptador desconhecido" (3 A),
 
 ## Rev B: RTC com bateria
 
-Ainda não está no esquema (o KiCad desta placa é da rev A). O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`).
+**Estado:** esquema proposto, 2026-12-06. ERC sem erros nem avisos (`kicad-cli`). O esquema do projeto (rev A) **não** foi tocado. A rev B é gerada por [ferramentas/esquema_01b.py](../ferramentas/esquema_01b.py): os blocos 1 a 7 são os da rev A, e o bloco 8 é o RTC.
 
-- **U4 DS3231SN** (SOIC-16W, oscilador TCXO interno, ±2 ppm de 0 a 40 °C): no I2C do J5, endereço 0x68. Não colide com o BQ25798 (0x6B) nem com o DS2484 (0x18) e o PCA9536 (0x41) da identificação dos sensores na placa 02.
-- **VCC** no +3V3 do TLV75733, com 100 nF + 1 µF junto ao pino. **VBAT** numa CR2032 (suporte SMD), com 100 nF. Corrente da bateria ≈ 3 µA: a CR2032 dura > 5 anos.
+```powershell
+cd "hardware/PRISMA ANALYZER/ferramentas"
+python esquema_01b.py "saida/01_alimentação_revB/01_alimentação.kicad_sch"
+```
+
+O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`). Ainda não há PCB (`placa_01.py` posiciona só as peças da rev A).
+
+- **U5 DS3231SN#** (SOIC-16W, oscilador TCXO interno, ±2 ppm de 0 a 40 °C): no I2C do J5, endereço 0x68. Não colide com o BQ25798 (0x6B) nem com o DS2484 (0x18) e o PCA9536 (0x41) da identificação dos sensores na placa 02.
+- **Símbolo:** o do DS3231M da biblioteca do KiCad, que tem a mesma pinagem: 5 a 13 ao GND, 14 VBAT, 15 SDA, 16 SCL. O valor e a descrição pedem o **SN** (TCXO). O M (MEMS, ±5 ppm) também funcionaria, com o dobro da deriva. **[conferir]** os pinos 5–12 no datasheet do SN ("N.C., ligar ao GND").
+- **VCC** no +3V3 do TLV75733, com 100 nF (C43) junto ao pino (o +3V3 já tem 2,2 µF no LDO). **VBAT** na BT1 CR2032 (suporte SMD Keystone 3034), com 100 nF (C44). Corrente da bateria ≈ 3 µA: a CR2032 dura > 5 anos.
 - **SDA/SCL:** usam os pull-ups que já existem no J5. Com o 3V3 desligado, o DS3231 desliga a interface I2C. Ele não carrega o barramento.
-- **~INT/SQW e 32kHz:** abertos (o firmware desliga a saída de 32 kHz e os alarmes). Deixe um ponto de teste no 32kHz para conferir o oscilador.
+- **~INT/SQW e 32kHz:** abertos (o firmware desliga a saída de 32 kHz e os alarmes). O oscilador se confere pelo firmware: a virada do segundo tem de chegar em 1,5 s, e `rtc_offset_ms` mostra a deriva.
 - **~RST:** aberto (tem pull-up interno). Não ligue ao reset do ESP.
 - Bateria trocável sem desmontar a placa, perto da borda. Sem diodo nem resistor em série (o DS3231 já comuta a alimentação).
 
@@ -70,7 +78,8 @@ Ainda não está no esquema (o KiCad desta placa é da rev A). O firmware 0.11 j
 - [ ] Escolher a célula 18650 (alta descarga, ≥ 10 A) e o módulo BMS 1S; definir o conector do NTC no pack.
 - [ ] Revisar a compensação dos boosts com a carga real (transiente do Raspberry).
 - [ ] Confirmar a pinagem do footprint do jack e do USB-C escolhidos.
-- [ ] Rev B: incluir o DS3231SN e a CR2032 (seção acima) no esquema.
+- [x] Rev B: DS3231SN e CR2032 no esquema proposto (`esquema_01b.py`).
+- [ ] Rev B: posicionar U5, C43, C44 e BT1 na PCB (`placa_01.py`): o DS3231 longe dos indutores dos boosts e do BQ25798 (o TCXO mede a temperatura do próprio chip); BT1 perto da borda.
 - [ ] Layout: laços de comutação curtos (VBUS/PMID/SYS caps no U1; VIN/VOUT caps nos U2/U3), plano de GND contínuo, trilhas de 5 A no SYS/BAT/+5V_HMI.
 
 ## PCB (rev A, rascunho revisado)

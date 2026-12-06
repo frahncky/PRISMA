@@ -27,6 +27,7 @@ python gerar_pcb.py 02                 # gera em saida/02_medição/ e mostra o 
 python gerar_pcb.py 01 --instalar      # gera e, com DRC limpo, substitui a PCB do projeto
 
 python esquema_01.py saida/01_alimentação.kicad_sch   # esquema da placa 01, do zero
+python esquema_01b.py saida/01_alimentação_revB/01_alimentação.kicad_sch   # rev B da placa 01 (com o RTC)
 python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # proposta da rev B da placa 02
 ```
 
@@ -50,6 +51,7 @@ python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # propost
 | `kicad_env.py` | — | caminhos do KiCad e do Freerouting |
 | `sch_lib.py` | Python | símbolos das bibliotecas do KiCad, fios, rótulos, GND, PWR_FLAG e escrita do `.kicad_sch` |
 | `esquema_01.py`, `esquema_02.py` | Python | o desenho de cada esquema (blocos, valores, ligações) |
+| `esquema_01b.py` | Python | rev B proposta da placa 01: a rev A (`esquema_01.desenhar`) mais o RTC DS3231SN + CR2032 ([LEIAME](../01_alimentação/LEIAME.md#rev-b-rtc-com-bateria)); ainda sem PCB |
 | `esquema_02b.py` | Python | rev B proposta da placa 02 ([REV_B.md](../02_medição/REV_B.md)); ainda sem `placa_02b.py` |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
 | `placa_01.py`, `placa_02.py` | Python do KiCad | montagem e posicionamento de cada placa |
