@@ -62,7 +62,21 @@ cd "hardware/PRISMA ANALYZER/ferramentas"
 python esquema_01b.py "saida/01_alimentação_revB/01_alimentação.kicad_sch"
 ```
 
-O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`). Ainda não há PCB (`placa_01.py` posiciona só as peças da rev A).
+O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`).
+
+**PCB da rev B** (2026-12-06): `python gerar_pcb.py 01b` gera esquema e placa em `ferramentas/saida/01_alimentação_revB/`. DRC sem erros, tudo conectado, paridade com o esquema. Os avisos são de serigrafia e cobre isolado, do mesmo tipo dos da rev A (116 contra 109). A rev A do projeto não muda: `--instalar` é recusado para a `01b`.
+
+| Peça | Posição (mm, canto superior esquerdo) | Por quê |
+|---|---|---|
+| BT1 (CR2032, Keystone 3034) | (82; 37,5) | único vão de 24 × 21 mm na placa, entre o carregador e a coluna da direita |
+| U5 (DS3231SN) | (102; 34) | > 40 mm do BQ25798 e do L1, > 30 mm dos indutores dos boosts; ~15 mm do J5 |
+| C43, C44 | junto aos pinos 2 (VCC) e 14 (VBAT) | desacoplamento |
+
+Para revisar à mão no KiCad antes de fabricar:
+
+- SDA, SCL, ~CE, TS e STAT passam em F.Cu por baixo do suporte da pilha (sob máscara). O ideal é levá-los para fora da área do BT1 ou para B.Cu, onde já passam ~INT, ~QON, REGN e +3V3.
+- Os dois pads "+" do suporte estão ligados por uma trilha (VBAT_RTC ≈ 50 mm). O clipe já os une; a trilha pode sair.
+- A pilha fica no meio da placa, não na borda: trocá-la exige tirar a placa da caixa. Se a caixa permitir, aumente a placa ou mova o J8/SW2 para liberar a borda direita.
 
 - **U5 DS3231SN#** (SOIC-16W, oscilador TCXO interno, ±2 ppm de 0 a 40 °C): no I2C do J5, endereço 0x68. Não colide com o BQ25798 (0x6B) nem com o DS2484 (0x18) e o PCA9536 (0x41) da identificação dos sensores na placa 02.
 - **Símbolo:** o do DS3231M da biblioteca do KiCad, que tem a mesma pinagem: 5 a 13 ao GND, 14 VBAT, 15 SDA, 16 SCL. O valor e a descrição pedem o **SN** (TCXO). O M (MEMS, ±5 ppm) também funcionaria, com o dobro da deriva. **[conferir]** os pinos 5–12 no datasheet do SN ("N.C., ligar ao GND").
@@ -79,7 +93,8 @@ O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`). Ainda não há PCB (`
 - [ ] Revisar a compensação dos boosts com a carga real (transiente do Raspberry).
 - [ ] Confirmar a pinagem do footprint do jack e do USB-C escolhidos.
 - [x] Rev B: DS3231SN e CR2032 no esquema proposto (`esquema_01b.py`).
-- [ ] Rev B: posicionar U5, C43, C44 e BT1 na PCB (`placa_01.py`): o DS3231 longe dos indutores dos boosts e do BQ25798 (o TCXO mede a temperatura do próprio chip); BT1 perto da borda.
+- [x] Rev B: U5, C43, C44 e BT1 posicionados e roteados (`gerar_pcb.py 01b`, DRC limpo).
+- [ ] Rev B: revisão manual da PCB (itens acima) e projeto da rev B no KiCad.
 - [ ] Layout: laços de comutação curtos (VBUS/PMID/SYS caps no U1; VIN/VOUT caps nos U2/U3), plano de GND contínuo, trilhas de 5 A no SYS/BAT/+5V_HMI.
 
 ## PCB (rev A, rascunho revisado)

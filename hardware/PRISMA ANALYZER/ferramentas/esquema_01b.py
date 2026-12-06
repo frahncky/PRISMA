@@ -25,8 +25,7 @@ place("Timer_RTC", "DS3231M", nref("U"), "DS3231SN#", 345.44, 238.76, {
     "VCC": "+3V3", "VBAT": "VBAT_RTC", "SDA": "SDA", "SCL": "SCL", "GND": "GND",
     "32KHZ": "NC", "~{INT}/SQW": "NC", "~{RST}": "NC"},
       "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm",
-      {"Description": "RTC I2C com TCXO, ±2 ppm 0–40 °C (DS3231SN, não o DS3231M de MEMS)"},
-      ref_at=(350.52, 223.52))
+      ref_at=(350.52, 223.52))  # o valor pede o SN (TCXO, ±2 ppm), não o M (MEMS)
 C("100nF", "+3V3", "GND", 370.84, 233.68, C0402)
 C("100nF", "VBAT_RTC", "GND", 381.0, 233.68, C0402)
 place("Device", "Battery_Cell", nref("BT"), "CR2032", 393.7, 233.68, {"+": "VBAT_RTC", "-": "GND"},

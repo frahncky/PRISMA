@@ -1,6 +1,9 @@
 """Gera a PCB de uma placa do PRISMA ANALYZER a partir do esquema do projeto.
 
-    python gerar_pcb.py 01|02 [--passadas N] [--instalar]
+    python gerar_pcb.py 01|01b|02 [--passadas N] [--instalar]
+
+01b: rev B da placa 01 (com o RTC). O esquema sai de esquema_01b.py, e não do projeto;
+o resultado fica em ferramentas/saida/01_alimentação_revB/ (sem --instalar).
 
 Etapas (cada uma imprime um resumo):
   1. pasta de trabalho em ferramentas/saida/<placa>/ com o esquema do projeto e um
@@ -23,7 +26,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from kicad_env import CLI, FREEROUTING_JAR, PYTHON  # noqa: E402
 
-PROJETOS = {"01": "01_alimentação", "02": "02_medição"}
+PROJETOS = {"01": "01_alimentação", "01b": "01_alimentação", "02": "02_medição"}
+REVISOES = {"01b": ("esquema_01b.py", "01_alimentação_revB")}   # esquema gerado, pasta de trabalho
+BASE = {"01b": "01"}                                              # mesma placa, mesmas regras e scripts
 
 # Net classes: todas roteiam a 0,2 mm (passo de 0,4 mm no BQ25798); a corrente alta vai
 # pelos planos e pelas áreas de cobre de potencia.py. Na placa 02 a classe HV mantém
@@ -90,22 +95,28 @@ def main():
         sys.exit("Defina FREEROUTING_JAR com o caminho do freerouting-2.x.jar")
 
     nome = PROJETOS[a.placa]
+    placa = BASE.get(a.placa, a.placa)
+    if a.placa in REVISOES and a.instalar:
+        sys.exit("a rev B ainda não tem projeto no KiCad: o resultado fica em ferramentas/saida/")
     proj = os.path.join(os.path.dirname(HERE), nome)
-    work = os.path.join(HERE, "saida", nome)
+    work = os.path.join(HERE, "saida", REVISOES[a.placa][1] if a.placa in REVISOES else nome)
     os.makedirs(work, exist_ok=True)
     sch, pro, pcb = (os.path.join(work, f"{nome}.{ext}") for ext in ("kicad_sch", "kicad_pro", "kicad_pcb"))
     net, dsn, ses = (os.path.join(work, f"{nome}.{ext}") for ext in ("net", "dsn", "ses"))
 
     print(f"1. pasta de trabalho: {work}")
-    shutil.copy(os.path.join(proj, f"{nome}.kicad_sch"), sch)
+    if a.placa in REVISOES:
+        run([sys.executable, os.path.join(HERE, REVISOES[a.placa][0]), sch], cwd=HERE)
+    else:
+        shutil.copy(os.path.join(proj, f"{nome}.kicad_sch"), sch)
     shutil.copy(os.path.join(proj, f"{nome}.kicad_pro"), pro)
-    configurar(pro, a.placa)
+    configurar(pro, placa)
     with open(pcb, "w", encoding="utf-8") as f:
         f.write('(kicad_pcb (version 20260206) (generator "pcbnew") (generator_version "10.0")\n)\n')
 
     print("2. netlist e montagem da placa")
     run([CLI, "sch", "export", "netlist", "--format", "kicadsexpr", "-o", net, sch])
-    kpy(f"placa_{a.placa}.py", net, pcb, dsn, cwd=work)
+    kpy(f"placa_{placa}.py", net, pcb, dsn, cwd=work)
     d = drc(pcb, os.path.join(work, "drc_posicao.json"))
     erros = [v for v in d["violations"] if v["severity"] == "error"]
     if erros:
@@ -119,16 +130,16 @@ def main():
     open(os.path.join(work, "freerouting.log"), "w", encoding="utf-8").write(log)
     if not os.path.exists(ses):
         sys.exit("o Freerouting não gerou o SES (ver freerouting.log)")
-    kpy("rota.py", pcb, ses, a.placa, cwd=work)
+    kpy("rota.py", pcb, ses, placa, cwd=work)
 
-    if a.placa == "01":
+    if placa == "01":
         print("4. trilhas de potência")
         kpy("alargar.py", pcb, cwd=work)
         drc(pcb, os.path.join(work, "drc_alargar.json"))
         kpy("ajustes.py", pcb, os.path.join(work, "drc_alargar.json"), cwd=work)
 
     print("5. áreas de potência e vias de costura")
-    kpy("potencia.py", pcb, a.placa, cwd=work)
+    kpy("potencia.py", pcb, placa, cwd=work)
 
     print("6. DRC final")
     d = drc(pcb, os.path.join(work, "drc_final.json"), parity=True)

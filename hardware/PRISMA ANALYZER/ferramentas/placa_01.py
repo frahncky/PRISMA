@@ -91,6 +91,9 @@ P = {
     "SW2": (98, 72, 0), "R24": (92, 72, 90),
     "U4": (86, 62, 0), "C41": (82, 66, 90), "C42": (90, 66, 90), "R25": (95, 62, 90), "D4": (95, 66, 90),
     "J8": (84, 82, 90),
+    # rev B: RTC com bateria (esquema_01b.py). O DS3231 longe dos indutores e do BQ25798
+    # (o TCXO compensa pela temperatura do próprio chip); a pilha no único vão de 24 × 21 mm.
+    "BT1": (82, 37.5, 0), "U5": (102, 34, 0), "C43": (95.2, 30.8, 90), "C44": (108.8, 32.1, 90),
 }
 missing = sorted(set(comps) - set(P))
 assert not missing, missing
