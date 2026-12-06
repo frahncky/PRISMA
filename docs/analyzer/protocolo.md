@@ -5,6 +5,9 @@ O PRISMA ANALYZER mede no próprio aparelho, pelo método da IEC 61000-4-30 clas
 ## Transporte
 
 - **USB CDC** (115200 nominal; a USB nativa ignora a taxa) ou **TCP 3333** (`prisma.local` por mDNS). As mensagens são as mesmas nos dois.
+- **MQTT** (opcional, firmware 0.14): as mesmas linhas, sem o `
+
+`, publicadas num broker. Ver [Publicação MQTT](#publicação-mqtt).
 - **Linhas JSON:** ASCII, uma mensagem por linha, terminada em `\r\n`, com no máximo 8 KB. O aparelho só manda linhas inteiras.
 - **Integridade:** não há CRC na linha. A USB e o TCP já detectam erro, e uma linha truncada falha no parser JSON e é descartada. As falhas da **medição** vêm nas marcas (`flags`) de cada resultado.
 - **Tempo:** `start` conta amostras desde a partida do aparelho (`fs` em `pq_info`). Com o relógio acertado (NTP, comando `time` ou RTC), `pq_window`, `pq_agg`, `pq_event` e `pq_freq` trazem também `utc`: a hora UTC da primeira amostra, em ms desde 1970. Sem relógio, o campo não vem.
@@ -219,6 +222,26 @@ Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error
 | `{"cmd":"sensor_write","port":P,"rom":"F20000000010032D"}` | Grava os 128 bytes montados na EEPROM do sensor do conector P (0–3 = I1, I2, I3, IN). `rom` é a do `pq_sensor` do conector: outro sensor no lugar é recusado. O aparelho recusa um registro incompleto ou inválido (CRC, limites), grava de 8 em 8 bytes e relê tudo; `pq_ack` diz o resultado. A gravação para o laço ≈ 1 s (linhas de saída podem se perder, contadas em `out_drop_lines`), e o `pq_sensor` novo sai quando a varredura confirma o conector (≈ 4 s). |
 
 Um `set` vale na hora e não fica gravado até o `save`: se o aparelho reiniciar antes, volta a calibração gravada.
+
+## Publicação MQTT
+
+Com `PRISMA_MQTT_URI` no `secrets.h` ([firmware](../../firmware/analyzer_esp32s3/README.md#publicação-mqtt-libiot-firmware-014)), cada linha vai, sem o `
+`, para `<prefixo>/<série>/<tópico>`. O prefixo padrão é `prisma`; a série é a do `pq_info` (12 dígitos hex). Exemplo: `prisma/A1B2C3D4E5F6/agg/10min`.
+
+| Mensagem | Tópico | QoS | Retido |
+|---|---|---|---|
+| (presença) | `online` | 1 | sim: "1" conectado, "0" pelo LWT |
+| `pq_info` | `info` | 1 | sim |
+| `pq_config` | `config` | 1 | sim |
+| `pq_sensor` | `sensor/<porta>` (0–3) | 1 | sim |
+| `pq_agg` 10 min / 2 h | `agg/10min`, `agg/2h` | 1 | não |
+| `pq_event` | `event` | 1 | não |
+| `pq_freq` | `freq` | 0 | não |
+| `pq_agg` 150/180 ciclos | `agg/150c` | 0 | não; só com `PRISMA_MQTT_AGG3S=1` |
+| `pq_window` | `window` | 0 | não; só com `PRISMA_MQTT_WINDOWS=1` |
+| `status`, `pq_selftest` | `status`, `selftest` | 0 | não; no máximo 1 por `PRISMA_MQTT_SLOW_S` (60 s) |
+
+`pq_wave` e `pq_ack` não são publicados: são respostas a quem pediu pela USB ou pelo TCP. O aparelho não assina nenhum tópico, então comandos só chegam pela USB e pelo TCP.
 
 ## Versões
 

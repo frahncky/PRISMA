@@ -2,7 +2,7 @@
 
 **Estado:** compila no PlatformIO (`pio run`, ambientes `analyzer` e `analyzer_psram`). A cadeia inteira foi testada no PC com ADCs simulados: quadros de 24 bits, fila, conversão, medição e saída JSON. Ver [tests/test_analyzer_firmware.py](../../tests/test_analyzer_firmware.py) e [tests/test_pq_core.py](../../tests/test_pq_core.py). **Ainda não foi gravado num ESP32-S3 nem ligado à placa 02_medição**, que também ainda não foi fabricada.
 
-O ESP32-S3 lê os dois ADS131M04 da placa [02_medição](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) e **mede ele mesmo** as grandezas pelo método da IEC 61000-4-30 classe S. Os resultados saem pela USB e pela rede (TCP 3333) no [protocolo do ANALYZER](../../docs/analyzer/protocolo.md), que o app PRISMA já exibe.
+O ESP32-S3 lê os dois ADS131M04 da placa [02_medição](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) e **mede ele mesmo** as grandezas pelo método da IEC 61000-4-30 classe S. Os resultados saem pela USB, pela rede (TCP 3333) e, opcionalmente, por MQTT/TLS no [protocolo do ANALYZER](../../docs/analyzer/protocolo.md), que o app PRISMA já exibe.
 
 ## Fluxo
 
@@ -208,6 +208,16 @@ O bit OSF (oscilador parou: bateria fraca ou ausente) marca a hora como perdida.
 
 Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arquivo, o firmware fala só pela USB.
 
+## Publicação MQTT (`lib/iot`, firmware 0.14)
+
+Com `PRISMA_MQTT_URI` no `secrets.h`, o aparelho liga o cliente `esp-mqtt` do ESP-IDF quando o Wi-Fi conecta e publica as mesmas linhas da USB em `<prefixo>/<série>/<tópico>`. A tabela de tópicos está no [protocolo](../../docs/analyzer/protocolo.md#publicação-mqtt).
+
+- **Só publica.** Nenhum tópico é assinado: nada pela rede muda a medição ou a calibração.
+- **TLS:** `mqtts://` verifica o certificado do servidor, pela `PRISMA_MQTT_CA` ou pelo pacote de CAs públicas do ESP-IDF. `mqtt://` é texto puro.
+- **Rede caída:** QoS 0 (janelas, frequência, estado) é descartado na hora; QoS 1 (agregações de 10 min e 2 h, eventos) espera na fila do cliente, até `PRISMA_MQTT_OUTBOX_KB`. O ESP-IDF pré-compilado apaga da fila o que passa de 30 s (`CONFIG_MQTT_OUTBOX_EXPIRED_TIMEOUT_MS`). Para quedas longas, o registro tem de ficar no host ou num cartão SD (ainda não há).
+- **Presença:** `online` retido, "1" ao conectar e "0" pelo testamento (LWT) do broker quando o aparelho some. A cada conexão o aparelho manda de novo `pq_info`, `pq_config` e os `pq_sensor` (retidos).
+- **Fila sem bloquear:** `esp_mqtt_client_enqueue` copia a mensagem e a tarefa do cliente (prioridade 2, abaixo do processamento) manda. O laço nunca espera a rede.
+
 ## Saída: protocolo do ANALYZER
 
 Linhas JSON nos dois sentidos, pela USB e pelo TCP 3333. A especificação completa está em [docs/analyzer/protocolo.md](../../docs/analyzer/protocolo.md).
@@ -241,6 +251,7 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 - `proc_max_us`: maior tempo de `pq::Engine::push` nos últimos 5 s, ou seja, o processamento de uma janela. Tem de ficar bem abaixo da duração de uma fila cheia.
 - `windows`, `flagged_windows`, `synced`: janelas, janelas marcadas e sincronismo com a rede.
 - `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída.
+- `mqtt`, `mqtt_sent`, `mqtt_drop` (só com `PRISMA_MQTT_URI`): cliente parado (0), desconectado (1) ou conectado (2); mensagens postas na fila; mensagens descartadas (rede caída ou fila cheia).
 - `rtc`, `rtc_offset_ms`, `rtc_temp` (só com `ANALYZER_RTC=1`): RTC ausente (0), sem hora (1, troque a bateria) ou ok (2); diferença para o NTP/PC na última leitura; temperatura do DS3231 (°C).
 
 ## Primeira ligação em bancada
@@ -261,11 +272,12 @@ Rev B: siga o [roteiro da bancada](../../docs/analyzer/bancada-rev-b.md). O `scr
 ## Testes
 
 ```bash
-uv run pytest tests/test_analyzer_firmware.py tests/test_pq_core.py tests/test_ui_analyzer.py
+uv run pytest tests/test_analyzer_firmware.py tests/test_analyzer_mqtt.py tests/test_pq_core.py tests/test_ui_analyzer.py
 cd firmware/analyzer_esp32s3 && pio run            # compila os dois ambientes
 pio run -e analyzer_psram -t upload                 # grava (escolha o ambiente do seu módulo)
 ```
 
 - `test_analyzer_firmware.py` compila no PC `lib/ads131m`, `lib/analyzer_acq`, `lib/pq_core` e `tests/analyzer/acq_check.cpp`. Confere o driver (comandos, registradores, CRC), a fila, a conversão com o PGA e a cadeia completa com quadros de 24 bits: medições, marcas de CRC e de saturação, e as linhas JSON.
+- `test_analyzer_mqtt.py` passa as linhas do `acq_check` pelo roteador de `lib/iot` (`tests/analyzer/mqtt_check.cpp`) e confere tópicos, QoS, retenção, o limite do estado e do autoteste e o payload sem CR LF.
 - `test_pq_core.py` mede a exatidão do núcleo com sinais conhecidos que passam pelo modelo do filtro do ADC.
 - `test_analyzer_firmware.py` também passa a saída do firmware pelo decodificador do app (`prisma.core.analyzer`) e confere os comandos nos dois sentidos. `test_ui_analyzer.py` confere a tela do app com janelas, agregações, eventos e forma de onda do aparelho.

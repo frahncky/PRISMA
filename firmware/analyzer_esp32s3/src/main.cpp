@@ -49,6 +49,7 @@
 #include "pq_json.h"
 #include "rtc_ds3231.h"
 #include "selftest.h"
+#include "mqtt_route.h"
 #include "sensor_link.h"
 
 #if __has_include("secrets.h")
@@ -143,7 +144,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.13.0"
+#define ANALYZER_FIRMWARE "0.14.0"
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
@@ -180,6 +181,32 @@
 #define ANALYZER_WIFI 1
 #else
 #define ANALYZER_WIFI 0
+#endif
+// MQTT (opcional): com PRISMA_MQTT_URI no secrets.h o aparelho publica as medições em
+// <PRISMA_MQTT_PREFIX>/<série>/... (lib/iot/mqtt_route.h). Só publica: não assina nada.
+#if ANALYZER_WIFI && defined(PRISMA_MQTT_URI)
+#define ANALYZER_MQTT 1
+#else
+#define ANALYZER_MQTT 0
+#endif
+#ifndef PRISMA_MQTT_PREFIX
+#define PRISMA_MQTT_PREFIX "prisma"
+#endif
+#ifndef PRISMA_MQTT_WINDOWS
+#define PRISMA_MQTT_WINDOWS 0  // pq_window, 5 por segundo
+#endif
+#ifndef PRISMA_MQTT_AGG3S
+#define PRISMA_MQTT_AGG3S 0  // pq_agg de 3 s, com harmônicas (~4 KB cada)
+#endif
+#ifndef PRISMA_MQTT_SLOW_S
+#define PRISMA_MQTT_SLOW_S 60  // status e pq_selftest
+#endif
+#ifndef PRISMA_MQTT_OUTBOX_KB
+#define PRISMA_MQTT_OUTBOX_KB 64  // fila do cliente enquanto a rede cai
+#endif
+#if ANALYZER_MQTT
+#include "esp_crt_bundle.h"
+#include "mqtt_client.h"
 #endif
 
 namespace {
@@ -500,6 +527,99 @@ WiFiClient tcpClient;
 bool netStarted = false;
 #endif
 
+// MAC de fábrica (eFuse): o número de série do relatório de calibração e dos tópicos MQTT.
+const char *deviceSerial() {
+  static char serial[13] = "";
+  if (!serial[0]) {
+    uint8_t mac[6] = {};
+    if (esp_efuse_mac_get_default(mac) == ESP_OK)
+      snprintf(serial, sizeof serial, "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+  }
+  return serial;
+}
+
+#if ANALYZER_MQTT
+esp_mqtt_client_handle_t mqttClient = nullptr;
+std::atomic<bool> mqttConnected{false}, mqttResend{false};
+iot::Router mqttRouter([] {
+  iot::Options o;
+  o.windows = PRISMA_MQTT_WINDOWS != 0;
+  o.agg3s = PRISMA_MQTT_AGG3S != 0;
+  o.slowPeriodMs = PRISMA_MQTT_SLOW_S * 1000u;
+  return o;
+}());
+uint32_t mqttSent = 0, mqttDrop = 0;
+char mqttOnline[64];
+
+void onMqtt(void *, esp_event_base_t, int32_t id, void *) {
+  if (id == MQTT_EVENT_CONNECTED) {
+    esp_mqtt_client_enqueue(mqttClient, mqttOnline, "1", 1, 1, 1, true);
+    mqttConnected.store(true);
+    mqttResend.store(true);  // o loop manda info, config e sensores de novo (retidos)
+  } else if (id == MQTT_EVENT_DISCONNECTED) {
+    mqttConnected.store(false);
+  }
+}
+
+void startMqtt() {
+  iot::topic(PRISMA_MQTT_PREFIX, deviceSerial(), "online", mqttOnline, sizeof mqttOnline);
+  static char clientId[24];
+  snprintf(clientId, sizeof clientId, "prisma-%s", deviceSerial());
+  esp_mqtt_client_config_t c = {};
+  c.broker.address.uri = PRISMA_MQTT_URI;
+#ifdef PRISMA_MQTT_CA
+  c.broker.verification.certificate = PRISMA_MQTT_CA;
+#else
+  c.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;  // CAs públicas (mqtts://)
+#endif
+  c.credentials.client_id = clientId;
+#ifdef PRISMA_MQTT_USER
+  c.credentials.username = PRISMA_MQTT_USER;
+#endif
+#ifdef PRISMA_MQTT_PASSWORD
+  c.credentials.authentication.password = PRISMA_MQTT_PASSWORD;
+#endif
+  c.session.last_will.topic = mqttOnline;  // "0" retido quando o aparelho some
+  c.session.last_will.msg = "0";
+  c.session.last_will.msg_len = 1;
+  c.session.last_will.qos = 1;
+  c.session.last_will.retain = 1;
+  c.session.keepalive = 30;
+  c.buffer.out_size = pqjson::kMaxLine + 256;  // a maior linha cabe num pacote
+  c.outbox.limit = PRISMA_MQTT_OUTBOX_KB * 1024u;
+  c.task.priority = 2;  // abaixo do processamento
+  mqttClient = esp_mqtt_client_init(&c);
+  if (!mqttClient) return;
+  esp_mqtt_client_register_event(mqttClient, MQTT_EVENT_ANY, onMqtt, nullptr);
+  if (esp_mqtt_client_start(mqttClient) != ESP_OK) {
+    esp_mqtt_client_destroy(mqttClient);
+    mqttClient = nullptr;
+  }
+}
+
+// As linhas de um bloco vão para a fila do cliente (cópia); quem manda é a tarefa do esp-mqtt.
+// Rede caída: QoS 0 é descartada aqui; QoS 1 espera na fila (até PRISMA_MQTT_OUTBOX_KB).
+void publishMqtt(const uint8_t *data, size_t len) {
+  if (!mqttClient) return;
+  const bool up = mqttConnected.load();
+  iot::forEachLine(data, len, [up](const char *line, size_t n) {
+    iot::Route r;
+    if (!mqttRouter.route(line, n, millis(), r)) return;
+    char topic[96];
+    if (!iot::topic(PRISMA_MQTT_PREFIX, deviceSerial(), r.suffix, topic, sizeof topic)) return;
+    if (!up && r.qos == 0) {
+      ++mqttDrop;
+      return;
+    }
+    // store=true também no QoS 0: sem ele o esp-mqtt não guarda e a mensagem não sai
+    const int id = esp_mqtt_client_enqueue(mqttClient, topic, line, static_cast<int>(iot::payloadLen(line, n)),
+                                           r.qos, r.retain, true);
+    if (id < 0) ++mqttDrop;
+    else ++mqttSent;
+  });
+}
+#endif
+
 void writeOut(const uint8_t *data, size_t len) {
   if (Serial) {
     if (Serial.availableForWrite() >= static_cast<int>(len)) Serial.write(data, len);
@@ -514,6 +634,9 @@ void writeOut(const uint8_t *data, size_t len) {
     }
   }
 #endif
+#if ANALYZER_MQTT
+  publishMqtt(data, len);
+#endif
 }
 
 void sendInfo() {
@@ -526,13 +649,7 @@ void sendInfo() {
                  !effect.missing && !effect.changed;
   i.pga = settings.pga;
   i.calId = settings.id;
-  static char serial[13] = "";
-  if (!serial[0]) {  // MAC de fábrica (eFuse): o número de série do relatório de calibração
-    uint8_t mac[6] = {};
-    if (esp_efuse_mac_get_default(mac) == ESP_OK)
-      snprintf(serial, sizeof serial, "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-  }
-  i.serial = serial;
+  i.serial = deviceSerial();
   const size_t n = pqjson::info(i, line, sizeof line);
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
@@ -900,6 +1017,9 @@ void serviceNetwork() {
     if (MDNS.begin(PRISMA_HOSTNAME)) MDNS.addService("prisma", "tcp", PRISMA_TCP_PORT);
     sntp_set_time_sync_notification_cb([](struct timeval *) { ntpSynced.store(true); });
     configTime(0, 0, PRISMA_NTP_SERVER);  // UTC; o SNTP ressincroniza sozinho (1 h)
+#if ANALYZER_MQTT
+    startMqtt();  // reconecta sozinho daqui em diante
+#endif
     netStarted = true;
   }
   if (ntpSynced.exchange(false)) {
@@ -935,6 +1055,20 @@ const char *rtcText() {
   return text;
 }
 
+// Campos do MQTT na linha de estado: mqtt (0 sem cliente, 1 desconectado, 2 conectado),
+// mensagens postas na fila e descartadas (rede caída ou fila cheia).
+const char *mqttText() {
+  static char text[80];
+#if ANALYZER_MQTT
+  snprintf(text, sizeof text, ",\"mqtt\":%d,\"mqtt_sent\":%lu,\"mqtt_drop\":%lu",
+           !mqttClient ? 0 : mqttConnected.load() ? 2 : 1, static_cast<unsigned long>(mqttSent),
+           static_cast<unsigned long>(mqttDrop));
+#else
+  text[0] = 0;
+#endif
+  return text;
+}
+
 void sendStatus() {
   char line[640];
   const uint32_t acqMax = acqMaxUs.exchange(0), procMax = procMaxUs.exchange(0);
@@ -945,7 +1079,7 @@ void sendStatus() {
       "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"gain_err\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
       "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
-      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu%s}}\r\n",
+      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu%s%s}}\r\n",
       !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
       static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
       adcIdI, adcIdV, static_cast<unsigned long>(spiHzI), static_cast<unsigned long>(spiHzV),
@@ -959,7 +1093,7 @@ void sendStatus() {
       static_cast<unsigned long>(flaggedWindows.load()), engine.synced() ? 1 : 0, psram ? 1 : 0,
       static_cast<unsigned long>(outDropLines.load()),
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
-      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), rtcText());
+      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), rtcText(), mqttText());
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
@@ -1031,6 +1165,15 @@ void loop() {
   serviceSensors();
   serviceSelfTest();
   serviceRtc();
+#if ANALYZER_MQTT
+  if (mqttResend.exchange(false)) {  // conectou (ou reconectou): os retidos de novo
+    sendInfo();
+    sendConfig();
+#if ANALYZER_SENSOR_ID
+    for (unsigned k = 0; k < sensor::kPorts; ++k) sendSensor(k);
+#endif
+  }
+#endif
   // Só linhas inteiras saem daqui, para a linha de estado nunca cair no meio de outra.
   static uint8_t pending[pqjson::kMaxLine + 2048];
   static size_t have = 0;
