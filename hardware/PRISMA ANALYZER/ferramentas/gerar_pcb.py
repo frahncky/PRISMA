@@ -14,7 +14,8 @@ Etapas (cada uma imprime um resumo):
   4. placa 01: alargar.py e ajustes.py (trilhas de potência);
   5. potencia.py: áreas de cobre de potência (01) e vias de costura (01 e 02);
   6. serigrafia.py: referências fora de pads e de outra serigrafia (as sem lugar vão para a F.Fab);
-  7. DRC final com paridade do esquema.
+  7. preencher.py (zonas de novo, numa sessão nova: tira o cobre isolado) e DRC final
+     com paridade do esquema.
 
 Sem --instalar, nada no projeto muda: o resultado fica em ferramentas/saida/<placa>/.
 Com --instalar, a .kicad_pcb e a .kicad_pro do projeto são substituídas (a placa
@@ -150,6 +151,7 @@ def main():
 
     print("6. serigrafia")
     kpy("serigrafia.py", pcb, cwd=work)
+    kpy("preencher.py", pcb, cwd=work)
 
     print("7. DRC final")
     d = drc(pcb, os.path.join(work, "drc_final.json"), parity=True)

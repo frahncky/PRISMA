@@ -42,6 +42,7 @@ for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
         zone(layer, "GND", faixa.GetRight(), bbox.GetRight() - M)
     else:
         zone(layer, "GND", bbox.GetLeft() + M, bbox.GetRight() - M)
+board.BuildConnectivity()  # sem isso o preenchimento acha ilhas com a conectividade velha
 pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 pcbnew.SaveBoard(PCB, board)
 tracks = list(board.GetTracks())

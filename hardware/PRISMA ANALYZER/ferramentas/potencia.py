@@ -150,6 +150,7 @@ nz = pours(board)
 added = set(stitch(board))
 print(f"{nz} zonas de potência, {len(added) // 2} vias de costura novas")
 for it in range(4):
+    board.BuildConnectivity()  # sem isso o preenchimento acha ilhas com a conectividade velha
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(PCB, board)
     d = drc(PCB)

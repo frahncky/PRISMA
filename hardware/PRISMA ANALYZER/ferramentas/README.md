@@ -64,6 +64,7 @@ Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/
 | `alargar.py`, `ajustes.py` | Python do KiCad | largura das trilhas de potência (placa 01) |
 | `potencia.py` | Python do KiCad | áreas de cobre de potência e vias de costura |
 | `serigrafia.py` | Python do KiCad | posição das referências na serigrafia |
+| `preencher.py` | Python do KiCad | preenche as zonas de novo numa sessão nova, antes do DRC final (tira o cobre isolado) |
 | `fabricar.py` | Python | Gerber, furação, BOM, posição e PDF de montagem de uma placa já gerada |
 | `lacos_boost.py` | Python do KiCad | mede os laços SW → indutor e VOUT → 100 nF dos boosts (diagnóstico) |
 
