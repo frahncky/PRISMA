@@ -31,6 +31,7 @@ python gerar_pcb.py 02b                # rev B da placa 02: esquema e PCB em sai
 python esquema_01.py saida/01_alimentação.kicad_sch   # esquema da placa 01, do zero
 python esquema_01b.py saida/01_alimentação_revB/01_alimentação.kicad_sch   # rev B da placa 01 (com o RTC)
 python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # proposta da rev B da placa 02
+python gerar_pcb.py 03                                              # placa 03: adaptador dos M8
 ```
 
 `gerar_pcb.py` leva ~2 min (placa 02) ou ~5 min (placa 01), quase tudo no Freerouting. As etapas são:
@@ -58,8 +59,9 @@ Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/
 | `esquema_01.py`, `esquema_02.py` | Python | o desenho de cada esquema (blocos, valores, ligações) |
 | `esquema_01b.py` | Python | rev B proposta da placa 01: a rev A (`esquema_01.desenhar`) mais o RTC DS3231SN + CR2032 ([LEIAME](../01_alimentação/LEIAME.md#rev-b-rtc-com-bateria)); PCB com `gerar_pcb.py 01b` (posições em `placa_01.py`) |
 | `esquema_02b.py` | Python | rev B proposta da placa 02 ([REV_B.md](../02_medição/REV_B.md)); PCB com `gerar_pcb.py 02b` (posições em `placa_02b.py`) |
+| `esquema_03.py` | Python | placa 03, adaptador dos M8 ([LEIAME](../03_adaptador_m8/LEIAME.md)), e o footprint do M8 em `PRISMA.pretty`; PCB com `gerar_pcb.py 03` (posições em `placa_03.py`) |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
-| `placa_01.py`, `placa_02.py`, `placa_02b.py` | Python do KiCad | montagem e posicionamento de cada placa (a 01b usa `placa_01.py`) |
+| `placa_01.py`, `placa_02.py`, `placa_02b.py`, `placa_03.py` | Python do KiCad | montagem e posicionamento de cada placa (a 01b usa `placa_01.py`) |
 | `rota.py` | Python do KiCad | importa a rota e enche o GND externo |
 | `alargar.py`, `ajustes.py` | Python do KiCad | largura das trilhas de potência (placa 01) |
 | `potencia.py` | Python do KiCad | áreas de cobre de potência e vias de costura |

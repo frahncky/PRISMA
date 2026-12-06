@@ -113,7 +113,8 @@ for fp in fps:
     ref.SetTextSize(pcbnew.VECTOR2I(MM(ALTURA), MM(ALTURA)))
     ref.SetTextThickness(MM(TRACO))
     ref.SetKeepUpright(True)
-    cy = fp.GetCourtyard(pcbnew.F_CrtYd).BBox()
+    baixo = fp.IsFlipped()                          # peça na face de baixo (placa 03): serigrafia de baixo
+    cy = fp.GetCourtyard(pcbnew.B_CrtYd if baixo else pcbnew.F_CrtYd).BBox()
     if cy.GetWidth() == 0:
         cy = fp.GetBoundingBox(False)
     area = pcbnew.ToMM(cy.GetWidth()) * pcbnew.ToMM(cy.GetHeight())
@@ -121,10 +122,14 @@ for fp in fps:
     if bb is None:
         ref.SetTextAngleDegrees(0)
         ref.SetPosition(cy.GetCenter())
-        ref.SetLayer(pcbnew.F_Fab)
+        ref.SetLayer(pcbnew.B_Fab if baixo else pcbnew.F_Fab)
         fab += 1
     else:
-        colocados.append(inflar(bb, FOLGA_SILK))
+        if baixo:
+            ref.SetLayer(pcbnew.B_SilkS)
+            ref.SetMirrored(True)
+        else:
+            colocados.append(inflar(bb, FOLGA_SILK))
         movidos += 1
 
 pcbnew.SaveBoard(PCB, board)

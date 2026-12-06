@@ -1,6 +1,6 @@
 """Arquivos de fabricação de uma placa já gerada por gerar_pcb.py.
 
-    python fabricar.py 01|01b|02|02b
+    python fabricar.py 01|01b|02|02b|03
 
 Lê a PCB de ferramentas/saida/<placa>/ e grava em ferramentas/saida/<placa>/fabricacao/:
   - <nome>_gerber.zip: Gerber (4 camadas de cobre, máscara, pasta, serigrafia, contorno)
@@ -22,6 +22,7 @@ from gerar_pcb import PROJETOS, REVISOES, run  # noqa: E402
 from kicad_env import CLI  # noqa: E402
 
 CAMADAS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts")
+CAMADAS_2 = "F.Cu,B.Cu,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"   # placa 03: 2 camadas, sem SMD
 
 
 def main():
@@ -49,7 +50,7 @@ def main():
             os.remove(os.path.join(gerb, f))
     os.makedirs(gerb, exist_ok=True)
 
-    run([CLI, "pcb", "export", "gerbers", "-o", gerb, "-l", CAMADAS, "--subtract-soldermask", pcb])
+    run([CLI, "pcb", "export", "gerbers", "-o", gerb, "-l", CAMADAS_2 if placa == "03" else CAMADAS, "--subtract-soldermask", pcb])
     run([CLI, "pcb", "export", "drill", "-o", gerb, "--format", "excellon", "-u", "mm",
          "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2", pcb])
     arquivos = sorted(os.listdir(gerb))

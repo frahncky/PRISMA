@@ -44,7 +44,8 @@ borne_d = 12.2;                                // Hirschmann SEB 2610 F4,8: furo
 bornes_x = [26, 45, 64, 83, 102];              // L1, L2, L3, N, PE (face de cima, metade esquerda)
 z_bornes = 50;
 m8_d = 12.2;  m8_chato = 10;                   // Phoenix 1694376: furo Ø 12,2 em "D", chato a 10 mm (datasheet)
-m8_y = [131, 147, 163, 179];                   // I1, I2, I3, IN (lateral esquerda), em frente aos JST J6–J9
+m8_passo = 18;                                 // = PASSO no placa_03.py (16 mm não dá: as porcas de M12 encostam)
+m8_y = [for (i = [0 : 3]) 129 + i * m8_passo];  // I1, I2, I3, IN (lateral esquerda), soldados na placa 03
 z_m8 = 40;
 reforco = 1.5;                                 // bornes: parede local de 4 mm (painel até 6 mm)
 reforco_m8 = 1.0;                              // M8: parede de 3,5 mm (painel até 4,0 mm no datasheet)
@@ -115,7 +116,7 @@ module bacia() {
             // anel do alto-falante de 28 mm (faixa livre embaixo da tela: ≈ 35 mm) [conferir]
             at(190, 190, tf) difference() { cylinder(d = 33, h = 3); translate([0, 0, -1]) cylinder(d = 29, h = 5); }
             for (x = bornes_x) reforco_parede("cima", x, z_bornes, 18);
-            for (y = m8_y) reforco_parede("esq", y, z_m8, 18, reforco_m8);
+            for (y = m8_y) reforco_parede("esq", y, z_m8, 17, reforco_m8);   // Ø 17 < passo de 18
         }
         // janela da área visível
         bloco_v((W - vis_w) / 2, tela_y + (tela_h - vis_h) / 2, vis_w, vis_h, -1, tf + 2);
@@ -178,7 +179,9 @@ module montagem() {
     bloco(p01[0], p01[1], z_placa - 15, p01[2], p01[3], 15, "olive");              // placa 01 + componentes
     bloco(p02[0], p02[1], z_placa - 20 - 2.5, p02[2], p02[3], 1.5, "orange");      // chapa V-0 sobre a placa 02
     for (x = bornes_x) bloco(x - 6, 0, z_bornes - 6, 12, 30, 12, "red");           // bornes (≈ 28 mm por dentro)
-    for (y = m8_y) bloco(0, y - 7, z_m8 - 7, 24, 14, 14, "blue");                  // M8 por dentro
+    for (y = m8_y) bloco(0, y - 7, z_m8 - 7, 13, 14, 14, "blue");                  // M8 por dentro (corpo de 9,5 mm)
+    bloco(13, m8_y[0] - 8, z_m8 - 14, 1.6, 70, 22, "darkgreen");                  // placa 03 (adaptador), 70 × 22
+    for (y = m8_y) bloco(14.6, y - 5, z_m8 - 12.5, 6, 10, 5, "white");            // JST PH na face de baixo
     bloco(140, 117, Dt - 25, 78, 22, 20, "yellow");                                // 18650 no suporte
 }
 

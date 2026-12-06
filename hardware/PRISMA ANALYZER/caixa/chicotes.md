@@ -36,15 +36,17 @@ Ligação direta, pino a pino. As cores seguem o padrão dos cabos M8 de 4 vias 
 | 3 | ID (1-Wire da EEPROM do sensor) | azul |
 | 4 | GND / blindagem | preto |
 
-| M8 (lateral esquerda) | y do M8 (z = 40) | JST | y do JST (x ≈ 12) | Corte |
-|---|---|---|---|---|
-| I1 | 131 | J6 (IA) | 128 a 134 | 80 mm |
-| I2 | 147 | J7 (IB) | 144 a 150 | 80 mm |
-| I3 | 163 | J8 (IC) | 160 a 166 | 80 mm |
-| IN | 179 | J9 (IN) | 176 a 182 | 80 mm |
+Os 4 M8 ficam soldados na **placa 03, o adaptador dos M8** ([03_adaptador_m8](../03_adaptador_m8/LEIAME.md)): uma tira de 70 × 22 mm, com passo de 18 mm, com um JST PH de 4 vias atrás de cada M8. Cada canal é um **cabo JST–JST, pino a pino**, da placa 03 até a placa 02:
 
-- **Lado da placa:** carcaça JST PHR-4 com contatos SPH-002T-P0.5L (AWG 24 a 28, isolação de 0,9 a 1,5 mm de diâmetro) **[conferir no catálogo da JST]**. Fio de PTFE tipo E AWG 24, com ≈ 1,1 mm de diâmetro.
-- **Lado do M8:** o 1694376 **não tem copo para fio**. Ele tem 4 pinos retos de Ø 0,6 mm para solda em placa, com 9,5 mm de comprimento, num círculo de Ø 3,4 mm (furação de Ø 0,8 mm no datasheet). A forma de ligar o fio ainda não está decidida (ver Pendências).
+| M8 (lateral esquerda) | y do M8 (z = 40) | JST da placa 03 | JST da placa 02 (x ≈ 12) | Cabo |
+|---|---|---|---|---|
+| I1 | 129 | J2 | J6 (IA), y 128 a 134 | 80 mm |
+| I2 | 147 | J4 | J7 (IB), y 144 a 150 | 80 mm |
+| I3 | 165 | J6 | J8 (IC), y 160 a 166 | 80 mm |
+| IN | 183 | J8 | J9 (IN), y 176 a 182 | 80 mm |
+
+- **Nas duas pontas:** carcaça JST PHR-4 com contatos SPH-002T-P0.5L (AWG 24 a 28, isolação de 0,9 a 1,5 mm de diâmetro) **[conferir no catálogo da JST]**. Fio de PTFE tipo E AWG 24, com ≈ 1,1 mm de diâmetro.
+- **Lado do M8:** o 1694376 não tem copo para fio; ele tem 4 pinos de Ø 0,6 mm para solda em placa, num círculo de ≈ Ø 3,4 mm. Por isso vai soldado na placa 03 (decisão do usuário, 2026-12-06). A placa 03 fica presa só pelos M8, que passam pela parede e apertam com a porca por fora.
 - **Pinagem do M8** (datasheet, vista pelo lado fêmea, ou seja, de fora da caixa): 4 em cima à esquerda, 2 em cima à direita, 3 embaixo à esquerda, 1 embaixo à direita. Vista por trás, pelo lado dos pinos, ela fica espelhada: 2 em cima à esquerda e 4 em cima à direita.
 - Torça juntos os fios 1 e 2 (sinal + e −), com cerca de 1 volta a cada 10 mm. O sinal do Rogowski é de microvolts a milivolts.
 - O pino 1 do JST fica em cima, porque a placa está girada. Os 4 JST ficam na frente dos M8, na metade do sistema (y > 117), longe dos fios da rede.
@@ -56,8 +58,7 @@ A chapa V-0 (1,5 mm, 120 × 160 mm) fica na frente da placa 02, presa nos 4 para
 
 ## Pendências
 
-- [ ] **Decidir a ligação aos pinos do M8:**
-  - (a) placa adaptadora redonda, pequena, presa nos pinos, com um JST PH ou ilhas de fio;
-  - (b) fio soldado direto no pino, com espaguete termocontrátil em cada um. Os pinos ficam a ≈ 2,4 mm um do outro.
+- [x] Ligação aos pinos do M8: placa 03 (adaptador), decisão do usuário em 2026-12-06.
+- [ ] Conferir na peça, com o multímetro, a pinagem do footprint do M8 antes de fabricar a placa 03 (ver o LEIAME dela).
 - [ ] Conferir o contato JST PH para o fio de PTFE AWG 24.
 - [ ] Medir a altura do componente mais alto da placa 02 para definir o espaçador da chapa V-0.
