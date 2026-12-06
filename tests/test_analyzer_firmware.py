@@ -376,10 +376,13 @@ def test_calibracao_v3_sensor_identificado_temperatura_e_conversao_da_v2(check):
     assert config["div_tc"] == -35 and config["t_cal"] == [25, None]
     assert config["scale"][5] == pytest.approx(1.009) and config["range"][5] == 0  # sem sensor, sem medida
     assert config["lin_points"] == [0] * 8                     # sem sensor, sem correção por corrente
+    assert config["sensor_overrange"] == [0] * 8
 
     from prisma.core.analyzer import parse_analyzer
     parsed = parse_analyzer(config)
     assert parsed.from_sensor[5] and parsed.sensor_missing() == [5] and parsed.sensor_changed() == [4]
+    assert parsed.sensor_overrange() == []
+    assert parse_analyzer({**config, "sensor_overrange": [0, 0, 0, 0, 0, 1, 0, 0]}).sensor_overrange() == [5]
     assert parsed.cal_rom[0] == "770000000000302D" and parsed.t_cal == (25.0, None)
     assert parsed.lin_points == (0,) * 8
     with pytest.raises(ValueError):

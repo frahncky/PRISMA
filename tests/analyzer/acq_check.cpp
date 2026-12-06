@@ -846,6 +846,16 @@ int calV3(int argc, char **argv) {
   expect(near(cfg.cal[pq::I2].scale, sc.scale, 1e-6) && near(sc.scale, 1.009 / (ports[1].record.ratio * 50), 1e-6),
          "escala pelo sensor");
   expect(near(cfg.cal[pq::I2].delayUs, 2 + ports[1].record.delayUs, 1e-6), "atraso somado");
+  // Faixa: 3000 A de i_max cabem com ganho 1 (≈ 10 kA de fundo de escala), não com 16 (≈ 630 A).
+  expect(fx.overrange == 0, "i_max dentro da faixa com ganho 1");
+  {
+    cal::Settings g = t;
+    g.pga[pq::I2] = 16;
+    pq::Config cg;
+    const cal::Effect fg = cal::apply(g, live, cg);
+    expect(fg.overrange == (1u << pq::I2) && fg != fx, "i_max acima da faixa com ganho 16");
+    expect(cal::rangeRms(g, pq::I2, &cg) < ports[1].record.iMax, "faixa menor que o i_max");
+  }
   {
     const sensor::Record &r = ports[1].record;
     const pq::Linearity &l = cfg.lin[pq::I2];

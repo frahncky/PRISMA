@@ -172,6 +172,7 @@ class AnalyzerConfig:
     t_cal: tuple[float | None, ...] = ()  # °C (tensão, corrente) na gravação; None = sem medida
     r_cal: tuple[float, ...] = ()        # referência lida na gravação (V no pino); 0 = sem medida
     lin_points: tuple[int, ...] = ()     # pontos da correção por corrente do sensor em uso (0 = sem)
+    overrange: tuple[bool, ...] = ()     # pelo sensor, com i_max acima do fundo de escala (firmware ≥ 0.12)
 
     def sensor_mismatch(self) -> list[int]:
         """Canais cuja escala foi medida com outro tipo de sensor (TC × Rogowski).
@@ -185,6 +186,9 @@ class AnalyzerConfig:
 
     def sensor_changed(self) -> list[int]:
         return [c for c, x in enumerate(self.changed) if x]
+
+    def sensor_overrange(self) -> list[int]:
+        return [c for c, x in enumerate(self.overrange) if x]
 
     def gain_mismatch(self) -> list[int]:
         """Canais cuja escala foi medida em outro ganho: precisam de nova calibração."""
@@ -415,7 +419,7 @@ def parse_analyzer(payload: dict):
                               _flags(payload, "sensor_changed"), _roms(payload),
                               _num(payload, "div_tc") if "div_tc" in payload else 0.0,
                               _temps(payload), _vec(payload, "r_cal", 2) if "r_cal" in payload else (),
-                              _points(payload))
+                              _points(payload), _flags(payload, "sensor_overrange"))
     if kind == "pq_ack":
         return AnalyzerAck(_text(payload, "cmd", 16), bool(_int(payload, "ok", 0, 1)), _text(payload, "error", 80))
     if kind == "pq_sensor":

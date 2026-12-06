@@ -69,6 +69,15 @@ def test_calibracao_ausente_vencida_perto_de_vencer_e_ganho(diag):
     assert codes(d) == {"cal.gain"} and "I1, I2, I3, IN" in d.findings()[0].text
 
 
+def test_sensor_com_corrente_maxima_acima_do_fundo_de_escala(diag):
+    over = (False,) * 5 + (True,) + (False,) * 2
+    diag.update_config(config(from_sensor=over, overrange=over), NOW)
+    found = {f.code: f for f in diag.findings()}
+    assert set(found) == {"cal.sensor_overrange"} and found["cal.sensor_overrange"].text.startswith("I2:")
+    diag.update_config(config(from_sensor=over), NOW)
+    assert diag.findings() == []
+
+
 def test_relogio_nao_acertado(diag):
     diag.update_info(AnalyzerInfo("0.4.0", 1, 16000, 60, 127, "4w", 1, 1, "none"), NOW)
     assert "clock" in codes(diag)

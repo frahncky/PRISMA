@@ -196,6 +196,8 @@ Effect apply(const Settings &s, const Live &live, pq::Config &cfg) {
       cfg.cal[c].delayUs = s.ch[c].delayUs + sc.delayUs;
       sensor::linearity(port->record, cfg.lin[c]);  // erro de razão e fase por corrente
       if (sc.rogowski) integrate |= bit;
+      // Rogowski: a escala vale na frequência nominal; a faixa também.
+      if (port->record.iMax > rangeRms(s, c, &cfg)) fx.overrange |= (uint8_t)(1u << c);
     } else if (live.ports && s.calRom[k] && (!identified || port->rom != s.calRom[k])) {
       fx.changed |= (uint8_t)(1u << c);
     }

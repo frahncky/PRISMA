@@ -243,6 +243,13 @@ class AnalyzerDiagnostics:
                 found["cal.sensor_changed"] = Finding(
                     WARNING, "cal.sensor_changed", f"{names} com outro sensor no lugar do usado na calibração: "
                                                    "recalibre ou passe o canal a usar os dados do sensor")
+            over = config.sensor_overrange()
+            if over:
+                names = ", ".join(CHANNELS[c] for c in over)
+                found["cal.sensor_overrange"] = Finding(
+                    WARNING, "cal.sensor_overrange", f"{names}: a corrente máxima declarada pelo sensor passa do fundo "
+                                                     "de escala do canal (±1,2 V / ganho): o ADC satura antes. Reduza o "
+                                                     "ganho ou use sensor de 333 mV (ou com divisor no plugue)")
             if mismatch:
                 names = ", ".join(CHANNELS[c] for c in mismatch)
                 found["cal.gain"] = Finding(WARNING, "cal.gain", f"{names} fora do ganho em que foram calibrados: "

@@ -70,7 +70,12 @@ struct Live {
 struct Effect {
   uint8_t missing = 0;  // pelo sensor, mas sem sensor identificado: o canal mede 0
   uint8_t changed = 0;  // pelo sistema, com outro sensor (ou nenhum) no lugar do da calibração
-  bool operator==(const Effect &o) const { return missing == o.missing && changed == o.changed; }
+  // Pelo sensor, com a corrente máxima declarada na EEPROM acima do fundo de escala do
+  // canal (±1,2 V / PGA no ADC): o sensor satura o ADC antes do i_max. Ex.: TC de 1 V rms.
+  uint8_t overrange = 0;
+  bool operator==(const Effect &o) const {
+    return missing == o.missing && changed == o.changed && overrange == o.overrange;
+  }
   bool operator!=(const Effect &o) const { return !(*this == o); }
 };
 

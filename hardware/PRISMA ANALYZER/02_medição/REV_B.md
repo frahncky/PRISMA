@@ -74,7 +74,7 @@ O esquema já aceita os dois caminhos: os footprints MELF podem ser trocados pel
 | Rogowski passivo | direto (bobina) | ≈ 50–100 µV/A a 50 Hz | 8–128 | **integração digital** e constante da EEPROM |
 | Rogowski com integrador | direto (saída do integrador) | 333 mV / 1 V a In | 1 ou 2 | como TC em tensão |
 
-**Fundo de escala.** Com ganho 1, a faixa diferencial é ±1,2 V (referência interna). Um sensor de "1 V rms" chega a 1,41 V de pico na corrente nominal e satura. Esses sensores precisam de um divisor dentro do plugue, calibrado junto, como a carga do TC de corrente. Também serve um sensor de 333 mV. Com 333 mV a In, sobra margem até ≈ 2,5 × In de pico com ganho 1 e ≈ 1,27 × In com ganho 2.
+**Fundo de escala.** Com ganho 1, a faixa diferencial é ±1,2 V (referência interna). Um sensor de "1 V rms" chega a 1,41 V de pico na corrente nominal e satura. Esses sensores precisam de um divisor dentro do plugue, calibrado junto, como a carga do TC de corrente. Também serve um sensor de 333 mV. Com 333 mV a In, sobra margem até ≈ 2,5 × In de pico com ganho 1 e ≈ 1,27 × In com ganho 2. O firmware 0.12 confere isso: com a corrente pelo sensor, um `i_max` da EEPROM acima do fundo de escala do canal sai em `sensor_overrange`, e o app mostra o aviso `cal.sensor_overrange`.
 
 Por que não há carga nem jumper na placa:
 - **Segurança.** Um TC de corrente desligado com a carga na placa fica com o secundário aberto, o que gera alta tensão. Com a carga no plugue, o secundário nunca abre.
