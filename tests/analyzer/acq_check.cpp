@@ -49,6 +49,7 @@
 #include "pq_core.h"
 #include "pq_json.h"
 #include "sensor_id.h"
+#include "rtc_ds3231.h"
 #include "selftest.h"
 #include "sensor_link.h"
 
@@ -1069,7 +1070,151 @@ int selfTestMode(int argc, char **argv) {
   return 0;
 }
 
+// DS3231 simulado no I2C: contagem de segundos com a fração zerada ao gravar os
+// segundos (como no datasheet), OSF, temperatura e modo de 12 h.
+class SimDs3231 : public i2c::Bus {
+ public:
+  bool present = true, running = true;
+  uint64_t nowUs = 0;       // relógio da simulação
+  int64_t base = 0;         // segundos UTC no instante writeUs
+  uint64_t writeUs = 0;
+  uint8_t control = 0x1C, status = 0x88;  // de fábrica: OSF e 32 kHz ligados
+  uint8_t temp[2] = {0x19, 0x40};         // 25,25 °C
+  bool hour12 = false;
+  uint8_t badReg = 0xFF, badValue = 0;
+  uint8_t pointer = 0;
+  bool write(uint8_t addr, const uint8_t *data, size_t n) override {
+    if (!present || addr != rtc::kDs3231 || !n) return false;
+    pointer = data[0];
+    if (n == 1) return true;
+    if (pointer == 0x00 && n >= 8) {  // hora inteira: zera a fração
+      rtc::Fields f{2000 + bcd(data[7]) + (data[6] & 0x80 ? 100 : 0), bcd(data[6] & 0x1F), bcd(data[5]),
+                    bcd(data[3] & 0x3F), bcd(data[2]), bcd(data[1])};
+      base = rtc::toUnix(f);
+      writeUs = nowUs;
+      weekday = data[4];
+      return true;
+    }
+    for (size_t i = 1; i < n; ++i, ++pointer) {
+      if (pointer == 0x0E) control = data[i];
+      if (pointer == 0x0F) status = (uint8_t)((status & data[i] & 0x80) | (data[i] & 0x7F & ~0x04));
+    }
+    return true;
+  }
+  bool read(uint8_t addr, uint8_t *data, size_t n) override {
+    if (!present || addr != rtc::kDs3231) return false;
+    const rtc::Fields f = rtc::fromUnix(now());
+    const uint8_t regs[19] = {to(f.second), to(f.minute), (uint8_t)(to(f.hour) | (hour12 ? 0x40 : 0)), weekday,
+                              to(f.day), (uint8_t)(to(f.month) | (f.year >= 2100 ? 0x80 : 0)), to(f.year % 100),
+                              0, 0, 0, 0, 0, 0, 0, control, status, 0, temp[0], temp[1]};
+    for (size_t i = 0; i < n; ++i) {
+      const uint8_t r = (uint8_t)(pointer + i);
+      data[i] = r == badReg ? badValue : r < 19 ? regs[r] : 0;
+    }
+    return true;
+  }
+  void waitUs(uint32_t us) override { nowUs += us; }
+  int64_t now() const { return running ? base + (int64_t)((nowUs - writeUs) / 1000000) : base; }
+
+ private:
+  uint8_t weekday = 1;
+  static int bcd(uint8_t b) { return (b >> 4) * 10 + (b & 0x0F); }
+  static uint8_t to(int v) { return (uint8_t)(((v / 10) << 4) | (v % 10)); }
+};
+
+// acq_check rtc: conversão de datas, leitura, gravação na virada e TickCatcher.
+int rtcMode() {
+  using rtc::Fields;
+  const struct {
+    Fields f;
+    int64_t unix;
+  } known[] = {{{1970, 1, 1, 0, 0, 0}, 0},
+               {{2000, 1, 1, 0, 0, 0}, 946684800},
+               {{2024, 2, 29, 12, 34, 56}, 1709210096},
+               {{2026, 12, 6, 0, 0, 0}, 1796515200},
+               {{2100, 3, 1, 0, 0, 0}, 4107542400LL},
+               {{2199, 12, 31, 23, 59, 59}, 7258118399LL}};
+  for (const auto &k : known) {
+    const Fields g = rtc::fromUnix(k.unix);
+    expect(rtc::toUnix(k.f) == k.unix && g.year == k.f.year && g.month == k.f.month && g.day == k.f.day &&
+               g.hour == k.f.hour && g.minute == k.f.minute && g.second == k.f.second,
+           "data conhecida");
+  }
+  bool round = true;
+  for (int64_t s = 946684800; s < 7258118399LL; s += 86400 * 37 + 3613) round &= rtc::toUnix(rtc::fromUnix(s)) == s;
+  expect(round, "ida e volta de 2000 a 2199");
+
+  SimDs3231 sim;
+  rtc::Ds3231 chip(sim);
+  sim.present = false;
+  expect(!chip.begin(), "sem DS3231: begin falha");
+  sim.present = true;
+  expect(chip.begin() && sim.control == 0x04 && sim.status == 0x80, "begin: sem alarmes, 32 kHz desligado, OSF mantido");
+  int64_t s = 0;
+  bool valid = true;
+  expect(chip.read(s, valid) && !valid, "OSF: hora perdida (bateria)");
+
+  // Gravar na virada: a contagem recomeça ali.
+  sim.nowUs = 123456789;
+  const int64_t t0 = 1796515200 + 3600 * 13 + 59;  // 2026-12-06 13:00:59
+  expect(chip.write(t0) && sim.base == t0 && sim.writeUs == 123456789 && !(sim.status & 0x80), "gravação limpa OSF");
+  expect(chip.read(s, valid) && valid && s == t0, "lida a hora gravada");
+  sim.nowUs += 999000;
+  expect(chip.read(s, valid) && s == t0, "999 ms depois: o mesmo segundo");
+  sim.nowUs += 2000;
+  expect(chip.read(s, valid) && s == t0 + 1, "a virada vem 1 s depois da gravação");
+
+  // TickCatcher: leitura a cada 1 ms pega a virada com erro ≤ 1 ms.
+  rtc::TickCatcher tick;
+  uint32_t ms = 5000;
+  sim.nowUs = sim.writeUs + 10 * 1000000ULL + 400000;  // 400 ms depois da 10ª virada
+  tick.start(ms);
+  uint64_t tickUs = 0;
+  for (int k = 0; k < 2000 && tick.active(); ++k) {
+    uint8_t reg;
+    chip.seconds(reg);
+    if (tick.feed(ms, reg)) tickUs = sim.nowUs;
+    sim.nowUs += 1000;
+    ++ms;
+  }
+  expect(!tick.active() && tick.tickMs() == 5600 && tickUs - (sim.writeUs + 11 * 1000000ULL) < 1000,
+         "virada pega em 600 ms, com erro < 1 ms");
+  expect(chip.read(s, valid) && s == t0 + 11, "hora na virada");
+
+  // Oscilador parado: a virada não vem.
+  sim.running = false;
+  tick.start(ms);
+  for (int k = 0; k < 1600; ++k) {
+    uint8_t reg;
+    chip.seconds(reg);
+    tick.feed(ms, reg);
+    ++ms;
+  }
+  expect(tick.active() && tick.timedOut(ms), "sem virada em 1,5 s: oscilador parado");
+  sim.running = true;
+
+  // Registradores sem sentido, modo de 12 h, século e temperatura.
+  sim.hour12 = true;
+  expect(chip.read(s, valid) && !valid, "modo de 12 h não vale");
+  sim.hour12 = false;
+  sim.badReg = 0x04;
+  sim.badValue = 0x32;  // dia 32
+  expect(chip.read(s, valid) && !valid, "dia 32 não vale");
+  sim.badValue = 0x1A;  // BCD inválido
+  expect(chip.read(s, valid) && !valid, "BCD inválido");
+  sim.badReg = 0xFF;
+  expect(chip.write(4107542400LL) && chip.read(s, valid) && valid && s == 4107542400LL, "século: 2100");
+  float c = 0;
+  sim.temp[0] = 0xFA;  // -6 + 0,25
+  sim.temp[1] = 0x40;
+  expect(chip.temperature(c) && c == -5.75f, "temperatura negativa");
+  if (failures) return 1;
+  printf("ok rtc\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "rtc") == 0) return rtcMode();
   if (argc >= 2 && strcmp(argv[1], "selftest") == 0) return selfTestMode(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "upload") == 0) return upload(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "link") == 0) return link(argc, argv);

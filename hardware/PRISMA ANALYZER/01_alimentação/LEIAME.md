@@ -53,12 +53,24 @@ Sem host, a placa funciona com os padrões do chip: carga de 1 A, 4,2 V e entrad
 
 D+/D− ficam abertos. A detecção BC1.2 cai em "adaptador desconhecido" (3 A), o que está ok.
 
+## Rev B: RTC com bateria
+
+Ainda não está no esquema (o KiCad desta placa é da rev A). O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`).
+
+- **U4 DS3231SN** (SOIC-16W, oscilador TCXO interno, ±2 ppm de 0 a 40 °C): no I2C do J5, endereço 0x68. Não colide com o BQ25798 (0x6B) nem com o DS2484 (0x18) e o PCA9536 (0x41) da identificação dos sensores na placa 02.
+- **VCC** no +3V3 do TLV75733, com 100 nF + 1 µF junto ao pino. **VBAT** numa CR2032 (suporte SMD), com 100 nF. Corrente da bateria ≈ 3 µA: a CR2032 dura > 5 anos.
+- **SDA/SCL:** usam os pull-ups que já existem no J5. Com o 3V3 desligado, o DS3231 desliga a interface I2C. Ele não carrega o barramento.
+- **~INT/SQW e 32kHz:** abertos (o firmware desliga a saída de 32 kHz e os alarmes). Deixe um ponto de teste no 32kHz para conferir o oscilador.
+- **~RST:** aberto (tem pull-up interno). Não ligue ao reset do ESP.
+- Bateria trocável sem desmontar a placa, perto da borda. Sem diodo nem resistor em série (o DS3231 já comuta a alimentação).
+
 ## Pendências antes da PCB
 
 - [ ] Conferir no datasheet da Coilcraft o Isat real do XAL7030-222 (precisa de ≥ 11 A em L2).
 - [ ] Escolher a célula 18650 (alta descarga, ≥ 10 A) e o módulo BMS 1S; definir o conector do NTC no pack.
 - [ ] Revisar a compensação dos boosts com a carga real (transiente do Raspberry).
 - [ ] Confirmar a pinagem do footprint do jack e do USB-C escolhidos.
+- [ ] Rev B: incluir o DS3231SN e a CR2032 (seção acima) no esquema.
 - [ ] Layout: laços de comutação curtos (VBUS/PMID/SYS caps no U1; VIN/VOUT caps nos U2/U3), plano de GND contínuo, trilhas de 5 A no SYS/BAT/+5V_HMI.
 
 ## PCB (rev A, rascunho revisado)

@@ -38,6 +38,7 @@ CURRENT_FLOOR_A = 0.05           # sem fundo de escala informado
 NEUTRAL_EARTH_V = 10.0           # tensão PE–N acima disso é suspeita
 NEUTRAL_MISMATCH = 0.10          # |I1+I2+I3 ∓ IN| acima de 10 % da maior corrente
 ACQ_LIMIT = 0.8                  # leitura acima de 80 % do período de amostragem
+RTC_OFFSET_MS = 1000.0           # o firmware regrava o RTC acima de 50 ms; 1 s fora indica falha
 DAY_MS = 86_400_000
 REF_WARN = 5e-4                  # |g − 1| acima de 0,05 %: aviso (REV_B.md, autoteste)
 REF_ERROR = 2e-3                 # acima de 0,2 %: a referência ou o ADC está fora
@@ -117,6 +118,20 @@ class AnalyzerDiagnostics:
                     WARNING, "status.acq_time",
                     f"leitura dos ADCs levou {float(adc['acq_max_us']):.0f} µs de {period_us:.1f} µs por amostra: "
                     "perto do limite (considere OSR 512)")
+        rtc = adc.get("rtc")
+        if rtc == 0:
+            found["status.rtc"] = Finding(INFO, "status.rtc", "RTC (DS3231) não responde no I2C: sem NTP e sem PC, "
+                                                              "a hora some a cada partida")
+        elif rtc == 1:
+            found["status.rtc"] = Finding(WARNING, "status.rtc", "RTC perdeu a hora (bateria CR2032 fraca ou ausente, "
+                                                                 "ou oscilador parado): troque a bateria e acerte "
+                                                                 "pelo NTP ou pelo PC")
+        offset = adc.get("rtc_offset_ms")
+        if rtc == 2 and offset is not None and abs(float(offset)) > RTC_OFFSET_MS:
+            found["status.rtc_offset"] = Finding(
+                WARNING, "status.rtc_offset",
+                f"RTC {float(offset) / 1000:+.2f} s fora do NTP/PC: deriva acima do DS3231 (±2 ppm) "
+                "ou a regravação não está acontecendo")
         if adc.get("synced") == 0:
             found["status.nosync"] = Finding(WARNING, "status.nosync", "sem sincronismo com a tensão de referência (V1)")
         self._status = found

@@ -122,7 +122,8 @@ def scaled_window(seq, gain_v=1.0, gain_i=1.0, phi_deg=30.0):
 
 def test_relogio_so_pela_usb_e_sem_ntp(window):
     info = AnalyzerInfo("0.3.0", 1, 16000, 60, 127, "4w", 1, 1)
-    for port, clock, expected in (("COM9", "none", 1), ("COM9", "ntp", 0), ("prisma.local", "none", 0)):
+    for port, clock, expected in (("COM9", "none", 1), ("COM9", "ntp", 0), ("COM9", "rtc", 1),
+                                    ("prisma.local", "none", 0)):
         reader = FakeReader()
         reader.port = port
         window.reader = reader

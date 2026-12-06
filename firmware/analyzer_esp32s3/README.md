@@ -89,6 +89,7 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_REV_B` | 0 | 1 = placa 02 rev B: 2 × ADS131M08 (quadro de 10 palavras), um SPI por ADC lidos ao mesmo tempo, autoteste (`pq_selftest`) e identificação dos sensores |
 | `ANALYZER_PIN_SCLK_V` / `_MOSI_V` | 12 / 11 | rev B: SCLK e MOSI do SPI3 (ADC de tensão); o SPI2 usa `ANALYZER_PIN_SCLK`/`_MOSI` (provisório) |
 | `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
+| `ANALYZER_RTC` | 0 | 1 = lê e acerta o RTC DS3231 da placa 01 rev B (I2C 0x68, bateria CR2032) |
 | `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B (provisório: o mapa de pinos do ESP na rev B ainda não existe) |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
@@ -183,9 +184,20 @@ As agregações de 10 min e 2 h e a frequência de 10 s se alinham ao relógio U
 
 - **Com Wi-Fi:** NTP (`PRISMA_NTP_SERVER`), ressincronizado a cada hora. O NTP tem prioridade, e o comando `time` passa a ser recusado.
 - **Sem Wi-Fi:** o app manda a hora do PC pela USB ao conectar e depois a cada hora (`{"cmd":"time","unix_ms":…}`).
-- **Sem nenhum dos dois:** as fronteiras contam a partir da partida, e as mensagens saem sem `utc`.
+- **Com RTC (`ANALYZER_RTC=1`, placa 01 rev B):** na partida, a hora vem do DS3231, lida na virada do segundo (`clock` = `rtc`). Também volta a vir dele se o NTP ou o PC ficarem 2 h sem acertar.
+- **Sem nenhum dos três:** as fronteiras contam a partir da partida, e as mensagens saem sem `utc`.
 
 Um acerto de menos de 1 s (deriva) só corrige a hora. Um salto (primeiro acerto, ou hora muito diferente) fecha as agregações abertas como parciais e realinha as fronteiras. A hora conta pelas amostras do ADC, então a deriva é a do cristal X1. Sem RTC com bateria, a hora se perde ao desligar.
+
+### RTC com bateria (`lib/analyzer_acq/rtc_ds3231`, firmware 0.11)
+
+O DS3231SN (TCXO, ±2 ppm de 0 a 40 °C, ≈ 1 min/ano) fica na placa 01 rev B, no mesmo I2C do BQ25798 (J5). O registrador dos segundos só tem resolução de 1 s, mas a gravação dele zera a contagem interna. Por isso o firmware:
+
+- **grava** na virada do segundo do relógio atual (NTP ou PC), quando o RTC está sem hora, ou mais de 50 ms fora;
+- **lê** pela virada: consulta os segundos a cada passada do laço até mudarem (erro ≈ 1 ms; desiste em 1,5 s, oscilador parado);
+- a cada 10 min, lê de novo. Com a hora vinda do RTC, corrige a deriva do X1 (passo < 1 s, sem fechar agregações). Com NTP ou PC, mede a diferença (`rtc_offset_ms`).
+
+O bit OSF (oscilador parou: bateria fraca ou ausente) marca a hora como perdida. Ela só volta a valer depois de um acerto pelo NTP ou pelo PC. Formato de 24 h, anos 2000–2199 (bit de século). O driver não depende do Arduino (`i2c::Bus`) e é testado no PC contra um DS3231 simulado (`acq_check rtc`).
 
 **Ambientes:**
 
@@ -227,6 +239,7 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 - `proc_max_us`: maior tempo de `pq::Engine::push` nos últimos 5 s, ou seja, o processamento de uma janela. Tem de ficar bem abaixo da duração de uma fila cheia.
 - `windows`, `flagged_windows`, `synced`: janelas, janelas marcadas e sincronismo com a rede.
 - `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída.
+- `rtc`, `rtc_offset_ms`, `rtc_temp` (só com `ANALYZER_RTC=1`): RTC ausente (0), sem hora (1, troque a bateria) ou ok (2); diferença para o NTP/PC na última leitura; temperatura do DS3231 (°C).
 
 ## Primeira ligação em bancada
 

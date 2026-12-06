@@ -7,7 +7,7 @@ O PRISMA ANALYZER mede no próprio aparelho, pelo método da IEC 61000-4-30 clas
 - **USB CDC** (115200 nominal; a USB nativa ignora a taxa) ou **TCP 3333** (`prisma.local` por mDNS). As mensagens são as mesmas nos dois.
 - **Linhas JSON:** ASCII, uma mensagem por linha, terminada em `\r\n`, com no máximo 8 KB. O aparelho só manda linhas inteiras.
 - **Integridade:** não há CRC na linha. A USB e o TCP já detectam erro, e uma linha truncada falha no parser JSON e é descartada. As falhas da **medição** vêm nas marcas (`flags`) de cada resultado.
-- **Tempo:** `start` conta amostras desde a partida do aparelho (`fs` em `pq_info`). Com o relógio acertado (NTP ou comando `time`), `pq_window`, `pq_agg`, `pq_event` e `pq_freq` trazem também `utc`: a hora UTC da primeira amostra, em ms desde 1970. Sem relógio, o campo não vem.
+- **Tempo:** `start` conta amostras desde a partida do aparelho (`fs` em `pq_info`). Com o relógio acertado (NTP, comando `time` ou RTC), `pq_window`, `pq_agg`, `pq_event` e `pq_freq` trazem também `utc`: a hora UTC da primeira amostra, em ms desde 1970. Sem relógio, o campo não vem.
 
 ## Aparelho → host
 
@@ -22,7 +22,7 @@ Sai na partida e em resposta ao comando `info`.
  "clock":"ntp","calibrated":1,"cal_id":"CERT-2026-001","pga":[1,1,1,1,1,1,1,1]}
 ```
 
-- `clock`: `none` (não acertado), `host` (comando `time`) ou `ntp`.
+- `clock`: `none` (não acertado), `host` (comando `time`), `ntp` ou `rtc` (lida do DS3231 com bateria, firmware 0.11 com `ANALYZER_RTC=1`: sem NTP e sem PC, ou com os dois calados por 2 h).
 - `calibrated`: 1 se a calibração em uso foi lida da flash, tem identificação e cada canal está no ganho em que foi calibrado. Com 0, os valores são nominais ou a escala foi medida em outro ganho.
 - `pga`: ganho do PGA de cada canal (faixa de medição). `pga_v` e `pga_i` repetem o de V1 e o de I1.
 

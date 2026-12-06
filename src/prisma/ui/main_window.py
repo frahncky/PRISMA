@@ -938,7 +938,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
             if item != self.analyzer_info:
                 calibration = (f"calibração {item.cal_id}" if item.calibrated
                                else "SEM CALIBRAÇÃO GRAVADA (valores nominais)")
-                clock = {"ntp": "relógio pelo NTP", "host": "relógio pelo PC"}.get(item.clock, "relógio não acertado")
+                clock = {"ntp": "relógio pelo NTP", "host": "relógio pelo PC",
+                         "rtc": "relógio pelo RTC (bateria)"}.get(item.clock, "relógio não acertado")
                 self._log(f"PRISMA ANALYZER · firmware {item.firmware} · {item.fs:.0f} amostras/s · "
                           f"{item.f_nominal:.0f} Hz · Udin {item.udin:g} V · ligação {item.wiring} · "
                           f"medição no aparelho (IEC 61000-4-30 classe S) · {calibration} · {clock}.")

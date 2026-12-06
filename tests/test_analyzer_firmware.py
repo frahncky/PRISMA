@@ -435,3 +435,8 @@ def test_autoteste_do_firmware_passa_nos_criterios_da_bancada(check):
     session.feed_line(3.0, json.dumps({**line, "blocks": line["blocks"] + 30}))
     checks = [c for c in session.evaluate() if c.step == "3 autoteste"]
     assert checks and all(c.result == OK for c in checks), [c.line() for c in checks]
+
+
+def test_rtc_ds3231_grava_na_virada_e_le_com_erro_de_1_ms(check):
+    """RTC da placa 01 rev B: datas, OSF (bateria), gravação na virada e TickCatcher."""
+    assert check("rtc").strip() == "ok rtc"

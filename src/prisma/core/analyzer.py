@@ -33,7 +33,7 @@ FLAG_TEXT = {FLAG_NO_SYNC: "sem sincronismo", FLAG_EVENT: "evento", FLAG_ACQUISI
              FLAG_OVERRANGE: "saturação", FLAG_PARTIAL: "intervalo parcial"}
 EVENT_TEXT = {"dip": "Afundamento", "swell": "Elevação", "interruption": "Interrupção"}
 LEVELS = ("150c", "10min", "2h")
-CLOCKS = ("none", "host", "ntp")
+CLOCKS = ("none", "host", "ntp", "rtc")
 WIRING_NAMES = ("1p", "3w", "4w")
 
 
@@ -51,7 +51,7 @@ class AnalyzerInfo:
     wiring: str
     pga_v: int
     pga_i: int
-    clock: str = "none"        # none, host ou ntp
+    clock: str = "none"        # none, host, ntp ou rtc (DS3231 com bateria)
     calibrated: bool = False   # calibração gravada no aparelho (e medida no ganho em uso)
     cal_id: str = ""
     pga: tuple[int, ...] = ()  # ganho dos 8 canais (firmware ≥ 0.4)

@@ -46,6 +46,7 @@
 #include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
+#include "rtc_ds3231.h"
 #include "selftest.h"
 #include "sensor_link.h"
 
@@ -141,7 +142,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.10.0"
+#define ANALYZER_FIRMWARE "0.11.0"
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
@@ -155,6 +156,14 @@
 #ifndef ANALYZER_PIN_SCL
 #define ANALYZER_PIN_SCL 2
 #endif
+
+// ---------- RTC com bateria (placa 01 rev B) ----------
+// DS3231SN no I2C do J5 (0x68), o mesmo barramento do BQ25798 e da identificação dos
+// sensores (pinos ANALYZER_PIN_SDA/_SCL). Sem RTC na placa: 0.
+#ifndef ANALYZER_RTC
+#define ANALYZER_RTC 0
+#endif
+#define ANALYZER_I2C (ANALYZER_SENSOR_ID || ANALYZER_RTC)
 
 // ---------- rede (opcional, com include/secrets.h) ----------
 #ifndef PRISMA_TCP_PORT
@@ -219,7 +228,7 @@ pq::Config pendingCfg;
 std::atomic<bool> settingsPending{false};
 
 // Relógio: hora UTC (ms) numa amostra contada por acqCount.
-enum ClockSource : uint8_t { kClockNone, kClockHost, kClockNtp };
+enum ClockSource : uint8_t { kClockNone, kClockHost, kClockNtp, kClockRtc };
 std::atomic<uint8_t> clockSource{kClockNone};
 struct ClockMark {
   int64_t unixMs;
@@ -227,6 +236,8 @@ struct ClockMark {
 };
 ClockMark pendingClock{}, lastClock{};
 std::atomic<bool> clockPending{false}, ntpSynced{false};
+bool rtcSyncWanted = false;  // NTP ou PC acertaram a hora: regravar o RTC na próxima virada
+uint32_t externalSyncMs = 0;  // millis() do último acerto pelo NTP ou pelo PC
 bool clockValid = false;  // só a tarefa de processamento lê e escreve
 
 // Processamento → saída.
@@ -506,10 +517,10 @@ void writeOut(const uint8_t *data, size_t len) {
 
 void sendInfo() {
   static char line[640];
-  static const char *clocks[] = {"none", "host", "ntp"};
+  static const char *clocks[] = {"none", "host", "ntp", "rtc"};
   pqjson::Info i{ANALYZER_FIRMWARE, fs, settings.fNominal, settings.uDin, cal::wiringOf(settings.wiring),
                  settings.pga[pq::V1], settings.pga[pq::I1]};
-  i.clock = clocks[clockSource.load() % 3];
+  i.clock = clocks[clockSource.load() % 4];
   i.calibrated = settingsSaved && settings.id[0] && cal::gainsMatch(settings) && cal::sensorsMatch(settings) &&
                  !effect.missing && !effect.changed;
   i.pga = settings.pga;
@@ -532,9 +543,9 @@ void sendAck(pqjson::Cmd cmd, const char *error) {
 
 void postSettings();
 
-// ---------- identificação dos sensores ----------
-#if ANALYZER_SENSOR_ID
-class WireBus : public sensor::I2c {
+// ---------- I2C (identificação dos sensores, RTC) ----------
+#if ANALYZER_I2C
+class WireBus : public i2c::Bus {
  public:
   bool write(uint8_t addr, const uint8_t *data, size_t n) override {
     Wire.beginTransmission(addr);
@@ -552,6 +563,10 @@ class WireBus : public sensor::I2c {
   }
 };
 WireBus wireBus;
+#endif
+
+// ---------- identificação dos sensores ----------
+#if ANALYZER_SENSOR_ID
 sensor::Link sensorLink(wireBus);
 sensor::Scanner sensorScan(sensorLink);
 bool sensorBusReady = false;
@@ -641,6 +656,96 @@ int64_t nowUtcMs() {
   const uint32_t elapsed = acqCount.load(std::memory_order_acquire) - lastClock.count;
   return lastClock.unixMs + llround(elapsed * 1000.0 / fs);
 }
+
+// ---------- RTC ----------
+// Partida: sem NTP e sem PC, a hora vem do RTC (lida na virada do segundo). NTP ou PC
+// acertam: o RTC é regravado na virada, se estiver perdido ou mais de 50 ms fora. A
+// cada 10 min o RTC é lido de novo: com a hora vinda dele, corrige a deriva do cristal
+// do ADC (X1); com NTP ou PC, mede a deriva dele (rtc_offset_ms na linha de estado).
+#if ANALYZER_RTC
+enum RtcState : uint8_t { kRtcAbsent, kRtcLost, kRtcOk };
+uint8_t rtcState = kRtcAbsent;
+constexpr uint32_t kRtcCheckMs = 600000, kRtcRetryMs = 60000;
+constexpr uint32_t kExternalStaleMs = 2 * 3600000u;  // NTP ou PC calados por 2 h: a hora volta ao RTC
+constexpr int64_t kRtcRewriteMs = 50;
+rtc::Ds3231 rtcChip(wireBus);
+rtc::TickCatcher rtcTick;
+uint32_t rtcLastCheck = 0, rtcLastTry = 0;
+bool rtcOffsetKnown = false, rtcChecked = false;
+int64_t rtcOffsetMs = 0;
+float rtcTemp = NAN;
+
+void serviceRtc() {
+  const uint32_t now = millis();
+  if (rtcState == kRtcAbsent) {
+    if (rtcChecked && now - rtcLastTry < kRtcRetryMs) return;
+    rtcChecked = true;
+    rtcLastTry = now;
+    if (!rtcChip.begin()) return;
+    int64_t s;
+    bool valid = false;
+    rtcState = rtcChip.read(s, valid) && valid ? kRtcOk : kRtcLost;
+    if (rtcState == kRtcOk) rtcTick.start(now);  // hora da partida
+    return;
+  }
+  // Regravar na virada do segundo do relógio atual (NTP ou PC).
+  const uint8_t src = clockSource.load();
+  if (rtcSyncWanted && (src == kClockHost || src == kClockNtp) &&
+      (rtcState != kRtcOk || !rtcOffsetKnown || llabs(rtcOffsetMs) > kRtcRewriteMs)) {
+    const int64_t t = nowUtcMs();
+    if (t % 1000 >= 995) {
+      const int64_t next = t / 1000 + 1;
+      const uint32_t spin = millis();
+      while (nowUtcMs() / 1000 < next && millis() - spin < 20) {
+      }
+      if (nowUtcMs() / 1000 >= next && rtcChip.write(next)) {
+        rtcState = kRtcOk;
+        rtcOffsetKnown = true;
+        rtcOffsetMs = 0;
+        rtcSyncWanted = false;
+        rtcLastCheck = now;
+      }
+    }
+  } else if (rtcSyncWanted) {
+    rtcSyncWanted = false;  // o RTC já está dentro de 50 ms
+  }
+  if (rtcState == kRtcOk && !rtcTick.active() && now - rtcLastCheck >= kRtcCheckMs) rtcTick.start(now);
+  if (!rtcTick.active()) return;
+  uint8_t sec;
+  if (!rtcChip.seconds(sec)) {
+    rtcTick.stop();
+    rtcState = kRtcAbsent;
+    return;
+  }
+  if (rtcTick.feed(now, sec)) {
+    const int64_t clockAtTick = nowUtcMs();
+    int64_t s;
+    bool valid = false;
+    rtcLastCheck = now;
+    if (!rtcChip.read(s, valid) || !valid) {
+      rtcState = kRtcLost;
+      return;
+    }
+    rtcChip.temperature(rtcTemp);
+    const int64_t rtcMs = s * 1000;
+    const bool stale = (src == kClockHost || src == kClockNtp) && now - externalSyncMs > kExternalStaleMs;
+    if (src == kClockNone || src == kClockRtc || stale) {
+      postClock(rtcMs, kClockRtc);  // passo < 1 s só corrige a hora (deriva do X1)
+      rtcOffsetKnown = false;
+      if (src != kClockRtc) sendInfo();
+    } else {
+      rtcOffsetMs = rtcMs - clockAtTick;
+      rtcOffsetKnown = true;
+    }
+  } else if (rtcTick.timedOut(now)) {
+    rtcTick.stop();
+    rtcState = kRtcLost;  // o oscilador não anda
+    rtcLastCheck = now;
+  }
+}
+#else
+void serviceRtc() {}
+#endif
 
 bool saveSettings(const char *id) {
   cal::Settings s = settings;
@@ -742,6 +847,8 @@ void handle(const pqjson::Command &cmd, bool usb) {
         return;
       }
       postClock(cmd.unixMs, kClockHost);
+      rtcSyncWanted = true;
+      externalSyncMs = millis();
       sendAck(cmd.cmd, nullptr);
       sendInfo();
       return;
@@ -791,6 +898,8 @@ void serviceNetwork() {
     struct timeval tv;
     gettimeofday(&tv, nullptr);
     postClock(static_cast<int64_t>(tv.tv_sec) * 1000 + tv.tv_usec / 1000, kClockNtp);
+    rtcSyncWanted = true;
+    externalSyncMs = millis();
     sendInfo();
   }
   WiFiClient incoming = tcpServer.accept();
@@ -803,6 +912,21 @@ void serviceNetwork() {
 #endif
 }
 
+// Campos do RTC na linha de estado: rtc (0 sem RTC, 1 hora perdida, 2 ok), deriva
+// medida contra o NTP ou o PC e temperatura do DS3231.
+const char *rtcText() {
+  static char text[96];
+#if ANALYZER_RTC
+  int n = snprintf(text, sizeof text, ",\"rtc\":%u", static_cast<unsigned>(rtcState));
+  if (rtcOffsetKnown && n > 0)
+    n += snprintf(text + n, sizeof text - n, ",\"rtc_offset_ms\":%lld", static_cast<long long>(rtcOffsetMs));
+  if (isfinite(rtcTemp) && n > 0) snprintf(text + n, sizeof text - n, ",\"rtc_temp\":%.2f", rtcTemp);
+#else
+  text[0] = 0;
+#endif
+  return text;
+}
+
 void sendStatus() {
   char line[640];
   const uint32_t acqMax = acqMaxUs.exchange(0), procMax = procMaxUs.exchange(0);
@@ -813,7 +937,7 @@ void sendStatus() {
       "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"gain_err\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
       "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
-      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu}}\r\n",
+      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu%s}}\r\n",
       !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
       static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
       adcIdI, adcIdV, static_cast<unsigned long>(spiHzI), static_cast<unsigned long>(spiHzV),
@@ -827,7 +951,7 @@ void sendStatus() {
       static_cast<unsigned long>(flaggedWindows.load()), engine.synced() ? 1 : 0, psram ? 1 : 0,
       static_cast<unsigned long>(outDropLines.load()),
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
-      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), rtcText());
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
@@ -883,8 +1007,10 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.begin(PRISMA_WIFI_SSID, PRISMA_WIFI_PASSWORD);
 #endif
-#if ANALYZER_SENSOR_ID
+#if ANALYZER_I2C
   Wire.begin(ANALYZER_PIN_SDA, ANALYZER_PIN_SCL, 100000);
+#endif
+#if ANALYZER_SENSOR_ID
   sensorBusReady = sensorLink.begin();
 #endif
   sendInfo();
@@ -896,6 +1022,7 @@ void loop() {
   serviceNetwork();
   serviceSensors();
   serviceSelfTest();
+  serviceRtc();
   // Só linhas inteiras saem daqui, para a linha de estado nunca cair no meio de outra.
   static uint8_t pending[pqjson::kMaxLine + 2048];
   static size_t have = 0;

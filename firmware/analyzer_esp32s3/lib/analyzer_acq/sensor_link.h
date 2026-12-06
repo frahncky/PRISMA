@@ -13,18 +13,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "i2c_bus.h"
 #include "sensor_id.h"
 
 namespace sensor {
 
-class I2c {
- public:
-  virtual ~I2c() = default;
-  // Endereço de 7 bits. false = sem ACK ou falha do barramento.
-  virtual bool write(uint8_t addr, const uint8_t *data, size_t n) = 0;
-  virtual bool read(uint8_t addr, uint8_t *data, size_t n) = 0;
-  virtual void waitUs(uint32_t us) = 0;
-};
+using I2c = i2c::Bus;
 
 constexpr unsigned kPorts = 4;          // I1, I2, I3, IN (canais 4..7 do núcleo)
 constexpr uint8_t kDs2484 = 0x18;

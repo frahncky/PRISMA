@@ -154,6 +154,21 @@ def test_contadores_da_linha_de_estado(diag):
     assert codes(diag) == {"status.crc"}
 
 
+def test_rtc_com_bateria(diag):
+    status = {"synced": 1}
+    diag.update_status(status, 16000)
+    assert diag.findings() == []                       # firmware sem RTC: nada a dizer
+    diag.update_status(dict(status, rtc=1), 16000)
+    assert codes(diag) == {"status.rtc"} and "bateria" in diag.findings()[0].text
+    assert diag.worst() == "aviso"
+    diag.update_status(dict(status, rtc=2, rtc_offset_ms=12), 16000)
+    assert diag.findings() == []                       # deriva normal: o firmware regrava
+    diag.update_status(dict(status, rtc=2, rtc_offset_ms=-2500), 16000)
+    assert codes(diag) == {"status.rtc_offset"} and "-2.50 s" in diag.findings()[0].text
+    diag.update_status(dict(status, rtc=0), 16000)
+    assert codes(diag) == {"status.rtc"} and diag.worst() == "info"
+
+
 def test_autoteste_da_rev_b():
     from dataclasses import replace
     from prisma.core.analyzer import AnalyzerSelfTest
