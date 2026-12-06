@@ -28,6 +28,8 @@
 //   {"cmd":"save","id":"CERT-123"}     grava na flash (vale na próxima partida)
 //   {"cmd":"defaults"}                 volta aos valores nominais (sem gravar)
 //   {"cmd":"time","unix_ms":T}         acerta o relógio (ms UTC)
+//   {"cmd":"sensor_data","off":O,"hex":"64 dígitos"}  32 bytes do registro do sensor (O = 0, 32, 64, 96)
+//   {"cmd":"sensor_write","port":P,"rom":"16 dígitos"}  grava os 128 bytes no sensor do conector P (rev B)
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -70,7 +72,7 @@ size_t sensorPort(unsigned port, const sensor::Port &p, char *out, size_t capaci
 // kWavePoints, como int16 por canal com escala própria, em base64.
 size_t wave(const pq::Window &w, const float *rows, uint32_t n, float fs, char *out, size_t capacity);
 
-enum class Cmd : uint8_t { None, Info, Wave, Config, Set, Save, Defaults, Time, Sensors };
+enum class Cmd : uint8_t { None, Info, Wave, Config, Set, Save, Defaults, Time, Sensors, SensorData, SensorWrite };
 struct Command {
   Cmd cmd = Cmd::None;
   int32_t every = 0;
@@ -83,6 +85,27 @@ struct Command {
   float divTc = NAN;                                                          // NAN = não veio
   char id[cal::kIdLen] = {};
   int64_t unixMs = -1;
+  // sensor_data: 32 bytes a partir de off; sensor_write: conector e ROM esperada.
+  static constexpr size_t kChunk = 32;
+  uint8_t off = 0;
+  uint8_t data[kChunk] = {};
+  int8_t port = -1;
+  uint64_t rom = 0;
+};
+
+// Registro do sensor montado pelos sensor_data até o sensor_write (só pela USB).
+class SensorUpload {
+ public:
+  // Guarda o pedaço (o mesmo off de novo substitui). Começar de novo: off 0 apaga o resto.
+  void add(const Command &c);
+  // nullptr se os 4 pedaços chegaram e o registro é válido; senão o motivo.
+  const char *ready() const;
+  const uint8_t *raw() const { return raw_; }
+  void clear() { have_ = 0; }
+
+ private:
+  uint8_t raw_[sensor::kSize] = {};
+  uint8_t have_ = 0;  // bit k: pedaço k (off = 32·k)
 };
 // Lê uma linha de comando do host. false se não for um comando conhecido ou bem formado.
 bool parseCommand(const char *line, Command &out);

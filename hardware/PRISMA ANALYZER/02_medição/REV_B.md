@@ -126,7 +126,7 @@ Registro gravado no sensor (128 bytes, little-endian, versão 1):
 
 **Implementado:**
 - **Firmware:** `lib/analyzer_acq/sensor_id` faz a leitura, a validação e a escrita do registro. Também calcula a escala nominal do canal e a correção de razão por corrente, interpolada entre os pontos.
-- **App:** `prisma.core.sensor_record` grava o registro a partir do certificado.
+- **App:** `prisma.core.sensor_record` monta o registro a partir do certificado, e Aquisição → Gravar o registro do sensor de corrente… o grava pela USB (`sensor_data` + `sensor_write`, firmware 0.9).
 - **Testes cruzados:** o registro gravado pelo app é lido pelo firmware e recodificado igual, byte a byte.
 - **Driver:** `lib/analyzer_acq/sensor_link` (firmware 0.6, `ANALYZER_SENSOR_ID=1`): varredura de um conector a cada 500 ms, troca de sensor confirmada em duas leituras, linha `pq_sensor` e gravação do registro com conferência. Testado no PC contra o barramento simulado; falta a placa.
 

@@ -423,6 +423,28 @@ def command(name: str, **args) -> bytes:
     return (json.dumps({"cmd": name, **args}, separators=(",", ":")) + "\n").encode("ascii")
 
 
+SENSOR_CHUNK = 32  # bytes por sensor_data: a linha fica abaixo dos 127 caracteres do aparelho
+
+
+def sensor_write_commands(port: int, rom: str, raw: bytes) -> list[bytes]:
+    """Comandos que gravam o registro ``raw`` (128 bytes, ``SensorRecord.encode``) no sensor
+    do conector ``port`` (0..3 = I1, I2, I3, IN). ``rom`` é a do ``pq_sensor`` do conector:
+    o aparelho recusa se for outro sensor. Só pela USB, com a placa rev B."""
+    from prisma.core.sensor_record import SIZE, SensorRecord
+
+    if port not in range(4):
+        raise ValueError("conector deve ser 0..3 (I1, I2, I3, IN)")
+    if len(rom) != 16 or any(c not in "0123456789ABCDEFabcdef" for c in rom) or int(rom, 16) == 0:
+        raise ValueError("ROM deve ter 16 dígitos hex")
+    if len(raw) != SIZE:
+        raise ValueError(f"o registro tem {SIZE} bytes")
+    SensorRecord.decode(raw)  # o aparelho recusaria um registro inválido: falha aqui antes
+    out = [command("sensor_data", off=off, hex=raw[off:off + SENSOR_CHUNK].hex())
+           for off in range(0, SIZE, SENSOR_CHUNK)]
+    out.append(command("sensor_write", port=port, rom=rom.upper()))
+    return out
+
+
 @dataclass(frozen=True)
 class CalibrationProposal:
     """Coeficientes novos calculados contra uma referência, prontos para mandar."""

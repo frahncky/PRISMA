@@ -281,3 +281,77 @@ def test_linha_de_estado_alimenta_o_diagnostico(window):
     window._on_status(parse_message(base % 0))
     window._on_status(parse_message(base % 4))
     assert "quadros SPI com CRC errado: 4 desde o último estado" in window.console.toPlainText()
+
+
+def _sensor(port, state="identified", rom="F20000000010032D"):
+    from prisma.core.analyzer import AnalyzerSensor
+    if state != "identified":
+        return AnalyzerSensor(port, 4 + port, state, rom, why="sem registro PRISMA")
+    return AnalyzerSensor(port, 4 + port, state, rom, sensor="ct_voltage", model="TC-100", cert="C-9",
+                          cal_utc=1733270400, ratio=300.0, delay_us=12.5, f_ref=60, i_nom=100.0, i_max=120.0,
+                          class_pct=0.5, pga=1, points=2)
+
+
+def test_dialogo_monta_o_registro_do_certificado(app):
+    from prisma.core.sensor_record import SensorRecord, SensorType
+    from prisma.ui.analyzer_sensor_record import SensorRecordDialog
+    dialog = SensorRecordDialog(None, {0: _sensor(0), 1: _sensor(1, "empty", ""), 2: _sensor(2, "invalid",
+                                                                                          "AA0000000010032D")})
+    assert dialog.port_box.count() == 2                    # o conector vazio não aparece
+    assert dialog.ratio.text() == "300" and dialog.model.text() == "TC-100"   # começa pelo que o sensor tem
+    assert "2 ponto(s)" in dialog.message.text()
+    dialog.set_point(0, 5, 0.9, 20)
+    dialog.set_point(1, 100, 0.2, 3)
+    record = dialog.build()
+    assert record.type == SensorType.VOLTAGE_CT and record.ratio == 300 and record.delay_us == 12.5
+    assert record.cal_utc == 1733270400 and [p.pct_in for p in record.points] == [5, 100]
+    assert record.points[0].ratio_err == pytest.approx(0.009)
+    assert SensorRecord.decode(record.encode()).cert == "C-9"
+    dialog.set_point(2, 50, 0.1, 0)                        # fora de ordem
+    with pytest.raises(ValueError, match="ordem"):
+        dialog.build()
+    dialog.points.clearContents()
+    dialog.port_box.setCurrentIndex(1)                     # DS28E07 em branco
+    dialog.i_max.setText("80")
+    dialog.accept()
+    assert dialog.record is None and "corrente" in dialog.message.text()
+    dialog.i_max.setText("120")
+    dialog.accept()
+    assert dialog.port == 2 and dialog.rom == "AA0000000010032D" and dialog.record is not None
+
+
+def test_registro_do_sensor_gravado_pela_usb(window):
+    from prisma.core.analyzer import sensor_write_commands
+    from prisma.core.sensor_record import Point, SensorRecord, SensorType
+    from PySide6.QtWidgets import QMessageBox
+    reader = FakeReader()
+    window.reader = reader
+    shown = []
+    QMessageBox.information, original = (lambda *a: shown.append(a[2])), QMessageBox.information
+    try:
+        assert not window.write_analyzer_sensor()           # nenhum sensor identificado ainda
+        window._on_analyzer(_sensor(1))
+        record = SensorRecord(SensorType.VOLTAGE_CT, 1, 60, 300.0, 12.5, 100, 120, 0.5, "TC-100", 0, "C-10",
+                              (Point(5, 0.009, 20),))
+
+        class Dialog:
+            def __init__(self, parent, sensors):
+                assert set(sensors) == {1}
+                self.port, self.rom, self.record = 1, sensors[1].rom, record
+
+            def exec(self):
+                return True
+
+        reader.sent.clear()
+        assert window.write_analyzer_sensor(Dialog)
+        assert reader.sent == sensor_write_commands(1, "F20000000010032D", record.encode())
+        assert reader.sent[-1] == command("sensor_write", port=1, rom="F20000000010032D")
+        window._on_analyzer(AnalyzerAck("sensor_write", True, ""))
+        assert "Registro gravado no sensor e conferido" in window.console.toPlainText()
+        window._on_analyzer(AnalyzerAck("sensor_write", False, "outro sensor no conector"))
+        assert "recusou o comando sensor_write: outro sensor no conector" in window.console.toPlainText()
+        reader.port = "192.168.0.20:3333"
+        assert not window.write_analyzer_sensor(Dialog)     # pela rede, não
+    finally:
+        QMessageBox.information = original
+    assert "Nenhum sensor" in shown[0] and "USB" in shown[1]

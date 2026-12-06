@@ -156,7 +156,8 @@ Com `ANALYZER_SENSOR_ID=1`, o laço lê um conector a cada 500 ms pelo DS2484 (m
 
 - **Leitura:** reset com pulso de presença → Read ROM (CRC-8, família 0x2D do DS28E07) → Read Memory dos 128 bytes → `sensor::parse` (CRC-32 e limites). O mesmo sensor (mesma ROM) não tem a memória relida: ~10 ms por conector em vez de ~100 ms.
 - **Troca de sensor:** um sensor novo só vale depois de duas leituras seguidas iguais (plugue mal encaixado); a saída, o curto e a falha do barramento valem na hora. Cada mudança sai numa linha `pq_sensor` ([protocolo](../../docs/analyzer/protocolo.md#pq_sensor-identificação-do-sensor-de-corrente-placa-rev-b)).
-- **Gravação:** `sensor::Link::write` grava o registro de 8 em 8 bytes (Write Scratchpad com CRC-16 → Read Scratchpad conferido → Copy Scratchpad com autorização e espera de tPROG) e relê a memória toda. Recusa um registro que não passaria em `parse` e, se a ROM for dada, outro sensor no conector. Ainda não há comando USB que a use.
+- **Gravação:** `sensor::Link::write` grava o registro de 8 em 8 bytes (Write Scratchpad com CRC-16 → Read Scratchpad conferido → Copy Scratchpad com autorização e espera de tPROG) e relê a memória toda. Recusa um registro que não passaria em `parse` e, se a ROM for dada, outro sensor no conector.
+- **Pela USB** (firmware 0.9): 4 × `sensor_data` (32 bytes em hex cada, por causa do limite de 127 caracteres por comando) montam o registro em `pqjson::SensorUpload`; `sensor_write` com o conector e a ROM do `pq_sensor` grava e responde `pq_ack`. No app: **Aquisição → Gravar o registro do sensor de corrente…**, que transcreve o certificado.
 - **Falta:** conferir em bancada os valores marcados **[conferir]** em `sensor_link.h` (família e tPROG do DS28E07). Os coeficientes entram na escala pela calibração v3 (abaixo).
 
 O driver não depende do Arduino (interface `sensor::I2c`) e é testado no PC contra um DS2484/PCA9536/TMUX1108/DS28E07 simulados em nível de byte (`acq_check link`).

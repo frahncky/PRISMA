@@ -678,6 +678,62 @@ int link(int argc, char **argv) {
     lines.append(line, pqjson::sensorPort(k, scanner.port(k), line, sizeof line));
   }
 
+  // Pelos comandos USB, como o main.cpp: 4 sensor_data + sensor_write com a ROM do pq_sensor.
+  {
+    SimEeprom fresh(0x1006);
+    bus.plug[1] = &fresh;
+    pqjson::SensorUpload up;
+    pqjson::Command c;
+    char line[160], rom[17];
+    snprintf(rom, sizeof rom, "%016llX", (unsigned long long)fresh.id());
+    snprintf(line, sizeof line, "{\"cmd\":\"sensor_write\",\"port\":1,\"rom\":\"%s\"}", rom);
+    expect(pqjson::parseCommand(line, c) && c.cmd == pqjson::Cmd::SensorWrite && c.port == 1 && c.rom == fresh.id(),
+           "sensor_write lido");
+    const pqjson::Command write = c;
+    expect(up.ready() && strcmp(up.ready(), "registro incompleto (sensor_data)") == 0, "sem dados");
+    size_t longest = 0;
+    for (unsigned off = 0; off < sensor::kSize; off += 32) {
+      int n = snprintf(line, sizeof line, "{\"cmd\":\"sensor_data\",\"off\":%u,\"hex\":\"", off);
+      for (unsigned i = 0; i < 32; ++i) n += snprintf(line + n, sizeof line - n, "%02x", raw[off + i]);
+      snprintf(line + n, sizeof line - n, "\"}");
+      longest = strlen(line) > longest ? strlen(line) : longest;
+      expect(pqjson::parseCommand(line, c) && c.cmd == pqjson::Cmd::SensorData && c.off == off, "sensor_data lido");
+      up.add(c);
+      if (off == 64) expect(up.ready() != nullptr, "3 de 4 pedaços: incompleto");
+    }
+    expect(longest <= 127, "sensor_data cabe numa linha de comando");
+    expect(up.ready() == nullptr, "registro montado");
+    expect(memcmp(up.raw(), raw, sizeof raw) == 0, "igual ao registro");
+    up.add(c);  // repetir o último pedaço não muda nada
+    expect(up.ready() == nullptr, "pedaço repetido");
+    expect(link.write((unsigned)write.port, write.rom, up.raw()) == nullptr && memcmp(fresh.mem, raw, sizeof raw) == 0,
+           "gravado pelos comandos");
+    pqjson::Command restart = c;
+    restart.off = 0;
+    up.add(restart);  // off 0 recomeça
+    expect(up.ready() && strncmp(up.ready(), "registro incompleto", 19) == 0, "off 0 recomeça a montagem");
+    restart.off = 32;
+    restart.data[0] ^= 1;
+    up.add(restart);
+    restart.off = 64;
+    up.add(restart);
+    restart.off = 96;
+    up.add(restart);
+    expect(up.ready() && strcmp(up.ready(), "sem registro PRISMA") == 0, "registro montado inválido");
+    static const char *const bad[] = {
+        "{\"cmd\":\"sensor_data\",\"off\":16,\"hex\":\"00\"}",
+        "{\"cmd\":\"sensor_data\",\"off\":128,\"hex\":\"00\"}",
+        "{\"cmd\":\"sensor_data\",\"off\":0,\"hex\":\"0011\"}",
+        "{\"cmd\":\"sensor_data\",\"off\":0,\"hex\":\"zz00000000000000000000000000000000000000000000000000000000000000\"}",
+        "{\"cmd\":\"sensor_write\",\"port\":4,\"rom\":\"F20000000010032D\"}",
+        "{\"cmd\":\"sensor_write\",\"port\":0,\"rom\":\"0000000000000000\"}",
+        "{\"cmd\":\"sensor_write\",\"port\":0,\"rom\":\"F2000000001032D\"}",
+        "{\"cmd\":\"sensor_write\",\"port\":0}",
+    };
+    for (const char *b : bad) expect(!pqjson::parseCommand(b, c), b);
+    bus.plug[1] = nullptr;
+  }
+
   // Memória protegida: a cópia não confirma.
   SimEeprom locked(0x1005);
   locked.protect = true;
@@ -868,7 +924,43 @@ int calV3(int argc, char **argv) {
   return 0;
 }
 
+// acq_check upload [LINHA...]: os comandos de gravação do app, tratados como no main.cpp,
+// num conector com um DS28E07 em branco (ROM fixa). Sem linhas: imprime a ROM.
+int upload(int argc, char **argv) {
+  SimBus bus;
+  SimEeprom blank(0x1007);
+  for (auto &p : bus.plug) p = nullptr;
+  sensor::Link link(bus);
+  if (!link.begin()) return fprintf(stderr, "begin\n"), 2;
+  if (argc <= 2) {
+    printf("rom %016llX\n", (unsigned long long)blank.id());
+    return 0;
+  }
+  pqjson::SensorUpload up;
+  for (int i = 2; i < argc; ++i) {
+    pqjson::Command c;
+    if (!pqjson::parseCommand(argv[i], c)) {
+      printf("recusado %d\n", i - 2);
+      continue;
+    }
+    if (c.cmd == pqjson::Cmd::SensorData) {
+      up.add(c);
+      continue;
+    }
+    if (c.cmd != pqjson::Cmd::SensorWrite) continue;
+    bus.plug[c.port] = &blank;
+    const char *why = up.ready();
+    if (!why) why = link.write((unsigned)c.port, c.rom, up.raw());
+    up.clear();
+    printf("write %d %s\n", c.port, why ? why : "ok");
+  }
+  for (size_t i = 0; i < sensor::kSize; ++i) printf("%02x", blank.mem[i]);
+  printf("\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "upload") == 0) return upload(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "link") == 0) return link(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "calv3") == 0) return calV3(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "sensor") == 0) return sensorRecord(argc, argv);

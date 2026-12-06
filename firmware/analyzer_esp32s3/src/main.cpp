@@ -120,7 +120,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.8.0"
+#define ANALYZER_FIRMWARE "0.9.0"
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
@@ -578,6 +578,28 @@ void loadSettings() {
   }
 }
 
+// Gravação do registro na EEPROM do sensor: os 4 sensor_data montam o registro, o
+// sensor_write confere e grava (≈ 1 s com o laço parado: a saída pode perder linhas,
+// contadas em out_drop_lines). A varredura relê o conector e manda o pq_sensor novo.
+pqjson::SensorUpload sensorUpload;
+void handleSensorUpload(const pqjson::Command &cmd) {
+#if ANALYZER_SENSOR_ID
+  if (cmd.cmd == pqjson::Cmd::SensorData) {
+    sensorUpload.add(cmd);
+    sendAck(cmd.cmd, nullptr);
+    return;
+  }
+  const char *why = sensorUpload.ready();
+  if (!why && !sensorBusReady) why = "DS2484 nao responde";
+  if (!why) why = sensorLink.write(static_cast<unsigned>(cmd.port), cmd.rom, sensorUpload.raw());
+  sensorUpload.clear();
+  sensorScan.invalidate(static_cast<unsigned>(cmd.port));
+  sendAck(cmd.cmd, why);
+#else
+  sendAck(cmd.cmd, "sem identificacao de sensor nesta placa");
+#endif
+}
+
 // Um comando do host. usb: veio pela USB (acesso físico).
 void handle(const pqjson::Command &cmd, bool usb) {
   using pqjson::Cmd;
@@ -617,6 +639,10 @@ void handle(const pqjson::Command &cmd, bool usb) {
     case Cmd::Save:
       sendAck(cmd.cmd, saveSettings(cmd.id) ? nullptr : "falha ao gravar na flash");
       break;
+    case Cmd::SensorData:
+    case Cmd::SensorWrite:
+      handleSensorUpload(cmd);
+      return;
     case Cmd::Time:
       if (clockSource.load() == kClockNtp) {
         sendAck(cmd.cmd, "relogio pelo NTP");

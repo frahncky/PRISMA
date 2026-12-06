@@ -194,6 +194,8 @@ Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error
 | `{"cmd":"save","id":"CERT-2026-001"}` | Grava na flash a configuração em uso, com identificação (até 23 caracteres ASCII, sem aspas) e a hora atual. Na v3 grava também a ROM dos sensores, a temperatura e a leitura da referência de agora; a correção térmica em uso passa para a escala gravada. |
 | `{"cmd":"defaults"}` | Volta aos valores nominais (sem gravar). |
 | `{"cmd":"time","unix_ms":T}` | Acerta o relógio (ms UTC). Recusado quando o relógio vem do NTP. |
+| `{"cmd":"sensor_data","off":O,"hex":"…"}` | 32 bytes do registro do sensor (64 dígitos hex) a partir do byte O (0, 32, 64, 96). `off` 0 recomeça a montagem; repetir um pedaço o substitui. Responde `pq_ack`. Firmware ≥ 0.9 com `ANALYZER_SENSOR_ID=1`. |
+| `{"cmd":"sensor_write","port":P,"rom":"F20000000010032D"}` | Grava os 128 bytes montados na EEPROM do sensor do conector P (0–3 = I1, I2, I3, IN). `rom` é a do `pq_sensor` do conector: outro sensor no lugar é recusado. O aparelho recusa um registro incompleto ou inválido (CRC, limites), grava de 8 em 8 bytes e relê tudo; `pq_ack` diz o resultado. A gravação para o laço ≈ 1 s (linhas de saída podem se perder, contadas em `out_drop_lines`), e o `pq_sensor` novo sai quando a varredura confirma o conector (≈ 4 s). |
 
 Um `set` vale na hora e não fica gravado até o `save`: se o aparelho reiniciar antes, volta a calibração gravada.
 

@@ -230,17 +230,46 @@ const char *cmdName(Cmd c) {
     case Cmd::Defaults: return "defaults";
     case Cmd::Time: return "time";
     case Cmd::Sensors: return "sensors";
+    case Cmd::SensorData: return "sensor_data";
+    case Cmd::SensorWrite: return "sensor_write";
     default: return "";
   }
 }
 
+// Exatamente 2·n dígitos hex (maiúsculos ou minúsculos).
+static bool fromHex(const char *s, uint8_t *out, size_t n) {
+  if (strlen(s) != 2 * n) return false;
+  for (size_t i = 0; i < 2 * n; ++i) {
+    const char ch = s[i];
+    const int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10
+                : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
+    if (d < 0) return false;
+    out[i / 2] = (uint8_t)(i % 2 ? out[i / 2] | d : d << 4);
+  }
+  return true;
+}
+
+void SensorUpload::add(const Command &c) {
+  if (c.cmd != Cmd::SensorData) return;
+  if (c.off == 0) have_ = 0;
+  memcpy(raw_ + c.off, c.data, Command::kChunk);
+  have_ |= (uint8_t)(1u << (c.off / Command::kChunk));
+}
+
+const char *SensorUpload::ready() const {
+  if (have_ != (1u << (sensor::kSize / Command::kChunk)) - 1) return "registro incompleto (sensor_data)";
+  sensor::Record r;
+  return sensor::parse(raw_, r);
+}
+
 bool parseCommand(const char *line, Command &out) {
   out = Command{};
-  char name[12];
+  char name[16];
   bool present = false;
   if (!text(line, "cmd", name, sizeof name, present) || !present) return false;
   static const Cmd all[] = {Cmd::Info, Cmd::Wave,     Cmd::Config, Cmd::Set,
-                            Cmd::Save, Cmd::Defaults, Cmd::Time,   Cmd::Sensors};
+                            Cmd::Save, Cmd::Defaults, Cmd::Time,   Cmd::Sensors,
+                            Cmd::SensorData, Cmd::SensorWrite};
   for (Cmd c : all)
     if (strcmp(name, cmdName(c)) == 0) out.cmd = c;
   double v;
@@ -261,6 +290,25 @@ bool parseCommand(const char *line, Command &out) {
     case Cmd::Save:
       if (!text(line, "id", out.id, sizeof out.id, present)) break;
       return true;
+    case Cmd::SensorData: {
+      char hex[2 * Command::kChunk + 1];
+      if (!number(line, "off", v) || !(v >= 0 && v < sensor::kSize) || v != floor(v) ||
+          (unsigned)v % Command::kChunk)
+        break;
+      if (!text(line, "hex", hex, sizeof hex, present) || !present || !fromHex(hex, out.data, Command::kChunk)) break;
+      out.off = (uint8_t)v;
+      return true;
+    }
+    case Cmd::SensorWrite: {
+      char rom[17];
+      uint8_t b[8];
+      if (!number(line, "port", v) || !(v >= 0 && v < sensor::kPorts) || v != floor(v)) break;
+      if (!text(line, "rom", rom, sizeof rom, present) || !present || !fromHex(rom, b, 8)) break;
+      out.port = (int8_t)v;
+      for (int k = 0; k < 8; ++k) out.rom = out.rom << 8 | b[k];  // como a ROM sai no pq_sensor
+      if (!out.rom) break;
+      return true;
+    }
     case Cmd::Set: {
       double scale, offset, delay, fNominal, uDin, pga, rog, fromSensor, divTc;
       if (!number(line, "ch", v) || !number(line, "scale", scale) || !number(line, "offset", offset) ||

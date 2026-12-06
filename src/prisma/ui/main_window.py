@@ -25,7 +25,8 @@ from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIM
 from prisma.core.protocol import CMD_INFO, Sample
 from prisma.core.analyzer import (GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
                                   AnalyzerFrequency, AnalyzerInfo, AnalyzerSensor, AnalyzerWave, AnalyzerWindow,
-                                  analyzer_measurement, command as analyzer_command, flag_text)
+                                  analyzer_measurement, command as analyzer_command, flag_text,
+                                  sensor_write_commands)
 from prisma.core.analyzer_diagnostics import AnalyzerDiagnostics
 from prisma.core.recording import CsvRecorder
 from prisma.core.link import link_label, network_address, network_url
@@ -126,6 +127,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._analyzer_seq: int | None = None
         self._analyzer_asked = False
         self.analyzer_config: AnalyzerConfig | None = None
+        self.analyzer_sensors: dict[int, AnalyzerSensor] = {}  # último pq_sensor de cada conector
         self.analyzer_recent: deque[AnalyzerWindow] = deque(maxlen=50)  # ~10 s, para a calibração
         self.analyzer_diag = AnalyzerDiagnostics()
         self._analyzer_time_sent: float | None = None  # relógio do PC no último acerto da hora do aparelho
@@ -188,6 +190,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         sensor = QAction("Sensor das correntes do PRISMA ANALYZER…", self)
         sensor.triggered.connect(lambda _=False: self.choose_analyzer_sensor())
         acquisition.addAction(sensor)
+        sensor_record = QAction("Gravar o registro do sensor de corrente…", self)
+        sensor_record.triggered.connect(lambda _=False: self.write_analyzer_sensor())
+        acquisition.addAction(sensor_record)
         diagnosis = QAction("Diagnóstico do PRISMA ANALYZER…", self)
         diagnosis.triggered.connect(lambda _=False: self.show_analyzer_diagnosis())
         acquisition.addAction(diagnosis)
@@ -739,6 +744,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._analyzer_asked = False
         self._analyzer_time_sent = None
         self.analyzer_config = None
+        self.analyzer_sensors.clear()
         self.analyzer_recent.clear()
         self.analyzer_diag = AnalyzerDiagnostics()
         self.board_info = None
@@ -960,7 +966,10 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 self._log(f"O aparelho recusou o comando {item.cmd or '(inválido)'}: {item.error}")
             elif item.cmd == "save":
                 self._log("Calibração gravada no aparelho.")
+            elif item.cmd == "sensor_write":
+                self._log("Registro gravado no sensor e conferido. O aparelho relê o conector em ~4 s.")
         elif isinstance(item, AnalyzerSensor):
+            self.analyzer_sensors[item.port] = item
             name = ("I1", "I2", "I3", "IN")[item.port]
             states = {"empty": "sem sensor identificável", "short": "pino de identificação em curto",
                       "foreign": f"dispositivo desconhecido ({item.why})",
@@ -1036,6 +1045,33 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 "Nenhum problema encontrado na calibração, no relógio, na aquisição e na ligação.")
         QMessageBox.information(self, "Diagnóstico do PRISMA ANALYZER", text)
         return text
+
+    def write_analyzer_sensor(self, dialog_factory=None) -> bool:
+        """Grava o certificado do sensor na EEPROM do plugue (placa rev B, só pela USB)."""
+        from prisma.ui.analyzer_sensor_record import SensorRecordDialog, writable
+
+        title = "Registro do sensor de corrente"
+        if self.reader is None or not any(writable(s) for s in self.analyzer_sensors.values()):
+            QMessageBox.information(self, title, "Nenhum sensor com EEPROM identificado. Conecte o PRISMA ANALYZER "
+                                    "(placa de medição rev B, firmware 0.9 ou mais novo) com o sensor no conector.")
+            return False
+        if not self._analyzer_by_usb():
+            QMessageBox.information(self, title, "O registro do sensor só é gravado pela USB (acesso físico ao "
+                                    "aparelho). Conecte pelo cabo.")
+            return False
+        dialog = (dialog_factory or SensorRecordDialog)(self, dict(self.analyzer_sensors))
+        if not dialog.exec() or dialog.record is None:
+            return False
+        try:
+            lines = sensor_write_commands(dialog.port, dialog.rom, dialog.record.encode())
+        except ValueError as exc:
+            QMessageBox.warning(self, title, str(exc))
+            return False
+        for line in lines:
+            self.reader.send(line)
+        self._log(f"Gravando o registro no sensor de {('I1', 'I2', 'I3', 'IN')[dialog.port]} (ROM {dialog.rom}, "
+                  f"{dialog.record.model or 'sem modelo'}, certificado {dialog.record.cert or '—'}).")
+        return True
 
     def choose_analyzer_sensor(self, choose: bool | None = None) -> bool | None:
         """Tipo de sensor de I1–IN: TC (sinal proporcional) ou bobina de Rogowski (o aparelho integra)."""

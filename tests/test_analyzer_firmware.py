@@ -384,3 +384,23 @@ def test_calibracao_v3_sensor_identificado_temperatura_e_conversao_da_v2(check):
     assert parsed.lin_points == (0,) * 8
     with pytest.raises(ValueError):
         parse_analyzer({**config, "lin_points": [9] + [0] * 7})
+
+
+def test_gravacao_do_sensor_pelos_comandos_do_app(check):
+    """O app monta sensor_data + sensor_write; o firmware monta, confere a ROM e grava."""
+    from prisma.core.analyzer import sensor_write_commands
+    raw = _rogowski_record().encode()
+    rom = check("upload").split()[1]
+    lines = [x.decode().strip() for x in sensor_write_commands(2, rom, raw)]
+    assert len(lines) == 5 and all(len(x) <= 127 for x in lines)
+    out = check("upload", *lines).splitlines()
+    assert out[0] == "write 2 ok" and bytes.fromhex(out[1]) == raw
+    other = [x.decode().strip() for x in sensor_write_commands(2, "F20000000010032D", raw)]
+    assert check("upload", *other).splitlines()[0] == "write 2 outro sensor no conector"
+    assert check("upload", *lines[1:]).splitlines()[0] == "write 2 registro incompleto (sensor_data)"
+    with pytest.raises(ValueError):
+        sensor_write_commands(4, rom, raw)
+    with pytest.raises(ValueError):
+        sensor_write_commands(0, "00", raw)
+    with pytest.raises(ValueError, match="CRC"):
+        sensor_write_commands(0, rom, raw[:-1] + bytes([raw[-1] ^ 1]))
