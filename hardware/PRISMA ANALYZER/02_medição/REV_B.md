@@ -139,7 +139,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 
 ## Autoteste contínuo (canais 4–7)
 
-- **Referência (canal 4).** O ADR4525 (2,5 V, 0,02 %, 2 ppm/°C classe B; conferido) passa por um divisor de razão casada (3 resistores iguais de uma rede de 4) e entrega 0,833 V. Na calibração o firmware grava a leitura `r_cal` desse canal. Em operação, depois de um filtro de minutos, calcula `g = r_cal / r`. O que `g` mostra:
+- **Referência (canal 4).** O ADR4525 (2,5 V, 0,02 %, 2 ppm/°C classe B; conferido) passa por um divisor de razão casada (3 resistores de uma LT5400A, 4 × 10 kΩ, casamento de 0,01 % e 0,2 ppm/°C; RN1 e RN2) e entrega 0,833 V. A deriva da razão fica bem abaixo da do próprio ADR4525. Na calibração o firmware grava a leitura `r_cal` desse canal. Em operação, depois de um filtro de minutos, calcula `g = r_cal / r`. O que `g` mostra:
   - a deriva da referência interna e do ganho do ADC, que vale para os canais 0–3 do mesmo ADC no ganho 1;
   - com |g − 1| > 0,05 %, um aviso; com > 0,2 %, uma falha de diagnóstico, porque a referência externa ou o ADC está fora;
   - a correção é aplicada só depois de validada em bancada: primeiro registrar, depois corrigir.
@@ -214,7 +214,7 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 `python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
 
-Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 152 peças. DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 9 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
+Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 148 peças (com as redes LT5400 no lugar de 6 resistores soltos). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 9 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
 
 | Região | O que tem | Por quê |
 |---|---|---|
@@ -239,6 +239,7 @@ Para revisar à mão no KiCad antes de fabricar:
 ## Decisões do usuário
 
 - **Sensor de corrente:** TC classe 0,5 **e** Rogowski classe 1. Entrada configurável por canal, identificação no conector (2026-12-04).
+- **Rede da referência:** LT5400A (2026-12-06), pela deriva de razão desprezível; a correção `g` pela referência continua útil.
 - **Divisor de tensão:** Vishay MMB 0207 HV, 499 kΩ ±1 % (2026-12-06), pela margem de pulso. A deriva térmica fica com a correção pelo NTC, calibrada em cada aparelho.
 - **Categoria de medição:** CAT III 300 V ao terra (2026-12-06), em vez de CAT III 600 V. Cobre 127/220, 220/380 e 277/480 V com neutro aterrado.
 - **Padrão de calibração:** ainda não definido. O projeto não depende dele; as rotas estão em [calibracao.md](../../../docs/analyzer/calibracao.md).
@@ -289,7 +290,7 @@ Caminhos:
   - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V (estimada em ≈ 5,5 mm, contra 7,25 mm na placa);
   - deriva da impedância de entrada do ADC (bancada).
 - [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
-- [ ] Escolher a rede casada de 4 resistores do divisor da referência (ex.: LT5400 ou ACAS AT) **[conferir]**.
+- [x] Rede casada do divisor da referência: **LT5400A** (decisão do usuário, 2026-12-06), RN1/RN2 em MSOP-8 com pad exposto. **[conferir]** no datasheet da Analog (o site não respondeu; os dados vieram de um espelho): o sufixo de 4 × 10 kΩ, a pinagem (o esquema usa a do `R_Pack04`: R1 = 1–8, R2 = 2–7, R3 = 3–6, R4 = 4–5), o que fazer com o pad exposto (hoje sem ligação) e as medidas do pad do pacote 05-08-1662.
 - [x] PCB (`placa_02b.py`, `gerar_pcb.py 02b`): monitores perto dos ADCs, NTC de tensão junto ao divisor, filtros nos pinos; DRC limpo.
 - [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo).
 - [x] Firmware: itens 1–5 acima (testado no PC, firmware 0.10).

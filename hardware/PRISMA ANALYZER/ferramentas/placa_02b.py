@@ -113,8 +113,7 @@ P["C9"] = (72.5, 48, 90)                           # CAP
 P["U2"] = (60, 67, 0)                              # ADR4525 (referência do canal 4)
 P["C10"] = (54.5, 68, 90)
 P["C11"] = (66, 67, 90)
-for i, ref in enumerate(("R29", "R30", "R31")):    # divisor casado da referência
-    P[ref] = (58 + 3.2 * i, 73, 0)
+P["RN1"] = (61.2, 72.8, 0)                         # LT5400: divisor casado da referência
 P["R34"] = (58, 75.5, 0)                           # 47 kΩ do NTC
 # Isoladores sobre a barreira: lado 1 (sistema) à direita -> rotação 180.
 P["U3"] = (XB, 40, 180)                            # ISOW7741
@@ -158,8 +157,7 @@ P["FB3"] = (119.5, 72, 90)
 P["U6"] = (126, 82, 0)                             # ADR4525 da corrente
 P["C31"] = (123, 88, 0)
 P["C32"] = (128.5, 88, 0)
-for i, ref in enumerate(("R54", "R55", "R56")):
-    P[ref] = (123 + 3.2 * i, 91, 0)
+P["RN2"] = (126.2, 90.9, 0)                        # LT5400 da corrente
 P["R59"] = (123, 93.5, 0)
 P["TH2"] = (120, 102, 90)                          # NTC da corrente entre as entradas
 # Entradas de corrente na borda de baixo: conector, ESD e polarização por coluna.

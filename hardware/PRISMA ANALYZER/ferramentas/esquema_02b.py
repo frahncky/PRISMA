@@ -27,8 +27,9 @@ R0805 = "Resistor_SMD:R_0805_2012Metric"
 FB0603 = "Inductor_SMD:L_0603_1608Metric"
 FB0402 = "Inductor_SMD:L_0402_1005Metric"
 SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E, 05-08-1662) [conferir]
 CONN_SENSOR = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"  # provisório: trocar pelo M8 comprado
-cnt.update({"JP": 0, "X": 0, "FB": 0})
+cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0})
 
 
 def esd(net, x, y):
@@ -43,10 +44,13 @@ def monitor(side, gnd, avdd, x, y):
           {"IN": avdd, "GND": gnd, "OUT": f"REF_{p}", "1": "NC", "3": "NC", "5": "NC", "7": "NC", "8": "NC"}, SOIC8)
     C("100nF", avdd, gnd, x - 12.7, y + 20.32)
     C("1uF C0G/X7R", f"REF_{p}", gnd, x, y + 20.32, C0805)
-    # divisor casado 2:1 -> 0,833 V no canal 4 (rede de 4 resistores iguais, só 3 usados)
-    R("10k rede casada", f"REF_{p}", f"REFA_{p}", x + 15.24, y + 20.32)
-    R("10k rede casada", f"REFA_{p}", f"REFD_{p}", x + 25.4, y + 20.32)
-    R("10k rede casada", f"REFD_{p}", gnd, x + 35.56, y + 20.32)
+    # Divisor casado 2:1 -> 0,833 V no canal 4: LT5400A (4 × 10 kΩ, 0,01 %, 0,2 ppm/°C), 3 resistores em
+    # série e o 4º nos dois lados ao GND. Pinagem de R_Pack04 (R1 = 1–8 ... R4 = 4–5) [conferir no datasheet];
+    # o pad exposto fica sem ligação [conferir].
+    place("Device", "R_Pack04", nref("RN"), "LT5400A 4x10k 0.01%", x + 25.4, y + 20.32,
+          {"1": f"REF_{p}", "8": f"REFA_{p}", "2": f"REFA_{p}", "7": f"REFD_{p}", "3": f"REFD_{p}", "6": gnd,
+           "4": gnd, "5": gnd}, MSOP8EP)
+    cnt["R"] += 3  # os R29–R31 / R54–R56 da versão com resistores soltos: mantém a numeração da placa
     R("470 0.1%", f"REFD_{p}", f"{p}4_P", x + 45.72, y + 20.32)
     R("470 0.1%", gnd, f"{p}4_N", x + 55.88, y + 20.32)
     C("2.2nF C0G", f"{p}4_P", f"{p}4_N", x + 66.04, y + 20.32)
