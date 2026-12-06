@@ -404,3 +404,23 @@ def test_gravacao_do_sensor_pelos_comandos_do_app(check):
         sensor_write_commands(0, "00", raw)
     with pytest.raises(ValueError, match="CRC"):
         sensor_write_commands(0, rom, raw[:-1] + bytes([raw[-1] ^ 1]))
+
+
+def test_quadro_de_10_palavras_e_autoteste_da_rev_b(check):
+    """ADS131M08: canais 4–7 de cada ADC (referência, NTC, curtos) viram o pq_selftest."""
+    out = check("selftest", 35, 25, 2.5 / 3, 2.5 / 3, 3).splitlines()
+    assert out[-1] == "ok selftest"
+    st = json.loads(out[0])
+    assert st["type"] == "pq_selftest" and st["blocks"] == 30 and st["bad"] == 1
+    assert st["t"][0] == pytest.approx(35, abs=0.05) and st["t"][1] == pytest.approx(25, abs=0.05)
+    assert st["ref"] == [pytest.approx(2.5 / 3, rel=2e-6)] * 2
+    assert st["g"][0] == pytest.approx(0.8335 / (2.5 / 3), rel=1e-5) and st["g"][1] is None   # sem r_cal
+    assert st["offset_uv"][0] == pytest.approx(20, abs=0.5) and st["offset_uv"][1] == pytest.approx(-5, abs=0.5)
+    assert st["noise_uv"][0] == pytest.approx(3, rel=0.1) and st["noise_uv"][2] == pytest.approx(6, rel=0.1)
+    # Referência ausente (canal 4 em 0): sem referência não há temperatura nem g.
+    st = json.loads(check("selftest", 35, 25, 0, 2.5 / 3, 3).splitlines()[0])
+    assert st["ref"][0] is None and st["t"][0] is None and st["g"][0] is None and st["t"][1] is not None
+
+    from prisma.core.analyzer import parse_analyzer
+    parsed = parse_analyzer(st)
+    assert parsed.temp[0] is None and parsed.temp[1] == pytest.approx(25, abs=0.05)

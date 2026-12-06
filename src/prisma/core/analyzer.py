@@ -234,8 +234,22 @@ class AnalyzerSensor:
         return self.state == "identified"
 
 
+@dataclass(frozen=True)
+class AnalyzerSelfTest:
+    """Autoteste dos canais 4–7 dos ADS131M08 (``pq_selftest``, placa rev B, a cada 5 s).
+
+    Índice 0 = lado da tensão (isolado), 1 = lado da corrente. ``None`` = sem medida."""
+    blocks: int                               # blocos de 0,1 s recebidos desde a partida
+    bad: int                                  # amostras descartadas (CRC, DRDY)
+    temp: tuple[float | None, ...]            # °C pelo NTC
+    ref: tuple[float | None, ...]             # ADR4525 ÷ 3 no pino (V), filtrado (minutos)
+    gain: tuple[float | None, ...]            # g = r_cal / ref (1 = como na calibração)
+    offset_uv: tuple[float | None, ...]       # canais em curto: V6, V7, I6, I7 (µV)
+    noise_uv: tuple[float | None, ...]        # desvio padrão dos mesmos (µV RMS)
+
+
 ANALYZER_TYPES = (AnalyzerInfo, AnalyzerWindow, AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerWave,
-                  AnalyzerConfig, AnalyzerAck, AnalyzerSensor)
+                  AnalyzerConfig, AnalyzerAck, AnalyzerSensor, AnalyzerSelfTest)
 
 
 def _num(payload: dict, key: str) -> float:
@@ -257,6 +271,14 @@ def _vec(payload: dict, key: str, n: int) -> tuple[float, ...]:
     if not isinstance(value, list) or len(value) != n:
         raise ValueError(f"pq: campo '{key}' deve ter {n} valores")
     return tuple(_num({key: x}, key) for x in value)
+
+
+def _maybe(payload: dict, key: str, n: int) -> tuple[float | None, ...]:
+    """Lista de n números ou null (sem medida)."""
+    value = payload.get(key)
+    if not isinstance(value, list) or len(value) != n:
+        raise ValueError(f"pq: campo '{key}' deve ter {n} valores")
+    return tuple(None if x is None else _num({key: x}, key) for x in value)
 
 
 def _utc(payload: dict) -> float | None:
@@ -415,6 +437,10 @@ def parse_analyzer(payload: dict):
                               f_ref=_int(payload, "f_ref", 50, 60), i_nom=_num(payload, "i_nom"),
                               i_max=_num(payload, "i_max"), class_pct=_num(payload, "class"),
                               pga=_int(payload, "pga", 1, 128), points=_int(payload, "points", 0, 8))
+    if kind == "pq_selftest":
+        return AnalyzerSelfTest(_int(payload, "blocks", 0), _int(payload, "bad", 0), _maybe(payload, "t", 2),
+                                _maybe(payload, "ref", 2), _maybe(payload, "g", 2), _maybe(payload, "offset_uv", 4),
+                                _maybe(payload, "noise_uv", 4))
     raise ValueError(f"Mensagem do ANALYZER desconhecida: {kind}")
 
 

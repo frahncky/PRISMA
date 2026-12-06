@@ -105,6 +105,6 @@ A decisão fica com o usuário: só volto a perguntar quando a declaração de i
 ## Falta
 
 - [ ] Procedimento escrito, com a planilha de incerteza, para a rota escolhida.
-- [x] Calibração v3 no firmware 0.7: corrente pelos coeficientes do sensor (a calibração do aparelho mede só a entrada), ROM dos sensores, `t_cal`, `r_cal` e coeficiente térmico do divisor; v2 convertida na partida. Correção por corrente pelos pontos da EEPROM no firmware 0.8. **Falta:** a leitura dos canais 4–7 (rev B).
+- [x] Calibração v3 no firmware 0.7: corrente pelos coeficientes do sensor (a calibração do aparelho mede só a entrada), ROM dos sensores, `t_cal`, `r_cal` e coeficiente térmico do divisor; v2 convertida na partida. Correção por corrente pelos pontos da EEPROM no firmware 0.8; temperatura e referência pelos canais 4–7 da rev B no 0.10 (`pq_selftest`). **Falta:** validar na bancada da rev B.
 - [x] Ferramenta para gravar o registro do sensor na EEPROM a partir do certificado: Aquisição → Gravar o registro do sensor de corrente… (firmware 0.9, comandos `sensor_data` e `sensor_write`). **Falta:** testar em bancada com a rev B.
 - [ ] Relatório de calibração gerado pelo app, por número de série.

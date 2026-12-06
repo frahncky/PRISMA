@@ -154,6 +154,25 @@ Sai quando o estado de um conector muda e, para os 4, no comando `sensors`. A va
 
 Num canal com `from_sensor` (calibração v3), a escala e o atraso vêm deste registro; nos demais a linha só informa.
 
+### `pq_selftest`: autoteste da placa rev B (a cada 5 s)
+
+Canais 4–7 de cada ADS131M08: referência ADR4525 ÷ 3, NTC e duas entradas em curto ([REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md#autoteste-contínuo-canais-47)). Firmware ≥ 0.10 compilado com `ANALYZER_REV_B=1`. Nos vetores de 2, índice 0 = lado da tensão (isolado) e 1 = lado da corrente; `null` = sem medida.
+
+```json
+{"type":"pq_selftest","blocks":3000,"bad":0,"t":[34.98,25.01],"ref":[0.8333341,0.8333329],"g":[1.000201,null],
+ "offset_uv":[20.03,-4.98,0.02,0.01],"noise_uv":[3.01,2.99,6.02,3.00]}
+```
+
+| Campo | Significado |
+|---|---|
+| `blocks`, `bad` | blocos de 0,1 s somados desde a partida; amostras descartadas (CRC, DRDY, troca de ganho) |
+| `t` | °C do NTC, lido em razão com a referência (não depende da deriva do ADC). Filtro de 10 s. `null`: NTC aberto, em curto ou sem referência |
+| `ref` | V no pino do canal 4 (nominal 0,8333), filtro de 120 s. `null`: fora de ±10 % (ADR4525 ou ADC com defeito) |
+| `g` | `r_cal / ref`: 1 = como na calibração. Só registrado; o app avisa acima de 0,05 % e acusa erro acima de 0,2 % |
+| `offset_uv`, `noise_uv` | média e desvio padrão (µV no pino) dos canais em curto: V6, V7, I6, I7. Filtro de 10 s |
+
+A calibração v3 usa `t[0]` como temperatura do divisor (`div_tc`), e o `save` grava `t` e `ref` como `t_cal` e `r_cal`.
+
 ### `status`: diagnóstico (a cada 5 s)
 
 Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s).

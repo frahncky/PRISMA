@@ -13,6 +13,7 @@
 //   pq_config  calibração e configuração de medição (comando "config" e depois de mudar)
 //   pq_ack     resposta a um comando que muda o aparelho
 //   pq_sensor  identificação do sensor de corrente de um conector (rev B: na troca e no comando "sensors")
+//   pq_selftest  autoteste dos canais 4–7 dos ADS131M08 (rev B, a cada 5 s)
 // Host → aparelho (uma linha JSON por comando, até 127 caracteres):
 //   {"cmd":"info"}                     reenvia pq_info
 //   {"cmd":"wave","every":N}           forma de onda a cada N janelas (0 desliga)
@@ -36,6 +37,7 @@
 
 #include "analyzer_cal.h"
 #include "pq_core.h"
+#include "selftest.h"
 #include "sensor_link.h"
 
 namespace pqjson {
@@ -68,6 +70,8 @@ size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity, co
 size_t ack(const char *cmd, const char *error, char *out, size_t capacity);  // error nullptr = ok
 // Estado do conector port (0..3) de I1, I2, I3, IN.
 size_t sensorPort(unsigned port, const sensor::Port &p, char *out, size_t capacity);
+// Autoteste da rev B (a cada 5 s): temperaturas, referências, g = r_cal/ref, offset e ruído.
+size_t selfTest(const selftest::SelfTest &t, const cal::Settings &s, char *out, size_t capacity);
 // Os 2 primeiros ciclos da janela (ou menos, se a janela for curta), decimados até
 // kWavePoints, como int16 por canal com escala própria, em base64.
 size_t wave(const pq::Window &w, const float *rows, uint32_t n, float fs, char *out, size_t capacity);

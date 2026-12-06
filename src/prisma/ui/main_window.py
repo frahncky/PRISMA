@@ -24,7 +24,8 @@ from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIM
                                      sequence_components, three_phase, with_wiring, WIRINGS, WIRING_LABELS)
 from prisma.core.protocol import CMD_INFO, Sample
 from prisma.core.analyzer import (GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
-                                  AnalyzerFrequency, AnalyzerInfo, AnalyzerSensor, AnalyzerWave, AnalyzerWindow,
+                                  AnalyzerFrequency, AnalyzerInfo, AnalyzerSelfTest, AnalyzerSensor, AnalyzerWave,
+                                  AnalyzerWindow,
                                   analyzer_measurement, command as analyzer_command, flag_text,
                                   sensor_write_commands)
 from prisma.core.analyzer_diagnostics import AnalyzerDiagnostics
@@ -128,6 +129,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._analyzer_asked = False
         self.analyzer_config: AnalyzerConfig | None = None
         self.analyzer_sensors: dict[int, AnalyzerSensor] = {}  # último pq_sensor de cada conector
+        self.analyzer_selftest: AnalyzerSelfTest | None = None  # último pq_selftest (rev B)
         self.analyzer_recent: deque[AnalyzerWindow] = deque(maxlen=50)  # ~10 s, para a calibração
         self.analyzer_diag = AnalyzerDiagnostics()
         self._analyzer_time_sent: float | None = None  # relógio do PC no último acerto da hora do aparelho
@@ -968,6 +970,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 self._log("Calibração gravada no aparelho.")
             elif item.cmd == "sensor_write":
                 self._log("Registro gravado no sensor e conferido. O aparelho relê o conector em ~4 s.")
+        elif isinstance(item, AnalyzerSelfTest):
+            self.analyzer_selftest = item
+            self.analyzer_diag.update_selftest(item)
         elif isinstance(item, AnalyzerSensor):
             self.analyzer_sensors[item.port] = item
             name = ("I1", "I2", "I3", "IN")[item.port]
@@ -977,7 +982,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._log(f"Sensor {name}: {item.model} · {item.sensor} · classe {item.class_pct:g} % · "
                       f"{item.i_nom:g} A · certificado {item.cert or '—'} · ROM {item.rom}" if item.identified
                       else f"Sensor {name}: {states.get(item.state, item.state)}.")
-        if isinstance(item, (AnalyzerInfo, AnalyzerConfig, AnalyzerWindow)):
+        if isinstance(item, (AnalyzerInfo, AnalyzerConfig, AnalyzerWindow, AnalyzerSelfTest)):
             self._report_diagnosis()
         if isinstance(item, AnalyzerWave):
             # Cada forma de onda começa no cruzamento de V1: o osciloscópio mostra a última.

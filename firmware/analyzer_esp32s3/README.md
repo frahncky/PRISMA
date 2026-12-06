@@ -86,7 +86,9 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_SPI_HZ_I` / `_V` | 16 MHz / 8 MHz | SCLK de cada ADC. Se o driver recusar (atraso dos isoladores), cai pela metade até aceitar. O valor usado sai em `spi_hz_*` |
 | `ANALYZER_ISO_DELAY_NS` | 150 | atraso de ida e volta pelos isoladores, compensado na leitura do MISO_V |
 | `PRISMA_NTP_SERVER` | `pool.ntp.org` | servidor de hora (só com Wi-Fi) |
-| `ANALYZER_SENSOR_ID` | 0 | 1 = placa 02 rev B: varre a identificação dos sensores de corrente pelo I2C |
+| `ANALYZER_REV_B` | 0 | 1 = placa 02 rev B: 2 × ADS131M08 (quadro de 10 palavras), um SPI por ADC lidos ao mesmo tempo, autoteste (`pq_selftest`) e identificação dos sensores |
+| `ANALYZER_PIN_SCLK_V` / `_MOSI_V` | 12 / 11 | rev B: SCLK e MOSI do SPI3 (ADC de tensão); o SPI2 usa `ANALYZER_PIN_SCLK`/`_MOSI` (provisório) |
+| `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
 | `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B (provisório: o mapa de pinos do ESP na rev B ainda não existe) |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
@@ -149,6 +151,19 @@ Cada corrente (I1–IN) pode vir de um TC ou de uma bobina de Rogowski passiva: 
 - **Partida:** o passa-altas leva 6 constantes de tempo (≈ 1,9 s) para assentar o transitório. Até lá as janelas saem marcadas (bit 2). Trocar o tipo de sensor recomeça a medição, e os intervalos abertos saem parciais.
 - **Calibração:** a escala vale para o tipo de sensor com que foi medida (`cal_rogowski`). Trocar o sensor sem recalibrar deixa `calibrated: 0`, e o diagnóstico do app acusa os canais.
 - **Custo:** 4 canais × 3 operações em `double` por amostra. O ESP32-S3 não tem FPU de `double`, então é preciso medir o `proc_max_us` em bancada com os 4 canais integrando.
+
+## Placa rev B: quadro de 10 palavras e autoteste (`ANALYZER_REV_B=1`)
+
+- **Quadro:** o ADS131M08 devolve STATUS, 8 canais e CRC (10 palavras de 24 bits, 240 bits). `ads131m::parseFrame(..., 8)` confere o CRC das 9 primeiras palavras, e a falta de dado novo é vista pelos 8 bits de DRDY. Os canais 0–3 seguem para a fila principal como na rev A; a troca de ganho (WREG GAIN1) vai no quadro de 10 palavras, e GAIN2 (canais 4–7) fica em 1.
+- **Dois SPI:** SPI2 = ADC de corrente, SPI3 = ADC de tensão (SCLK e MOSI próprios), com `spi_device_polling_start` nos dois antes de esperar: ≈ 30 µs a 8 MHz em vez de ≈ 64 µs em série.
+- **Bloco de diagnóstico:** a aquisição soma os canais 4–7 dos dois ADCs (soma e soma dos quadrados, em inteiros) em blocos de 1600 amostras (0,1 s) que vão por uma fila própria (`acq::DiagAcc`). Amostras marcadas não entram.
+- **Autoteste** (`lib/analyzer_acq/selftest`, no laço):
+  - referência com filtro de 120 s → `g = r_cal / ref`;
+  - NTC em razão com a referência do mesmo bloco (10 kΩ B 3435 com 47 kΩ) → °C com filtro de 10 s;
+  - offset e ruído dos curtos.
+  
+  A temperatura e a referência entram na calibração v3 (`cal::Live`). Com `div_tc`, a calibração é reaplicada a cada 0,1 °C de variação. Sai `pq_selftest` a cada 5 s ([protocolo](../../docs/analyzer/protocolo.md#pq_selftest-autoteste-da-placa-rev-b-a-cada-5-s)).
+- **Falta:** validar em bancada (pinos do ESP, SCLK pelos isoladores reforçados, limites de ruído) e aplicar `g` depois de validado.
 
 ## Identificação dos sensores de corrente (`lib/analyzer_acq/sensor_link`, rev B)
 

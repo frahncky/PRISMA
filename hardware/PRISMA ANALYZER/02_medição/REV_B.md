@@ -183,18 +183,15 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 
 ## Impacto no firmware
 
-1. `analyzer_acq`:
-   - quadro de 10 palavras;
-   - dois hosts SPI com transação simultânea;
-   - canais 4–7 de cada ADC num bloco de diagnóstico, fora do anel principal.
+1. ~~`analyzer_acq`: quadro de 10 palavras; dois hosts SPI com transação simultânea; canais 4–7 de cada ADC num bloco de diagnóstico, fora do anel principal.~~ Feito no firmware 0.10 (`ANALYZER_REV_B=1`, autoteste em `selftest`, linha `pq_selftest`); falta a bancada.
 2. ~~Novo `sensor_id`: varredura 1-Wire na partida e a cada 2 s, leitura e validação do registro, evento quando o sensor é trocado.~~ Feito no firmware 0.6 (`sensor_link`, linha `pq_sensor`); falta a bancada.
-3. Calibração v3 (feita no firmware 0.7, e a correção por corrente no 0.8; falta a leitura dos canais 4–7; ver o [README do firmware](../../../firmware/analyzer_esp32s3/README.md#calibração-v3-firmware-07)):
+3. Calibração v3 (feita no firmware 0.7, a correção por corrente no 0.8 e a temperatura e a referência pelos canais 4–7 no 0.10; ver o [README do firmware](../../../firmware/analyzer_esp32s3/README.md#calibração-v3-firmware-07)):
    - `r_cal` de cada referência;
    - temperatura da calibração;
    - coeficiente térmico do divisor;
    - a ROM de cada sensor usado na calibração (calibrar com um sensor e medir com outro vira diagnóstico).
 4. ~~Integrador do Rogowski (tipo 3).~~ Feito no firmware 0.5 (seleção manual por canal; com a rev B, pela EEPROM).
-5. `pq_info`: temperaturas, `g` das referências, ruído dos canais em curto, sensores identificados.
+5. Temperaturas, `g` das referências e ruído dos canais em curto: na linha `pq_selftest` (firmware 0.10), com os achados no diagnóstico do app; os sensores identificados, no `pq_sensor`.
 
 Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a identificação pode ser simulada no app.
 

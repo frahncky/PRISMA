@@ -40,6 +40,7 @@
 #include <cmath>
 #include <deque>
 #include <map>
+#include <random>
 #include <string>
 
 #include "ads131m.h"
@@ -48,6 +49,7 @@
 #include "pq_core.h"
 #include "pq_json.h"
 #include "sensor_id.h"
+#include "selftest.h"
 #include "sensor_link.h"
 
 namespace {
@@ -959,7 +961,116 @@ int upload(int argc, char **argv) {
   return 0;
 }
 
+// Quadro de resposta de 24 bits do ADS131M08: STATUS, 8 canais, CRC (10 palavras).
+void adcFrame8(uint16_t status, const int32_t data[8], uint8_t out[30]) {
+  memset(out, 0, 30);
+  out[0] = static_cast<uint8_t>(status >> 8);
+  out[1] = static_cast<uint8_t>(status & 0xFF);
+  for (int ch = 0; ch < 8; ++ch) {
+    const uint32_t v = static_cast<uint32_t>(data[ch]) & 0xFFFFFFu;
+    uint8_t *p = out + 3 * (1 + ch);
+    p[0] = static_cast<uint8_t>(v >> 16);
+    p[1] = static_cast<uint8_t>(v >> 8);
+    p[2] = static_cast<uint8_t>(v);
+  }
+  const uint16_t crc = ads131m::crc16(out, 27);
+  out[27] = static_cast<uint8_t>(crc >> 8);
+  out[28] = static_cast<uint8_t>(crc & 0xFF);
+}
+
+// acq_check selftest [t_v t_i ref_v ref_i noise_uv]: quadros de 10 palavras dos dois
+// ADS131M08 com os canais 4–7 conhecidos (referência, NTC na temperatura dada, curtos
+// com ruído), pelo mesmo caminho do firmware: parseFrame → combine → DiagAcc → SelfTest.
+int selfTestMode(int argc, char **argv) {
+  using namespace ads131m;
+  const double tV = argc > 2 ? atof(argv[2]) : 35, tI = argc > 3 ? atof(argv[3]) : 25;
+  const double refV = argc > 4 ? atof(argv[4]) : 2.5 / 3, refI = argc > 5 ? atof(argv[5]) : 2.5 / 3;
+  const double noiseUv = argc > 6 ? atof(argv[6]) : 3;
+  const double lsb = 1.2 / 8388608.0;
+  // Quadro, CRC e DRDY de 8 canais.
+  {
+    int32_t d[8] = {1, -2, 3, -4, 100000, -100000, 7, -8};
+    uint8_t in[30];
+    adcFrame8(0x05FF, d, in);
+    Frame f;
+    expect(parseFrame(in, 3, f, 8) && f.crcOk && f.channels == 8 && f.data[4] == 100000 && f.data[7] == -8,
+           "quadro de 10 palavras com CRC certo");
+    in[24] ^= 1;
+    expect(parseFrame(in, 3, f, 8) && !f.crcOk, "CRC do quadro de 10 palavras");
+    expect(!parseFrame(in, 3, f, 6), "só 4 ou 8 canais");
+    expect(frameWords(8) == 10 && idOf(8) == 0x28 && resetAck(8) == 0xFF28 && drdyAll(8) == 0xFF, "constantes M08");
+    expect(clockReg(0xFF, Osr::k256) == 0xFF06, "CLOCK com 8 canais");
+    Frame fv, fi;
+    adcFrame8(0x05FF, d, in);
+    parseFrame(in, 3, fv, 8);
+    parseFrame(in, 3, fi, 8);
+    acq::Raw raw;
+    acq::Counters cnt{};
+    acq::combine(fi, fv, false, raw, cnt);
+    expect(raw.flags == 0 && raw.code[0] == 1 && raw.code[3] == -4 && raw.code[4] == 1 && raw.code[7] == -4,
+           "os canais 0–3 de cada ADC vão para a amostra");
+    adcFrame8(0x057F, d, in);  // DRDY7 = 0
+    parseFrame(in, 3, fv, 8);
+    acq::combine(fi, fv, false, raw, cnt);
+    expect(raw.flags == pq::kFlagAdc && cnt.notReadyV == 1, "DRDY de 8 canais");
+    // Troca de ganho com quadro de 10 palavras: WREG GAIN1 e o resto em zero.
+    acq::PgaSwitch sw;
+    const uint8_t g1[8] = {1, 1, 1, 1, 1, 1, 1, 1}, g8[8] = {1, 1, 1, 1, 8, 8, 8, 8};
+    sw.begin(acq::packPga(g1));
+    uint8_t ti[30], tv[30];
+    sw.prepare(acq::packPga(g8), ti, tv, 30);
+    expect(ti[0] == 0x62 && ti[1] == 0x00 && ti[3] == 0x33 && ti[4] == 0x33 && ti[29] == 0 && tv[0] == 0,
+           "WREG GAIN no quadro de 10 palavras");
+  }
+  // Os dois lados: REF (canal 4), NTC (5), curtos (6, 7) com ruído gaussiano e offset.
+  auto ntcVolts = [](double t, double ref) {
+    const double r = 10000 * exp(3435 * (1 / (t + 273.15) - 1 / 298.15));
+    return 3 * ref * r / (r + 47000);  // ADR4525 = 3 × canal 4
+  };
+  std::mt19937 rng(7);
+  std::normal_distribution<double> gauss(0, 1);
+  acq::DiagAcc acc;
+  selftest::SelfTest st;
+  const int32_t base[8] = {0};
+  const long total = 16000 * 3;
+  for (long k = 0; k < total; ++k) {
+    int32_t dv[8], di[8];
+    memcpy(dv, base, sizeof dv);
+    memcpy(di, base, sizeof di);
+    dv[4] = (int32_t)lround(refV / lsb);
+    di[4] = (int32_t)lround(refI / lsb);
+    dv[5] = (int32_t)lround(ntcVolts(tV, refV) / lsb);
+    di[5] = (int32_t)lround(ntcVolts(tI, refI) / lsb);
+    dv[6] = (int32_t)lround((20e-6 + noiseUv * 1e-6 * gauss(rng)) / lsb);
+    dv[7] = (int32_t)lround((-5e-6 + noiseUv * 1e-6 * gauss(rng)) / lsb);
+    di[6] = (int32_t)lround((noiseUv * 2e-6 * gauss(rng)) / lsb);
+    di[7] = (int32_t)lround((noiseUv * 1e-6 * gauss(rng)) / lsb);
+    uint8_t bv[30], bi[30];
+    adcFrame8(0x05FF, dv, bv);
+    adcFrame8(0x05FF, di, bi);
+    if (k == 100) bv[20] ^= 1;  // uma amostra com CRC errado fica fora das somas
+    ads131m::Frame fv, fi;
+    parseFrame(bv, 3, fv, 8);
+    parseFrame(bi, 3, fi, 8);
+    acq::Raw raw;
+    acq::Counters cnt{};
+    acq::combine(fi, fv, false, raw, cnt);
+    acq::DiagBlock b;
+    if (acc.add(fv, fi, raw.flags, b)) st.add(b, acq::kDiagBlock / 16000.0f);
+  }
+  expect(st.blocks() == 30 && st.badSamples() == 1, "30 blocos de 0,1 s, uma amostra descartada");
+  char line[512];
+  cal::Settings s = cal::defaults(60, 127, 4, 943.9f, 148.1f, 0);
+  s.rCal[0] = 0.8335f;
+  s.rCal[1] = 0;
+  fwrite(line, 1, pqjson::selfTest(st, s, line, sizeof line), stdout);
+  if (failures) return 1;
+  printf("ok selftest\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "selftest") == 0) return selfTestMode(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "upload") == 0) return upload(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "link") == 0) return link(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "calv3") == 0) return calV3(argc, argv);

@@ -7,6 +7,9 @@ de estado) e aponta o que deixa a medição duvidosa:
 - relógio não acertado;
 - aquisição: CRC, DRDY, confirmação de ganho, fila e saída perdendo dados, tempo
   de leitura perto do limite;
+- autoteste da rev B (``pq_selftest``): referência desviada da calibração ou fora,
+  as duas referências discordando, NTC aberto, calibração usada longe da temperatura
+  em que foi feita;
 - ligação: fase ausente, sequência invertida, sensor de corrente invertido ou na
   fase errada, soma das correntes diferente do neutro, tensão neutro–terra alta e
   saturação.
@@ -20,7 +23,8 @@ import cmath
 from dataclasses import dataclass
 import math
 
-from .analyzer import (CHANNELS, FLAG_NO_SYNC, FLAG_OVERRANGE, AnalyzerConfig, AnalyzerInfo, AnalyzerWindow)
+from .analyzer import (CHANNELS, FLAG_NO_SYNC, FLAG_OVERRANGE, AnalyzerConfig, AnalyzerInfo, AnalyzerSelfTest,
+                       AnalyzerWindow)
 
 ERROR, WARNING, INFO = "erro", "aviso", "info"
 LEVEL_ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
@@ -35,6 +39,11 @@ NEUTRAL_EARTH_V = 10.0           # tensão PE–N acima disso é suspeita
 NEUTRAL_MISMATCH = 0.10          # |I1+I2+I3 ∓ IN| acima de 10 % da maior corrente
 ACQ_LIMIT = 0.8                  # leitura acima de 80 % do período de amostragem
 DAY_MS = 86_400_000
+REF_WARN = 5e-4                  # |g − 1| acima de 0,05 %: aviso (REV_B.md, autoteste)
+REF_ERROR = 2e-3                 # acima de 0,2 %: a referência ou o ADC está fora
+REF_CROSS = 1e-3                 # os dois lados discordam mais que 0,1 %
+CAL_TEMP_SPAN = 10.0             # °C entre a calibração e agora
+SIDES = ("tensão", "corrente")
 
 
 @dataclass(frozen=True)
@@ -61,6 +70,7 @@ class AnalyzerDiagnostics:
         self.config: AnalyzerConfig | None = None
         self._static: dict[str, Finding] = {}    # calibração, relógio (valem até a próxima mensagem)
         self._status: dict[str, Finding] = {}    # da última linha de estado
+        self._selftest: dict[str, Finding] = {}  # do último pq_selftest
         self._last_status: dict | None = None
         self._streak: dict[str, int] = {}        # ligação: janelas seguidas com (>0) ou sem (<0) o achado
         self._wiring: dict[str, Finding] = {}    # confirmados
@@ -111,6 +121,36 @@ class AnalyzerDiagnostics:
             found["status.nosync"] = Finding(WARNING, "status.nosync", "sem sincronismo com a tensão de referência (V1)")
         self._status = found
 
+    def update_selftest(self, st: AnalyzerSelfTest) -> None:
+        """Canais 4–7 dos ADS131M08: referência, NTC e a temperatura da calibração."""
+        found: dict[str, Finding] = {}
+        if st.blocks:
+            for k, side in enumerate(SIDES):
+                if st.ref[k] is None:
+                    found[f"selftest.ref{k}"] = Finding(ERROR, f"selftest.ref{k}", f"referência do lado da {side} "
+                                                        "fora da faixa (ADR4525 ou o ADC): medição sem conferência")
+                elif st.gain[k] is not None and abs(st.gain[k] - 1) > REF_WARN:
+                    level = ERROR if abs(st.gain[k] - 1) > REF_ERROR else WARNING
+                    found[f"selftest.g{k}"] = Finding(level, f"selftest.g{k}",
+                                                      f"referência do lado da {side} {(st.gain[k] - 1) * 100:+.3f} % "
+                                                      "em relação à calibração: deriva da referência ou do ADC")
+                if st.temp[k] is None and st.ref[k] is not None:
+                    found[f"selftest.ntc{k}"] = Finding(WARNING, f"selftest.ntc{k}",
+                                                        f"NTC do lado da {side} aberto ou em curto: sem temperatura")
+            if all(g is not None for g in st.gain) and abs(st.gain[0] - st.gain[1]) > REF_CROSS:
+                found["selftest.cross"] = Finding(WARNING, "selftest.cross", "as referências dos dois ADCs "
+                                                  f"discordam {abs(st.gain[0] - st.gain[1]) * 100:.3f} %: a que "
+                                                  "mudou indica o lado com problema")
+            config = self.config
+            if config is not None and config.t_cal:
+                for k, side in enumerate(SIDES):
+                    t, cal = st.temp[k], config.t_cal[k]
+                    if t is not None and cal is not None and abs(t - cal) > CAL_TEMP_SPAN:
+                        found[f"selftest.tcal{k}"] = Finding(
+                            INFO, f"selftest.tcal{k}", f"lado da {side} a {t:.1f} °C; a calibração foi feita a "
+                                                       f"{cal:.1f} °C")
+        self._selftest = found
+
     def update_window(self, w: AnalyzerWindow) -> None:
         present = self._wiring_checks(w)
         for code in set(self._streak) | set(present):
@@ -129,7 +169,8 @@ class AnalyzerDiagnostics:
     # ---------- saídas ----------
 
     def findings(self) -> list[Finding]:
-        items = list(self._static.values()) + list(self._status.values()) + list(self._wiring.values())
+        items = (list(self._static.values()) + list(self._status.values()) + list(self._selftest.values())
+                 + list(self._wiring.values()))
         return sorted(items, key=lambda f: (LEVEL_ORDER[f.level], f.code))
 
     def changes(self) -> tuple[list[Finding], list[Finding]]:

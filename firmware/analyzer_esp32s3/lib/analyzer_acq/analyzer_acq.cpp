@@ -12,7 +12,7 @@ void combine(const ads131m::Frame &fi, const ads131m::Frame &fv, bool missed, Ra
   if (!fv.crcOk) {
     flags |= pq::kFlagAdc;
     ++counters.crcV;
-  } else if (!ackV && (fv.response & ads131m::kStatusDrdyMask) != 0x0F) {
+  } else if (!ackV && (fv.response & 0xFFu) != ads131m::drdyAll(fv.channels)) {
     flags |= pq::kFlagAdc;  // o ADC de tensão não tinha dado novo: perdeu o sincronismo
     ++counters.notReadyV;
   }
@@ -71,7 +71,7 @@ size_t gainFrame(uint32_t packed, unsigned first, uint8_t *tx, size_t frameBytes
   unsigned g[ads131m::kChannels];
   for (unsigned k = 0; k < ads131m::kChannels; ++k) g[k] = gainOf(packed, first + k);
   const uint16_t words[] = {ads131m::wreg(ads131m::kRegGain, 1), ads131m::gainReg(g)};
-  return ads131m::buildFrame(3, words, 2, ads131m::kFrameWords, tx, frameBytes);
+  return ads131m::buildFrame(3, words, 2, frameBytes / 3, tx, frameBytes);  // 6 ou 10 palavras
 }
 
 }  // namespace
@@ -108,6 +108,27 @@ void PgaSwitch::finish(const ads131m::Frame &fi, const ads131m::Frame &fv, Raw &
     active_ = next_;
     settle_ = kPgaSettle;
   }
+}
+
+bool DiagAcc::add(const ads131m::Frame &fv, const ads131m::Frame &fi, uint8_t flags, DiagBlock &out) {
+  if (fv.channels < ads131m::kMaxChannels || fi.channels < ads131m::kMaxChannels) return false;
+  if (flags & pq::kFlagAdc) {
+    ++cur_.bad;  // CRC, DRDY ou troca de ganho: a amostra não entra nas somas
+  } else {
+    for (unsigned k = 0; k < kDiagPerAdc; ++k) {
+      const int64_t v = fv.data[ads131m::kChannels + k], i = fi.data[ads131m::kChannels + k];
+      cur_.sum[k] += v;
+      cur_.sum2[k] += (uint64_t)(v * v);
+      cur_.sum[kDiagPerAdc + k] += i;
+      cur_.sum2[kDiagPerAdc + k] += (uint64_t)(i * i);
+    }
+    ++cur_.n;
+  }
+  if (cur_.n + cur_.bad < kDiagBlock) return false;
+  cur_.seq = seq_++;
+  out = cur_;
+  cur_ = DiagBlock{};
+  return true;
 }
 
 }  // namespace acq

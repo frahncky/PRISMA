@@ -11,7 +11,7 @@ uint32_t dataRateMilliHz(Osr osr, uint32_t clkinHz) {
 }
 
 uint16_t clockReg(uint8_t channelMask, Osr osr) {
-  return static_cast<uint16_t>(((channelMask & 0x0Fu) << 8) | (static_cast<uint8_t>(osr) << 2) | 0x2u);
+  return static_cast<uint16_t>((static_cast<uint16_t>(channelMask) << 8) | (static_cast<uint8_t>(osr) << 2) | 0x2u);
 }
 
 int gainCode(unsigned gain) {
@@ -53,10 +53,12 @@ size_t buildFrame(uint8_t wordBytes, const uint16_t *words, size_t nWords, size_
   return frameWords * wordBytes;
 }
 
-bool parseFrame(const uint8_t *in, uint8_t wordBytes, Frame &out) {
-  if (wordBytes != 2 && wordBytes != 3) return false;
+bool parseFrame(const uint8_t *in, uint8_t wordBytes, Frame &out, unsigned channels) {
+  if ((wordBytes != 2 && wordBytes != 3) || (channels != kChannels && channels != kMaxChannels)) return false;
+  out.channels = static_cast<uint8_t>(channels);
   out.response = static_cast<uint16_t>((in[0] << 8) | in[1]);
-  for (unsigned ch = 0; ch < kChannels; ++ch) {
+  for (unsigned ch = channels; ch < kMaxChannels; ++ch) out.data[ch] = 0;
+  for (unsigned ch = 0; ch < channels; ++ch) {
     const uint8_t *p = in + (1 + ch) * wordBytes;
     if (wordBytes == 2) {
       out.data[ch] = static_cast<int16_t>((p[0] << 8) | p[1]);
@@ -66,9 +68,9 @@ bool parseFrame(const uint8_t *in, uint8_t wordBytes, Frame &out) {
       out.data[ch] = v;
     }
   }
-  const uint8_t *c = in + 5 * wordBytes;
+  const uint8_t *c = in + (1 + channels) * wordBytes;
   out.crc = static_cast<uint16_t>((c[0] << 8) | c[1]);
-  out.crcOk = crc16(in, 5u * wordBytes) == out.crc;
+  out.crcOk = crc16(in, (1u + channels) * wordBytes) == out.crc;
   return true;
 }
 

@@ -16,9 +16,13 @@
  * A calibração fica na flash (NVS, lib/analyzer_acq/analyzer_cal). Comandos que
  * mudam o aparelho (calibração, relógio) só valem pela USB: exigem acesso físico.
  *
- * SCLK, MOSI e ~SYNC são comuns; cada ADC tem seu ~CS e seu MISO (a saída do
- * isolador nunca fica em alta impedância): o MISO do periférico é trocado pela
- * matriz de GPIO antes de cada leitura. Sem validação em bancada: ver README.md.
+ * Rev A (ADS131M04, quadro de 6 palavras): SCLK, MOSI e ~SYNC são comuns; cada ADC
+ * tem seu ~CS e seu MISO (a saída do isolador nunca fica em alta impedância): o MISO
+ * do periférico é trocado pela matriz de GPIO antes de cada leitura.
+ * Rev B (ANALYZER_REV_B=1, ADS131M08, quadro de 10 palavras): um SPI por ADC (SPI2 =
+ * corrente, SPI3 = tensão), lidos ao mesmo tempo; os canais 4–7 de cada ADC (referência,
+ * NTC, curtos) vão em blocos de 0,1 s para o autoteste (lib/analyzer_acq/selftest),
+ * fora da fila principal. Sem validação em bancada: ver README.md.
  */
 #include <Arduino.h>
 #include <ESPmDNS.h>
@@ -42,6 +46,7 @@
 #include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
+#include "selftest.h"
 #include "sensor_link.h"
 
 #if __has_include("secrets.h")
@@ -72,6 +77,22 @@
 #endif
 #ifndef ANALYZER_PIN_SYNC
 #define ANALYZER_PIN_SYNC 8
+#endif
+
+// ---------- placa de medição ----------
+// 0 = rev A (2 × ADS131M04, um SPI); 1 = rev B (2 × ADS131M08, dois SPI, autoteste e
+// identificação dos sensores).
+#ifndef ANALYZER_REV_B
+#define ANALYZER_REV_B 0
+#endif
+#define ANALYZER_ADC_CHANNELS (ANALYZER_REV_B ? 8 : 4)
+// Rev B: o SPI do ADC de tensão tem SCLK e MOSI próprios (J10 pinos 4 e 6). Provisório:
+// o mapa de pinos do ESP na rev B ainda não existe.
+#ifndef ANALYZER_PIN_SCLK_V
+#define ANALYZER_PIN_SCLK_V 12
+#endif
+#ifndef ANALYZER_PIN_MOSI_V
+#define ANALYZER_PIN_MOSI_V 11
 #endif
 
 // ---------- aquisição ----------
@@ -120,13 +141,13 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.9.0"
+#define ANALYZER_FIRMWARE "0.10.0"
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
 // DS2484 + PCA9536 + TMUX1108 no I2C do J10 (pinos 14 e 15). A rev A não tem: 0.
 #ifndef ANALYZER_SENSOR_ID
-#define ANALYZER_SENSOR_ID 0
+#define ANALYZER_SENSOR_ID ANALYZER_REV_B
 #endif
 #ifndef ANALYZER_PIN_SDA
 #define ANALYZER_PIN_SDA 1  // provisório: o mapa de pinos do ESP na rev B ainda não existe
@@ -162,7 +183,10 @@ constexpr ads131m::Osr osrCode() {
 static_assert(ANALYZER_OSR == 128 || ANALYZER_OSR == 256 || ANALYZER_OSR == 512 || ANALYZER_OSR == 1024,
               "ANALYZER_OSR deve ser 128, 256, 512 ou 1024");
 
-constexpr size_t kFrame24 = ads131m::kFrameWords * 3;  // 18 bytes
+constexpr unsigned kAdcChannels = ANALYZER_ADC_CHANNELS;
+constexpr unsigned kFrameWordsHw = ads131m::frameWords(kAdcChannels);
+constexpr size_t kFrame24 = kFrameWordsHw * 3;  // 18 bytes (rev A) ou 30 (rev B)
+constexpr bool kRevB = ANALYZER_REV_B != 0;
 
 spi_device_handle_t devI = nullptr, devV = nullptr;
 uint32_t spiHzI = 0, spiHzV = 0;
@@ -177,6 +201,11 @@ bool adcOk = false, psram = false, memoryOk = false;
 std::atomic<uint32_t> acqCount{0};  // amostras postas na fila (= numeração do núcleo, módulo 2^32)
 std::atomic<uint32_t> targetPga{0};  // ganhos pedidos (acq::packPga); a aquisição os aplica
 acq::PgaSwitch pgaSwitch;            // só a tarefa de aquisição usa
+// Autoteste (rev B): a aquisição soma os canais 4–7, o laço converte os blocos.
+acq::DiagAcc diagAcc;                // só a tarefa de aquisição usa
+acq::Ring<acq::DiagBlock> diagRing;
+acq::DiagBlock diagMem[16];
+selftest::SelfTest selfTest;         // só o laço usa
 
 // Calibração: `settings` é do laço (comandos); o processamento recebe uma cópia.
 cal::Settings settings;
@@ -209,7 +238,7 @@ float fs = 16000;
 
 // ---------- SPI dos dois ADCs ----------
 
-// MISO do SPI2: a matriz de GPIO liga o pino escolhido ao sinal de entrada.
+// MISO do SPI2: a matriz de GPIO liga o pino escolhido ao sinal de entrada (rev A).
 inline void routeMiso(int pin) { esp_rom_gpio_connect_in_signal(pin, spi_periph_signal[SPI2_HOST].spiq_in, false); }
 
 void transfer(spi_device_handle_t dev, int misoPin, const uint8_t *tx, uint8_t *rx, size_t bytes) {
@@ -217,15 +246,36 @@ void transfer(spi_device_handle_t dev, int misoPin, const uint8_t *tx, uint8_t *
   t.length = bytes * 8;
   t.tx_buffer = tx;
   t.rx_buffer = rx;
-  if (misoPin != ANALYZER_PIN_MISO_I) routeMiso(misoPin);
+  const bool shared = !kRevB && misoPin != ANALYZER_PIN_MISO_I;
+  if (shared) routeMiso(misoPin);
   spi_device_polling_transmit(dev, &t);
-  if (misoPin != ANALYZER_PIN_MISO_I) routeMiso(ANALYZER_PIN_MISO_I);
+  if (shared) routeMiso(ANALYZER_PIN_MISO_I);
+}
+
+// Os dois quadros de leitura: em sequência no SPI comum (rev A) ou ao mesmo tempo nos
+// dois SPI (rev B: 2 × 240 bits em série não cabem nos 62,5 µs de uma amostra).
+void readBoth(const uint8_t *txI, uint8_t *rxI, const uint8_t *txV, uint8_t *rxV) {
+  if (!kRevB) {
+    transfer(devI, ANALYZER_PIN_MISO_I, txI, rxI, kFrame24);
+    transfer(devV, ANALYZER_PIN_MISO_V, txV, rxV, kFrame24);
+    return;
+  }
+  spi_transaction_t ti = {}, tv = {};
+  ti.length = tv.length = kFrame24 * 8;
+  ti.tx_buffer = txI;
+  ti.rx_buffer = rxI;
+  tv.tx_buffer = txV;
+  tv.rx_buffer = rxV;
+  spi_device_polling_start(devI, &ti, portMAX_DELAY);
+  spi_device_polling_start(devV, &tv, portMAX_DELAY);
+  spi_device_polling_end(devI, portMAX_DELAY);
+  spi_device_polling_end(devV, portMAX_DELAY);
 }
 
 // Um quadro de comando (palavras de 24 bits); devolve a resposta ao comando anterior.
 uint16_t command(spi_device_handle_t dev, int misoPin, const uint16_t *words, size_t nWords) {
   uint8_t tx[kFrame24] = {}, rx[kFrame24] = {};
-  const size_t bytes = ads131m::buildFrame(3, words, nWords, ads131m::kFrameWords, tx, sizeof tx);
+  const size_t bytes = ads131m::buildFrame(3, words, nWords, kFrameWordsHw, tx, sizeof tx);
   transfer(dev, misoPin, tx, rx, bytes);
   return static_cast<uint16_t>((rx[0] << 8) | rx[1]);
 }
@@ -236,25 +286,28 @@ void pulseSync(uint32_t lowUs) {
   digitalWrite(ANALYZER_PIN_SYNC, HIGH);
 }
 
-// Configura um ADC já resetado; devolve o registrador ID (0x24xx no ADS131M04).
+// Configura um ADC já resetado; devolve o registrador ID (0x24xx no M04, 0x28xx no M08).
 uint16_t configureAdc(spi_device_handle_t dev, int misoPin, const uint8_t *pga) {
   using namespace ads131m;
   const unsigned gains[kChannels] = {pga[0], pga[1], pga[2], pga[3]};
   const uint16_t mode[] = {wreg(kRegMode, 1), kMode24};
-  const uint16_t clock[] = {wreg(kRegClock, 1), clockReg(0x0F, osrCode())};
+  const uint16_t clock[] = {wreg(kRegClock, 1), clockReg(static_cast<uint8_t>(drdyAll(kAdcChannels)), osrCode())};
   const uint16_t gain[] = {wreg(kRegGain, 1), gainReg(gains)};
+  const uint16_t gain2[] = {wreg(kRegGain2, 1), 0};  // canais 4–7 (autoteste) no ganho 1
   const uint16_t id[] = {rreg(kRegId, 1)};
   const uint16_t null[] = {kNull};
   command(dev, misoPin, mode, 2);
   command(dev, misoPin, clock, 2);
   command(dev, misoPin, gain, 2);
+  if (kRevB) command(dev, misoPin, gain2, 2);
   command(dev, misoPin, id, 1);
   return command(dev, misoPin, null, 1);
 }
 
 // Acrescenta o ADC ao barramento na maior frequência que o driver aceitar (com o
 // atraso dos isoladores, o limite pode ficar abaixo do pedido).
-bool addDevice(int csPin, uint32_t hz, int inputDelayNs, spi_device_handle_t *dev, uint32_t *actual) {
+bool addDevice(spi_host_device_t host, int csPin, uint32_t hz, int inputDelayNs, spi_device_handle_t *dev,
+               uint32_t *actual) {
   for (; hz >= 1000000; hz /= 2) {
     spi_device_interface_config_t cfg = {};
     cfg.mode = 1;  // CPOL = 0, CPHA = 1
@@ -262,7 +315,7 @@ bool addDevice(int csPin, uint32_t hz, int inputDelayNs, spi_device_handle_t *de
     cfg.clock_speed_hz = static_cast<int>(hz);
     cfg.spics_io_num = csPin;
     cfg.input_delay_ns = inputDelayNs;
-    if (spi_bus_add_device(SPI2_HOST, &cfg, dev) == ESP_OK) {
+    if (spi_bus_add_device(host, &cfg, dev) == ESP_OK) {
       *actual = hz;
       return true;
     }
@@ -280,12 +333,22 @@ bool initAdcs() {
   bus.max_transfer_sz = 64;
   bus.flags = SPICOMMON_BUSFLAG_MASTER | SPICOMMON_BUSFLAG_GPIO_PINS;  // pela matriz: o MISO pode trocar
   if (spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_DISABLED) != ESP_OK) return false;
-  if (!addDevice(ANALYZER_PIN_CS_I, ANALYZER_SPI_HZ_I, 0, &devI, &spiHzI)) return false;
-  if (!addDevice(ANALYZER_PIN_CS_V, ANALYZER_SPI_HZ_V, ANALYZER_ISO_DELAY_NS, &devV, &spiHzV)) return false;
-
-  gpio_reset_pin(static_cast<gpio_num_t>(ANALYZER_PIN_MISO_V));
-  gpio_set_direction(static_cast<gpio_num_t>(ANALYZER_PIN_MISO_V), GPIO_MODE_INPUT);
-  routeMiso(ANALYZER_PIN_MISO_I);
+  if (!addDevice(SPI2_HOST, ANALYZER_PIN_CS_I, ANALYZER_SPI_HZ_I, 0, &devI, &spiHzI)) return false;
+  if (kRevB) {  // o ADC de tensão no SPI3, com SCLK, MOSI e MISO próprios
+    spi_bus_config_t busV = bus;
+    busV.mosi_io_num = ANALYZER_PIN_MOSI_V;
+    busV.miso_io_num = ANALYZER_PIN_MISO_V;
+    busV.sclk_io_num = ANALYZER_PIN_SCLK_V;
+    if (spi_bus_initialize(SPI3_HOST, &busV, SPI_DMA_DISABLED) != ESP_OK) return false;
+    if (!addDevice(SPI3_HOST, ANALYZER_PIN_CS_V, ANALYZER_SPI_HZ_V, ANALYZER_ISO_DELAY_NS, &devV, &spiHzV))
+      return false;
+  } else {
+    if (!addDevice(SPI2_HOST, ANALYZER_PIN_CS_V, ANALYZER_SPI_HZ_V, ANALYZER_ISO_DELAY_NS, &devV, &spiHzV))
+      return false;
+    gpio_reset_pin(static_cast<gpio_num_t>(ANALYZER_PIN_MISO_V));
+    gpio_set_direction(static_cast<gpio_num_t>(ANALYZER_PIN_MISO_V), GPIO_MODE_INPUT);
+    routeMiso(ANALYZER_PIN_MISO_I);
+  }
 
   // ~SYNC/~RESET baixo por mais de 2048 ciclos de CLKIN (250 µs) reseta os dois ADCs.
   pulseSync(2000);
@@ -297,7 +360,7 @@ bool initAdcs() {
   // Pulso curto (> 1 ciclo de CLKIN, < 250 µs): realinha os filtros dos dois ADCs
   // no mesmo instante e limpa as FIFOs. Daqui em diante amostram juntos.
   pulseSync(2);
-  return (adcIdI >> 8) == 0x24 && (adcIdV >> 8) == 0x24;
+  return (adcIdI >> 8) == ads131m::idOf(kAdcChannels) && (adcIdV >> 8) == ads131m::idOf(kAdcChannels);
 }
 
 // ---------- tarefas ----------
@@ -320,14 +383,17 @@ void acquisition(void *) {
     if (pending > 1) missed.fetch_add(pending - 1, std::memory_order_relaxed);
     // Quadro de leitura: NULL, ou WREG GAIN quando a faixa muda (sem parar a leitura).
     pgaSwitch.prepare(targetPga.load(std::memory_order_relaxed), txI, txV, kFrame24);
-    transfer(devI, ANALYZER_PIN_MISO_I, txI, rxI, kFrame24);
-    transfer(devV, ANALYZER_PIN_MISO_V, txV, rxV, kFrame24);
+    readBoth(txI, rxI, txV, rxV);
     ads131m::Frame fi, fv;
-    ads131m::parseFrame(rxI, 3, fi);
-    ads131m::parseFrame(rxV, 3, fv);
+    ads131m::parseFrame(rxI, 3, fi, kAdcChannels);
+    ads131m::parseFrame(rxV, 3, fv, kAdcChannels);
     acq::Raw raw;
     acq::combine(fi, fv, pending > 1, raw, acqCounters, pgaSwitch.awaitingV());
     pgaSwitch.finish(fi, fv, raw, acqCounters);
+    if (kRevB) {
+      static acq::DiagBlock block;
+      if (diagAcc.add(fv, fi, raw.flags, block)) diagRing.push(block);  // cheia: o laço atrasou, perde o bloco
+    }
     if (ring.push(raw)) acqCount.fetch_add(1, std::memory_order_release);
     else ++ringOverflow;  // o processamento atrasou: a janela sai marcada
     const uint32_t busy = micros() - start;
@@ -512,20 +578,47 @@ void serviceSensors() {
   if (effect != before || cal::fromSensor(settings, pq::I1 + k)) sendInfo();
 }
 
-cal::Live live() {
-  cal::Live l;
-  l.ports = &sensorScan.port(0);  // os kPorts conectores, em sequência
-  return l;
-}
 #else
 void serviceSensors() {}
-cal::Live live() { return cal::Live{}; }
 #endif
+
+// Sensores identificados, temperatura (NTC) e referência de agora (rev B).
+cal::Live live() {
+  cal::Live l;
+#if ANALYZER_SENSOR_ID
+  l.ports = &sensorScan.port(0);  // os kPorts conectores, em sequência
+#endif
+  for (unsigned k = 0; k < selftest::kSides; ++k) {
+    l.temp[k] = selfTest.side(k).temp;
+    const float ref = selfTest.side(k).ref;
+    l.ref[k] = isfinite(ref) ? ref : 0;
+  }
+  return l;
+}
+
+// Autoteste (rev B): converte os blocos da aquisição; com coeficiente térmico do
+// divisor, reaplica a calibração quando a temperatura das tensões anda 0,1 °C.
+float appliedTemp = NAN;
+void serviceSelfTest() {
+  if (!kRevB) return;
+  acq::DiagBlock b;
+  while (diagRing.pop(b)) selfTest.add(b, static_cast<float>(acq::kDiagBlock / fs));
+  const float t = selfTest.side(0).temp;
+  if (settings.divTcPpm != 0 && isfinite(t) && !(fabsf(t - appliedTemp) < 0.1f)) postSettings();
+}
+
+void sendSelfTest() {
+  char line[512];
+  const size_t n = pqjson::selfTest(selfTest, settings, line, sizeof line);
+  if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
+}
 
 void postSettings() {
   targetPga.store(acq::packPga(settings.pga), std::memory_order_relaxed);  // a aquisição troca a faixa
   appliedCfg = baseCfg;
-  effect = cal::apply(settings, live(), appliedCfg);
+  const cal::Live now = live();
+  appliedTemp = now.temp[0];
+  effect = cal::apply(settings, now, appliedCfg);
   portENTER_CRITICAL(&handoff);
   pendingCfg = appliedCfg;
   settingsPending.store(true, std::memory_order_release);
@@ -775,7 +868,7 @@ void setup() {
   const bool ready = window && ringMem && ring.begin(ringMem, ringSize) &&
                      engine.begin(cfg, window, pq::kMaxWindow, &output);
   outStream = xStreamBufferCreate(psram ? 32768 : 16384, 1);
-  memoryOk = ready && outStream;
+  memoryOk = ready && outStream && diagRing.begin(diagMem, sizeof diagMem / sizeof diagMem[0]);
 
   adcOk = memoryOk && initAdcs();
   if (memoryOk) {
@@ -802,6 +895,7 @@ void loop() {
   for (int budget = 256; budget-- && Serial.available();) usbIn.feed(Serial.read());
   serviceNetwork();
   serviceSensors();
+  serviceSelfTest();
   // Só linhas inteiras saem daqui, para a linha de estado nunca cair no meio de outra.
   static uint8_t pending[pqjson::kMaxLine + 2048];
   static size_t have = 0;
@@ -821,6 +915,7 @@ void loop() {
   if (millis() - lastStatus >= 5000) {
     lastStatus = millis();
     sendStatus();
+    if (kRevB) sendSelfTest();
   }
   vTaskDelay(1);
 }

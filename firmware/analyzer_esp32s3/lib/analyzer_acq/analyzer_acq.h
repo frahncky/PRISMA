@@ -7,6 +7,8 @@
 //     amostra foi convertida (carimbado nela);
 //   - PgaSwitch: troca o ganho do PGA pelo próprio quadro de leitura (WREG GAIN no
 //     lugar do NULL), confere a resposta e marca as amostras de assentamento;
+//   - DiagAcc: com os ADS131M08 (rev B), soma os canais 4–7 de cada ADC (referência,
+//     NTC e dois curtos) em blocos de kDiagBlock amostras, fora do anel principal;
 //   - Ring: fila de um produtor (tarefa de aquisição) e um consumidor (tarefa de
 //     processamento), sem trava, com a memória vinda de fora (PSRAM no ESP32-S3).
 #include <stddef.h>
@@ -70,6 +72,29 @@ class PgaSwitch {
   uint32_t active_ = 0, next_ = 0;
   bool sentV_ = false, sentI_ = false, awaitV_ = false, awaitI_ = false;
   uint8_t settle_ = 0;
+};
+
+// Bloco de diagnóstico: índice 0–3 = canais 4–7 do ADC de tensão (REF_V, NTC_V,
+// curto, curto); 4–7 = os do ADC de corrente. Somas dos códigos de 24 bits (ganho 1).
+constexpr unsigned kDiagPerAdc = 4;
+constexpr unsigned kDiag = 2 * kDiagPerAdc;
+constexpr uint32_t kDiagBlock = 1600;  // 0,1 s a 16 kSPS: a soma dos quadrados cabe em 64 bits
+struct DiagBlock {
+  uint32_t seq = 0;
+  uint32_t n = 0;    // amostras somadas
+  uint32_t bad = 0;  // amostras descartadas (marcadas)
+  int64_t sum[kDiag] = {};
+  uint64_t sum2[kDiag] = {};
+};
+class DiagAcc {
+ public:
+  // Uma amostra (os dois quadros de 10 palavras e as marcas da amostra). true quando
+  // um bloco fechou (em out). Quadros de 4 canais (rev A) são ignorados.
+  bool add(const ads131m::Frame &fv, const ads131m::Frame &fi, uint8_t flags, DiagBlock &out);
+
+ private:
+  DiagBlock cur_;
+  uint32_t seq_ = 0;
 };
 
 template <typename T>

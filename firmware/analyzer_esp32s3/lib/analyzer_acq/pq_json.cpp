@@ -447,6 +447,39 @@ size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity, co
   return o.end();
 }
 
+size_t selfTest(const selftest::SelfTest &t, const cal::Settings &s, char *out, size_t capacity) {
+  Out o{out, capacity, 0, capacity > 0};
+  // NAN vira null (sem medida).
+  auto list = [&](const char *name, const float *v, unsigned n, const char *fmt) {
+    o.f(",\"%s\":[", name);
+    for (unsigned i = 0; i < n; ++i) {
+      o.f("%s", i ? "," : "");
+      if (isfinite(v[i])) o.f(fmt, (double)v[i]);
+      else o.f("null");
+    }
+    o.f("]");
+  };
+  float temp[2], ref[2], g[2], offset[4], noise[4];
+  for (unsigned k = 0; k < selftest::kSides; ++k) {
+    const selftest::Side &side = t.side(k);
+    temp[k] = side.temp;
+    ref[k] = side.ref;
+    g[k] = t.gain(k, s.rCal[k]);
+    for (unsigned c = 0; c < 2; ++c) {
+      offset[2 * k + c] = side.offsetUv[c];
+      noise[2 * k + c] = side.noiseUv[c];
+    }
+  }
+  o.f("{\"type\":\"pq_selftest\",\"blocks\":%lu,\"bad\":%lu", (unsigned long)t.blocks(),
+      (unsigned long)t.badSamples());
+  list("t", temp, 2, "%.2f");
+  list("ref", ref, 2, "%.7f");
+  list("g", g, 2, "%.6f");
+  list("offset_uv", offset, 4, "%.2f");
+  list("noise_uv", noise, 4, "%.2f");
+  return o.end();
+}
+
 size_t ack(const char *cmd, const char *error, char *out, size_t capacity) {
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_ack\",\"cmd\":\"%s\",\"ok\":%d", cmd, error ? 0 : 1);

@@ -152,3 +152,25 @@ def test_contadores_da_linha_de_estado(diag):
     assert diag.findings() == []                       # não subiu mais: resolvido
     diag.update_status(dict(status, crc_err_v=1), 16000)  # contador menor: aparelho reiniciou
     assert codes(diag) == {"status.crc"}
+
+
+def test_autoteste_da_rev_b():
+    from dataclasses import replace
+    from prisma.core.analyzer import AnalyzerSelfTest
+    from prisma.core.analyzer_diagnostics import AnalyzerDiagnostics
+    ok = AnalyzerSelfTest(50, 0, (31.0, 30.0), (0.8333, 0.8334), (1.0001, 1.0002), (20.0, -5.0, 1.0, 2.0),
+                          (3.0, 3.1, 6.0, 3.0))
+    diag = AnalyzerDiagnostics()
+    diag.update_selftest(ok)
+    assert diag.findings() == []
+    diag.update_selftest(replace(ok, gain=(1.001, 1.0002)))
+    assert [(f.code, f.level) for f in diag.findings()] == [("selftest.g0", "aviso")]
+    diag.update_selftest(replace(ok, gain=(1.003, 1.0002)))
+    codes = {f.code: f.level for f in diag.findings()}
+    assert codes == {"selftest.g0": "erro", "selftest.cross": "aviso"}
+    diag.update_selftest(replace(ok, ref=(None, 0.8334), temp=(None, 30.0), gain=(None, 1.0)))
+    assert [f.code for f in diag.findings()] == ["selftest.ref0"]          # sem referência, o NTC não é acusado
+    diag.update_selftest(replace(ok, temp=(31.0, None)))
+    assert [f.code for f in diag.findings()] == ["selftest.ntc1"]
+    diag.update_selftest(replace(ok, blocks=0, ref=(None, None)))
+    assert diag.findings() == []                                            # ainda sem bloco: nada a julgar
