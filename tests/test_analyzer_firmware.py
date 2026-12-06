@@ -108,6 +108,7 @@ def test_identificacao_pq_info(check):
     assert info["device"] == "PRISMA-ANALYZER" and info["protocol"] == 1
     assert info["fs"] == FS and info["f_nominal"] == 60 and info["wiring"] == "4w"
     assert info["channels"] == ["V1", "V2", "V3", "VPE", "I1", "I2", "I3", "IN"]
+    assert info["serial"] == "A1B2C3D4E5F6"
 
 
 def test_janela_traz_duracao_e_fasores_fundamentais(check):
@@ -156,7 +157,7 @@ def test_app_decodifica_a_saida_do_firmware(check):
     errors = [m for m in messages if isinstance(m, Exception)]
     assert not errors, errors[:3]
     info = next(m for m in messages if isinstance(m, AnalyzerInfo))
-    assert info.fs == FS and info.wiring == "4w"
+    assert info.fs == FS and info.wiring == "4w" and info.serial == "A1B2C3D4E5F6"
     windows = [m for m in messages if isinstance(m, AnalyzerWindow)]
     waves = [m for m in messages if isinstance(m, AnalyzerWave)]
     agg = [m for m in messages if isinstance(m, AnalyzerAggregate)][1]

@@ -55,6 +55,7 @@ struct Info {
   bool calibrated = false;     // calibração lida da flash
   const char *calId = "";
   const uint8_t *pga = nullptr;  // ganho dos 8 canais (opcional)
+  const char *serial = "";      // número de série (MAC de fábrica, 12 dígitos hex); "" = não sai
 };
 
 size_t info(const Info &i, char *out, size_t capacity);

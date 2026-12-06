@@ -36,6 +36,7 @@
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_heap_caps.h"
+#include "esp_mac.h"
 #include "esp_sntp.h"
 #include "esp_rom_gpio.h"
 #include "freertos/stream_buffer.h"
@@ -142,7 +143,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.12.0"
+#define ANALYZER_FIRMWARE "0.13.0"
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
@@ -525,6 +526,13 @@ void sendInfo() {
                  !effect.missing && !effect.changed;
   i.pga = settings.pga;
   i.calId = settings.id;
+  static char serial[13] = "";
+  if (!serial[0]) {  // MAC de fábrica (eFuse): o número de série do relatório de calibração
+    uint8_t mac[6] = {};
+    if (esp_efuse_mac_get_default(mac) == ESP_OK)
+      snprintf(serial, sizeof serial, "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+  }
+  i.serial = serial;
   const size_t n = pqjson::info(i, line, sizeof line);
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }

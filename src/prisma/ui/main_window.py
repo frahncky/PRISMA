@@ -1029,6 +1029,14 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.reader.send(analyzer_command("save", id=dialog.identification()))
         self._log(f"Calibração enviada ao aparelho: {len(dialog.proposal.commands())} canal(is), "
                   f"{dialog.proposal.windows} janelas.")
+        from prisma.core.analyzer_report import default_dir, write_calibration_report
+        try:
+            path = write_calibration_report(default_dir(), self.analyzer_info, self.analyzer_config,
+                                            dialog.proposal, dialog.identification(),
+                                            sensors=dict(self.analyzer_sensors), selftest=self.analyzer_selftest)
+            self._log(f"Relatório de calibração: {path}")
+        except OSError as exc:
+            self._log(f"Relatório de calibração não gravado: {exc}")
         return True
 
     def _on_status(self, status) -> None:

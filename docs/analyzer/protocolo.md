@@ -25,6 +25,7 @@ Sai na partida e em resposta ao comando `info`.
 - `clock`: `none` (não acertado), `host` (comando `time`), `ntp` ou `rtc` (lida do DS3231 com bateria, firmware 0.11 com `ANALYZER_RTC=1`: sem NTP e sem PC, ou com os dois calados por 2 h).
 - `calibrated`: 1 se a calibração em uso foi lida da flash, tem identificação e cada canal está no ganho em que foi calibrado. Com 0, os valores são nominais ou a escala foi medida em outro ganho.
 - `pga`: ganho do PGA de cada canal (faixa de medição). `pga_v` e `pga_i` repetem o de V1 e o de I1.
+- `serial` (firmware 0.13): número de série, o MAC de fábrica do ESP32-S3 em 12 dígitos hexadecimais maiúsculos (eFuse, não muda com o firmware). O app recusa outro formato. Firmware anterior não manda o campo.
 
 - `wiring`: `1p` (monofásico), `3w` (trifásico 3 fios) ou `4w` (trifásico 4 fios).
 - `udin`: tensão declarada, base dos eventos: fase–N, ou fase–fase em 3 fios.

@@ -161,7 +161,8 @@ def test_proposta_recusa_poucas_janelas_marcadas_ou_instaveis():
         propose_calibration(unstable, CONFIG, V, None)
 
 
-def test_assistente_manda_set_e_save_pela_usb(window):
+def test_assistente_manda_set_e_save_pela_usb(window, tmp_path, monkeypatch):
+    monkeypatch.setenv("PRISMA_CAL_DIR", str(tmp_path / "cal"))
     reader = FakeReader()
     window.reader = reader
     window._on_analyzer(CONFIG)
@@ -183,6 +184,8 @@ def test_assistente_manda_set_e_save_pela_usb(window):
     assert [x[:20] for x in reader.sent[:3]] == [b'{"cmd":"set","ch":0,', b'{"cmd":"set","ch":1,',
                                                  b'{"cmd":"set","ch":2,']
     assert reader.sent[3] == command("save", id="CERT-1")
+    report = next((tmp_path / "cal").rglob("*_CERT-1.html"))   # sem pq_info: pasta "sem-serie"
+    assert report.parent.name == "sem-serie" and "+0.200 %" in report.read_text(encoding="utf-8")
     reader.port = "192.168.0.20:3333"
     from PySide6.QtWidgets import QMessageBox
     shown = []

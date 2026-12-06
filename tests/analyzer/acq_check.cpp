@@ -301,7 +301,8 @@ int chain(int argc, char **argv) {
   Print print(static_cast<float>(fs), static_cast<int>(arg["wave"]), arg["epoch"]);
   {
     char line[512];
-    const pqjson::Info info{"teste", static_cast<float>(fs), 60, 127, pq::Wiring::ThreePhase4W, 1, (uint8_t)pgaI};
+    pqjson::Info info{"teste", static_cast<float>(fs), 60, 127, pq::Wiring::ThreePhase4W, 1, (uint8_t)pgaI};
+    info.serial = "A1B2C3D4E5F6";
     fwrite(line, 1, pqjson::info(info, line, sizeof line), stdout);
   }
   if (!engine.begin(cfg, window, pq::kMaxWindow, &print)) return 1;

@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import base64
 import cmath
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
 import math
+import re
 
 import numpy as np
 
@@ -55,6 +56,7 @@ class AnalyzerInfo:
     calibrated: bool = False   # calibração gravada no aparelho (e medida no ganho em uso)
     cal_id: str = ""
     pga: tuple[int, ...] = ()  # ganho dos 8 canais (firmware ≥ 0.4)
+    serial: str = ""           # número de série: MAC de fábrica do ESP32-S3, 12 dígitos hex (firmware ≥ 0.13)
 
 
 @dataclass(frozen=True)
@@ -289,6 +291,13 @@ def _utc(payload: dict) -> float | None:
     return _num(payload, "utc") if "utc" in payload else None
 
 
+def _serial(payload: dict) -> str:
+    value = payload.get("serial", "")
+    if not isinstance(value, str) or (value and not re.fullmatch(r"[0-9A-F]{12}", value)):
+        raise ValueError("pq_info: número de série inválido")
+    return value
+
+
 def _text(payload: dict, key: str, limit: int = 40) -> str:
     value = payload.get(key, "")
     if not isinstance(value, str) or len(value) > limit:
@@ -404,7 +413,7 @@ def parse_analyzer(payload: dict):
                             _num(payload, "f_nominal"), _num(payload, "udin"), wiring,
                             _int(payload, "pga_v", 1, 128), _int(payload, "pga_i", 1, 128), clock,
                             bool(_int(payload, "calibrated", 0, 1)) if "calibrated" in payload else False,
-                            _text(payload, "cal_id"), _gains(payload, "pga"))
+                            _text(payload, "cal_id"), _gains(payload, "pga"), _serial(payload))
     if kind == "pq_config":
         wiring = payload.get("wiring")
         if wiring not in WIRING_NAMES:
@@ -483,6 +492,11 @@ class CalibrationProposal:
     scale: dict[int, tuple[float, float]]     # canal: (atual, novo)
     delay_us: dict[int, tuple[float, float]]  # canal de corrente: (atual, novo)
     spread: dict[int, float]                  # dispersão relativa das leituras (estabilidade)
+    reading: dict[int, float] = field(default_factory=dict)      # média lida (como encontrado), V ou A
+    angle_error: dict[int, float] = field(default_factory=dict)  # canal de corrente: ângulo lido − referência (°)
+    v_ref: float | None = None
+    i_ref: float | None = None
+    phi_ref_deg: float | None = None
 
     def commands(self) -> list[bytes]:
         out = []
@@ -517,13 +531,15 @@ def propose_calibration(windows: list[AnalyzerWindow], config: AnalyzerConfig, v
     scale: dict[int, tuple[float, float]] = {}
     delay: dict[int, tuple[float, float]] = {}
     spread: dict[int, float] = {}
-    for ref, base, field in ((v_ref, 0, "v"), (i_ref, 4, "i")):
+    reading: dict[int, float] = {}
+    angle_error: dict[int, float] = {}
+    for ref, base, name in ((v_ref, 0, "v"), (i_ref, 4, "i")):
         if ref is None:
             continue
         if not ref > 0:
             raise ValueError("A referência deve ser positiva.")
         for k in range(3):
-            values = np.array([getattr(w, field)[k] for w in good])
+            values = np.array([getattr(w, name)[k] for w in good])
             mean = float(values.mean())
             if mean <= ref * 0.05:
                 raise ValueError(f"Canal {CHANNELS[base + k]} lê {mean:.4g}: sem sinal ou fora da escala.")
@@ -535,6 +551,7 @@ def propose_calibration(windows: list[AnalyzerWindow], config: AnalyzerConfig, v
                                  f"({config.range[base + k]:.4g}): reduza o ganho ou a referência.")
             old = config.scale[base + k]
             scale[base + k] = (old, old * ref / mean)
+            reading[base + k] = mean
     if phi_ref_deg is not None:
         for k in range(3):
             angles = [-math.degrees(cmath.phase(w.fund[4 + k] / w.fund[k])) for w in good
@@ -542,9 +559,10 @@ def propose_calibration(windows: list[AnalyzerWindow], config: AnalyzerConfig, v
             if len(angles) < MIN_CAL_WINDOWS:
                 raise ValueError(f"Sem fasores de {CHANNELS[k]} e {CHANNELS[4 + k]} para o ângulo.")
             error = (float(np.mean(angles)) - phi_ref_deg + 180) % 360 - 180
+            angle_error[4 + k] = error
             old = config.delay_us[4 + k]
             delay[4 + k] = (old, old + math.radians(error) / (2 * math.pi * f) * 1e6)
-    return CalibrationProposal(len(good), f, scale, delay, spread)
+    return CalibrationProposal(len(good), f, scale, delay, spread, reading, angle_error, v_ref, i_ref, phi_ref_deg)
 
 
 def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] | None = None) -> Measurement:

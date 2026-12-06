@@ -167,6 +167,7 @@ size_t info(const Info &i, char *out, size_t capacity) {
     for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%u", c ? "," : "", (unsigned)i.pga[c]);
     o.f("]");
   }
+  if (i.serial && i.serial[0]) o.f(",\"serial\":\"%s\"", i.serial);
   return o.end();
 }
 
