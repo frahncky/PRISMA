@@ -7,7 +7,7 @@ Resumo:
   * ADS131M08 nos dois domínios: canais 0–3 medem, 4 = referência externa (ADR4525)
     para acompanhar a deriva de ganho, 5 = NTC (temperatura), 6–7 em curto (offset e ruído).
   * Isolação reforçada: ISOW7741 (alimentação + SPI) e ISO7762 (clock, ~SYNC, ~DRDY).
-  * Divisor de tensão em MELF 0207 de filme fino (pulso), perna baixa com TCR baixo.
+  * Divisor de tensão em MELF 0207 HV (Vishay MMB 0207 HV, Umax 1000 V), perna baixa com TCR baixo.
   * Entradas de corrente só em TENSÃO (TC com carga no sensor, TC 333 mV ou Rogowski):
     sem carga nem jumper na placa. O modo de cada canal vem da identificação do sensor
     (EEPROM 1-Wire no conector), lida por DS2484 + TMUX1108 + PCA9536 no I2C.
@@ -76,7 +76,7 @@ text("Dois ADS131M08 com o MESMO clock de 8,192 MHz e o MESMO ~SYNC. Canais 0–
 
 # ============ 1. Entradas de tensão (domínio isolado) ============
 text("1 · Entradas de tensão — domínio ISOLADO (GND_ISO = N)", 15.24, 40.64, 1.8, True)
-text("Divisor 4 × 499k MELF 0207 filme fino (pulso, 25 ppm/°C) / 2,10k 0,1 % 10 ppm/°C: razão 951,5:1. 600 V rms -> 0,89 V pico (FS ±1,2 V, ganho 1).\n"
+text("Divisor 4 × 499k MMB 0207 HV (1 %, 50 ppm/°C, Umax 1000 V) / 2,10k 0,1 % 10 ppm/°C: razão 951,5:1. 600 V rms -> 0,89 V pico (FS ±1,2 V, ganho 1).\n"
      "Filtro 470 + 470 / 2,2 nF C0G: com a perna baixa do divisor em série, fc ≈ 24 kHz (rev A: ≈ 3,9 kHz). Até 3 kHz o RC é um atraso fixo de ≈ 6,7 µs,\n"
      "compensado pelo atraso do canal na calibração; queda de 0,8 % na 50ª harmônica a 60 Hz.", 15.24, 45.72)
 place("Connector_Generic", "Conn_01x01", nref("J"), "N (borne de segurança 4 mm, azul)", 22.86, 58.42,
@@ -91,7 +91,7 @@ for k, (ph, cor) in enumerate(vch):
     prev = f"{ph}_IN"
     for i in range(4):
         nxt = f"{ph}_H{i+1}" if i < 3 else f"{ph}_DIV"
-        R("499k 0.1% MELF HV", prev, nxt, 40.64 + i * 15.24, y, MELF)
+        R("499k 1% MMB0207 HV", prev, nxt, 40.64 + i * 15.24, y, MELF)
         prev = nxt
     R("2.10k 0.1% 10ppm", f"{ph}_DIV", "GND_ISO", 109.22, y, R0805)
     R("470 0.1%", f"{ph}_DIV", f"V{k}_P", 124.46, y)

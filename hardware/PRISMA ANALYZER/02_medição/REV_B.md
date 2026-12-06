@@ -22,7 +22,7 @@ As decisões de sensor estão em [Decisões do usuário](#decisões-do-usuário)
 |---|---|---|---|
 | ADCs | 2 × ADS131M04 (4 canais) | 2 × **ADS131M08** (8 canais), mesmo clock e ~SYNC | 4 canais livres por ADC para autoteste sem interromper a medição |
 | Canais 4–7 de cada ADC | — | 4 = referência ADR4525, 5 = NTC, 6–7 em curto | deriva de ganho, temperatura, offset e ruído medidos a cada amostra |
-| Divisor de tensão | 6 × 330 kΩ 1206 (TCR não especificado) | 4 × 499 kΩ **MELF 0207 filme fino** de pulso + 2,10 kΩ 0,1 % 10 ppm/°C | tensão de pulso, VCR e TCR especificados |
+| Divisor de tensão | 6 × 330 kΩ 1206 (TCR não especificado) | 4 × 499 kΩ **MELF 0207 HV** (Vishay MMB 0207 HV) + 2,10 kΩ 0,1 % 10 ppm/°C | tensão de pulso, VCR e TCR especificados |
 | Filtro antialiasing | 1k + 1k / 10 nF (fc ≈ 3,9 kHz na tensão) | 470 + 470 / **2,2 nF** C0G (fc ≈ 24 kHz na tensão, 77 kHz na corrente) | harmônicas até a 50ª sem queda relevante; o RC vira um atraso fixo |
 | Entrada de corrente | jack P2, carga 27 Ω + jumper, ÷2 | **M8 4 pinos com trava**, só entrada em tensão, polarização 100k | sem jumper, sem secundário de TC aberto, sensor identificado |
 | Identificação do sensor | — | EEPROM 1-Wire DS28E07 no plugue; DS2484 + TMUX1108 + PCA9536 no I2C | razão, fase, classe e número de série vêm do sensor |
@@ -44,10 +44,10 @@ Os canais 0–3 seguem a numeração atual do firmware e do protocolo. A ordem d
 
 | Item | Valor |
 |---|---|
-| Divisor | 4 × 499 kΩ 0,1 % MELF 0207 (filme fino, pulso) + 2,10 kΩ 0,1 % 10 ppm/°C. Razão 951,5 : 1 |
+| Divisor | 4 × 499 kΩ Vishay MMB 0207 HV (±1 %, ±50 ppm/°C, < 2 ppm/V, Umax 1000 V) + 2,10 kΩ 0,1 % 10 ppm/°C. Razão nominal 951,5 : 1; a tolerância de 1 % sai na calibração |
 | Faixa | 600 V rms → 0,89 V pico; 120 % → 1,07 V pico (FS ±1,2 V, ganho 1) |
 | Dissipação | 0,18 W na cadeia a 600 V (45 mW por resistor) |
-| Pulso | 4 kV (CAT III 300 V) divididos por 4 resistores ≈ 1 kV cada; a série MELF escolhida tem que suportar **[conferir]**. O divisor continua dimensionado para 600 V rms de faixa |
+| Pulso | 4 kV (CAT III 300 V) divididos por 4 resistores ≈ 1 kV cada. O MMB 0207 HV aceita 2 × Umax = 2 kV em pulso curto e tem curva de 1,2/50 µs pela IEC 60115-1 (datasheet 28880). Em operação: ≈ 110 V de pico por resistor a 300 V rms e 212 V a 600 V rms de faixa, contra 1000 V |
 | Filtro | 470 + 470 Ω / 2,2 nF C0G. Com a perna baixa (2,1 kΩ) em série, τ ≈ 6,7 µs e fc ≈ 24 kHz |
 
 **Por que o filtro mudou.** Na rev A a perna baixa do divisor somava 2,1 kΩ ao filtro e deixava fc perto de 3,9 kHz. Isso derruba a 50ª harmônica (2,5 kHz a 50 Hz; 3 kHz a 60 Hz) em vários por cento. Com fc ≈ 24 kHz:
@@ -57,8 +57,8 @@ Os canais 0–3 seguem a numeração atual do firmware e do protocolo. A ordem d
 
 **Carga do ADC.** A impedância de entrada do ADS131M08 é de 330 kΩ × 4,096 MHz / f_MOD com ganho 1, 2 ou 4 (datasheet, Eq. 4); com CLKIN de 8,192 MHz, f_MOD = 4,096 MHz e Zin = 330 kΩ. Ela fica em série com ≈ 3,0 kΩ, o que dá ≈ 0,9 % de erro de ganho fixo, que a calibração absorve. O datasheet não especifica a deriva térmica dessa impedância ("sem considerar tolerância e variação com a temperatura"). A estimativa de ≤ 0,01 % no orçamento tem de ser medida em bancada, em duas temperaturas.
 
-**Deriva do divisor.** A razão deriva com a diferença de TCR entre a cadeia de 499 kΩ (25 ppm/°C) e a perna baixa (10 ppm/°C): até 35 ppm/°C no pior caso, ou 0,07 % em 20 °C. Há dois caminhos para reduzir:
-1. **Compensar:** o NTC do canal 5 fica junto ao divisor, e o coeficiente medido na calibração em 2 temperaturas corrige a razão.
+**Deriva do divisor.** A razão deriva com a diferença de TCR entre a cadeia de 499 kΩ (MMB 0207 HV, ±50 ppm/°C) e a perna baixa (10 ppm/°C): até 60 ppm/°C no pior caso, ou 0,12 % em 20 °C. O coeficiente de tensão (< 2 ppm/V, ≈ 30 V rms por resistor a 127 V) muda a razão em ≤ 0,006 % entre 10 % e 120 % de Udin. Há dois caminhos para reduzir a deriva térmica:
+1. **Compensar (escolhido, 2026-12-06):** o NTC do canal 5 fica junto ao divisor, e o coeficiente medido na calibração em 2 temperaturas corrige a razão. Com o ±50 ppm/°C de cada peça, esse coeficiente tem de ser medido **em cada aparelho**, não por tipo.
 2. **Trocar a peça:** usar uma rede HV de razão casada (TCR de razão ≤ 5 ppm/°C) quando houver peça definida **[conferir]**, como pede a especificação.
 
 O esquema já aceita os dois caminhos: os footprints MELF podem ser trocados pela rede.
@@ -214,7 +214,7 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 `python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
 
-Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 152 peças. DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: 146 referências ao lado da peça e 6 sem lugar livre, que ficam só na F.Fab (C41, FB2, R21, R27, R28, R53).
+Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 152 peças. DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 9 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
 
 | Região | O que tem | Por quê |
 |---|---|---|
@@ -234,11 +234,12 @@ Para revisar à mão no KiCad antes de fabricar:
 - Trocar os footprints provisórios: conector M8 (hoje barra de 4 pinos) e borne de 4 mm de segurança.
 - Laço do isoPower: o leiaute já segue a Figura 12-1 (C41/C42/C14, FB2/FB4, áreas de regra "ISOW7741 sem plano"). Conferir à mão se as trilhas VISOOUT/GND2 até os capacitores ficaram simétricas, como pede o datasheet.
 - Tamanho da placa: sobra área no canto de baixo à esquerda e no meio de cima. Encolher quando a caixa estiver definida.
-- Serigrafia: conferir a leitura das referências e onde pôr as 6 que ficaram na F.Fab (ou deixar só no desenho de montagem).
+- Serigrafia: conferir a leitura das referências e onde pôr as que ficaram na F.Fab (ou deixar só no desenho de montagem).
 
 ## Decisões do usuário
 
 - **Sensor de corrente:** TC classe 0,5 **e** Rogowski classe 1. Entrada configurável por canal, identificação no conector (2026-12-04).
+- **Divisor de tensão:** Vishay MMB 0207 HV, 499 kΩ ±1 % (2026-12-06), pela margem de pulso. A deriva térmica fica com a correção pelo NTC, calibrada em cada aparelho.
 - **Categoria de medição:** CAT III 300 V ao terra (2026-12-06), em vez de CAT III 600 V. Cobre 127/220, 220/380 e 277/480 V com neutro aterrado.
 - **Padrão de calibração:** ainda não definido. O projeto não depende dele; as rotas estão em [calibracao.md](../../../docs/analyzer/calibracao.md).
 
@@ -279,13 +280,12 @@ Caminhos:
 | Isolação | SLLSFK1C, SLLSER1H | Os dois são reforçados pela EN 61010-1 até 600 V rms de trabalho; CLR/CPG > 8 mm | Falta a distância da placa pela norma |
 | ESD9B5.0ST5G | onsemi ESD9B/D | 15 pF, V_RWM 5 V, fuga ≤ 100 nA | — |
 | ADR4525 (classe B) | Analog Devices, cópia da RS | Erro inicial ±0,02 %, 2 ppm/°C máx. (−40 a 125 °C); VIN de 3 a 15 V, queda ≤ 500 mV sem carga; IQ 700 µA típ. / 950 µA máx.; saída ≥ 1 µF; pino 8 = TP, "do not connect"; deriva de longo prazo 25 ppm (1000 h a 60 °C) | O esquema já atende (1 µF na saída, 100 nF na entrada, pino 8 livre) |
-| Pulso dos MELF | — | A série ainda não foi escolhida | Continua **[conferir]** |
+| Pulso dos MELF | Vishay 28880 (MMA 0204 HV, MMB 0207 HV) | 340 kΩ a 10 MΩ (E96: 499 kΩ existe), ±1 %, ±50 ppm/K, < 2 ppm/V, Umax 1000 V AC rms/DC, 2 × Umax em sobrecarga curta, 1 W a 70 °C, ESD 4 kV | Escolhido pelo usuário em 2026-12-06 |
 
 ## Pendências da rev B
 
 - [x] Datasheets do ADS131M08, ISOW7741, ISO7762 e ESD9B5.0 conferidos ([tabela](#conferido-nos-datasheets-2026-12-06)). O esquema ganhou o REFIN com 100 nF e o desacoplamento do isoPower conforme o leiaute de referência (ERC limpo, 152 peças; PCB regenerada com DRC limpo).
 - [ ] Ainda **[conferir]**:
-  - pulso dos MELF (depende da série escolhida);
   - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V (estimada em ≈ 5,5 mm, contra 7,25 mm na placa);
   - deriva da impedância de entrada do ADC (bancada).
 - [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.

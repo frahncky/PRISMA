@@ -137,7 +137,7 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 
 Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md) (ERC limpo; sem PCB nem protótipo). "Esquema" abaixo quer dizer projetado, ainda não fabricado.
 
-- [ ] Divisor de tensão. **Esquema:** 4 × 499 kΩ MELF 0207 filme fino de pulso + 2,10 kΩ 10 ppm/°C, com correção térmica pelo NTC. Falta escolher uma rede HV de razão casada (TCR de razão ≤ 5 ppm/°C) se houver peça.
+- [ ] Divisor de tensão. **Esquema:** 4 × 499 kΩ Vishay MMB 0207 HV (±1 %, ±50 ppm/°C, < 2 ppm/V, Umax 1000 V; escolhido em 2026-12-06) + 2,10 kΩ 10 ppm/°C, com correção térmica pelo NTC calibrada em cada aparelho. Sem a correção, a razão deriva até 60 ppm/°C (0,12 % em 20 °C); o coeficiente de tensão dá ≤ 0,006 % entre 10 % e 120 % de Udin. Falta medir na bancada o que sobra depois da correção.
 - [ ] Atenuadores e resistores de carga com TCR especificado. **Esquema:** sem atenuador nem carga na placa; a carga do TC fica no plugue e é calibrada com ele.
 - [ ] Sensor de temperatura junto aos ADCs e ao divisor. **Esquema:** NTC num canal de cada ADS131M08, razão-métrico à referência.
 - [ ] Fonte de referência de precisão para o autoteste. **Esquema:** ADR4525 num canal dedicado de cada ADC, medida o tempo todo, sem interromper a medição.
@@ -171,5 +171,5 @@ Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV
 
 - [ ] Confirmar no texto da IEC 61000-4-30 Ed. 3 + Amd. 1 todos os valores marcados [conferir]. Isso inclui a incerteza de corrente da classe S, os limites de desequilíbrio e de eventos, a ordem mínima de harmônica e o relógio.
 - [ ] Confirmar no datasheet do ADS131M04 a deriva da referência interna, a deriva de ganho e o INL. **Rev B (ADS131M08, conferido em 2026-12-06):** referência ±0,1 %, 8/20 ppm/°C; ganho com a referência 10/20 ppm/°C; INL 7,5 ppm do fundo de escala; deriva de longo prazo de 385 ppm em 1000 h a 85 °C no TQFP (90 ppm no WQFN). Ver REV_B.md.
-- [ ] Escolher a peça do divisor HV e recalcular a §4 com os valores reais.
+- [ ] Escolher a peça do divisor HV e recalcular a §4 com os valores reais. **Peça escolhida** (MMB 0207 HV, ver §9); a §4 só fecha com a deriva residual medida na bancada.
 - [ ] Definir a faixa de temperatura de operação do produto (0–45 °C assumido) e a categoria ambiental da IEC 62586-1.

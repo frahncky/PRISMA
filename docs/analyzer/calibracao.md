@@ -54,7 +54,7 @@ Um calibrador de potência trifásico com certificado RBC/17025 em vigor, como u
   5. **Harmônicas e frequência:**
      1. Verificar a 5ª, 25ª e 50ª harmônica com 10 %.
      2. Verificar 49,5 / 50 / 50,5 Hz e 59,5 / 60 / 60,5 Hz.
-  6. **Temperatura** (rev B, por tipo ou por unidade): repetir o 100 % de tensão em 2 temperaturas (ex.: 20 °C e 35 °C, numa estufa simples). Daí sai o coeficiente térmico do divisor.
+  6. **Temperatura** (rev B, em cada unidade: os MMB 0207 HV do divisor têm ±50 ppm/°C cada): repetir o 100 % de tensão em 2 temperaturas (ex.: 20 °C e 35 °C, numa estufa simples). Daí sai o coeficiente térmico do divisor.
   7. **Gravar e registrar:**
      1. Gravar com o identificador do certificado (`save`).
      2. Guardar o relatório (pontos, leituras, desvio, incerteza) com o número de série.
