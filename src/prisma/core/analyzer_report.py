@@ -17,7 +17,7 @@ from html import escape
 from pathlib import Path
 
 from .analyzer import (CHANNELS, AnalyzerConfig, AnalyzerInfo, AnalyzerSelfTest, AnalyzerSensor,
-                       CalibrationProposal)
+                       CalibrationCheck, CalibrationProposal)
 
 STATES = {"empty": "vazio", "short": "em curto", "foreign": "estranho", "invalid": "registro inválido",
           "identified": "identificado", "bus_error": "erro no barramento"}
@@ -41,8 +41,10 @@ def _fmt(value: float | None, spec: str, unit: str = "") -> str:
 
 def calibration_report(info: AnalyzerInfo | None, config: AnalyzerConfig, proposal: CalibrationProposal,
                        cal_id: str, when: datetime, sensors: dict[int, AnalyzerSensor] | None = None,
-                       selftest: AnalyzerSelfTest | None = None, operator: str = "") -> str:
-    """HTML autossuficiente. ``config`` é a calibração em uso antes da gravação (como encontrado)."""
+                       selftest: AnalyzerSelfTest | None = None, operator: str = "",
+                       check: CalibrationCheck | None = None) -> str:
+    """HTML autossuficiente. ``config`` é a calibração em uso antes da gravação (como encontrado);
+    ``check``, a verificação com janelas medidas depois dela (como deixado)."""
     p = proposal
     serial = info.serial if info and info.serial else "não informado (firmware < 0.13)"
     rows = []
@@ -65,9 +67,12 @@ def calibration_report(info: AnalyzerInfo | None, config: AnalyzerConfig, propos
         else:
             delay = angle = "—"
         gain = config.pga[ch] if config.pga else "—"
+        left = _fmt(check.error[ch] * 100 if check and ch in check.error else None, '+.3f', ' %')
+        left_angle = _fmt(check.angle_error.get(ch) if check else None, '+.3f', '°')
         rows.append(f"<tr><td>{CHANNELS[ch]}</td><td>{_fmt(ref if ch in p.scale else None, '.4f', ' ' + unit)}</td>"
                     f"<td>{_fmt(read, '.4f', ' ' + unit)}</td><td>{_fmt(error, '+.3f', ' %')}</td><td>{spread}</td>"
-                    f"<td>{angle}</td><td>{scale}</td><td>{delay}</td><td>{gain}</td></tr>")
+                    f"<td>{angle}</td><td>{scale}</td><td>{delay}</td><td>{gain}</td>"
+                    f"<td>{left}</td><td>{left_angle}</td></tr>")
     sensor_rows = "".join(
         f"<tr><td>{CHANNELS[s.channel]}</td><td>{STATES.get(s.state, escape(s.state))}</td>"
         f"<td>{escape(s.rom) or '—'}</td><td>{escape(s.model) or '—'}</td><td>{escape(s.cert) or '—'}</td>"
@@ -110,10 +115,11 @@ th{{background:#f2f5f8}} footer{{margin-top:28px;font-size:12px;color:#5d6b7c;bo
 </dl>
 <h2>Referências aplicadas</h2><ul>{li(f"<li>{r}</li>" for r in refs)}</ul>
 <h2>Canais: como encontrado e coeficientes</h2>
-<p>Erro = leitura com a calibração anterior ÷ referência − 1. Depois da gravação, a leitura passa a ser a
-referência, dentro da dispersão.</p>
+<p>Como encontrado: leitura com a calibração anterior ÷ referência − 1. Como deixado: o mesmo, com
+{f"{check.windows} janelas medidas depois da gravação" if check else "janelas medidas depois da gravação"
+ " (<b>verificação não feita</b>: a referência foi desligada antes, ou o aparelho não confirmou a gravação)"}.</p>
 <table><tr><th>Canal</th><th>Referência</th><th>Leitura</th><th>Erro</th><th>Dispersão</th><th>Erro de ângulo</th>
-<th>Escala</th><th>Atraso (µs)</th><th>PGA</th></tr>{li(rows)}</table>
+<th>Escala</th><th>Atraso (µs)</th><th>PGA</th><th>Erro depois</th><th>Ângulo depois</th></tr>{li(rows)}</table>
 {sensor_table}
 <h2>Condições</h2><ul>{li(f"<li>{c}</li>" for c in conditions)}</ul>
 <footer>Incerteza da calibração: não declarada. Ela é a do padrão de referência somada à dispersão acima, e o

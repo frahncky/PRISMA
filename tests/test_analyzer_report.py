@@ -52,3 +52,30 @@ def test_pq_info_com_e_sem_serie():
     assert parse_analyzer(base).serial == ""
     with pytest.raises(ValueError):
         parse_analyzer(dict(base, serial="<script>"))
+
+
+def test_verificacao_depois_do_ajuste_mede_escala_e_angulo():
+    import cmath
+    import math
+    from dataclasses import replace
+
+    from prisma.core.analyzer import AnalyzerWindow, verify_calibration
+    shifts = (0, -2 * math.pi / 3, 2 * math.pi / 3)
+
+    def w(seq, flags=0):
+        fund = ([cmath.rect(127.127, a) for a in shifts] + [0j]
+                + [cmath.rect(50.0, a - math.radians(30.2)) for a in shifts] + [0j])
+        return AnalyzerWindow(seq, 0, 3200, 0.2, 12, flags, 60.0, (127.127,) * 3 + (0.0,), (50.0,) * 3 + (0.0,),
+                              (220.0,) * 3, (0.0,) * 3, (0.0,) * 3, (0.0,) * 3, (0.0,) * 3, (0.0,) * 3, 0.0, 0.0,
+                              tuple(fund))
+
+    with pytest.raises(ValueError):
+        verify_calibration([w(k) for k in range(5)], PROPOSAL)
+    check = verify_calibration([w(k) for k in range(10)] + [w(99, flags=8)], PROPOSAL)
+    assert check.windows == 10 and set(check.error) == {0, 4}
+    assert abs(check.error[0] - 0.001) < 1e-9 and abs(check.error[4]) < 1e-12
+    assert abs(check.angle_error[4] - 0.2) < 1e-9 and abs(check.worst_percent() - 0.1) < 1e-9
+    no_angle = verify_calibration([w(k) for k in range(10)], replace(PROPOSAL, phi_ref_deg=None))
+    assert no_angle.angle_error == {}
+    html = calibration_report(INFO, CONFIG, PROPOSAL, "CERT-1", WHEN, check=check)
+    assert "+0.100 %" in html and "+0.200°" in html

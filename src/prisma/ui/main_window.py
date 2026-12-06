@@ -6,6 +6,7 @@ from pathlib import Path
 import json
 import time
 from dataclasses import replace
+from datetime import datetime, timezone
 import sqlite3
 import numpy as np
 import pyqtgraph as pg
@@ -25,7 +26,7 @@ from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIM
 from prisma.core.protocol import CMD_INFO, Sample
 from prisma.core.analyzer import (GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
                                   AnalyzerFrequency, AnalyzerInfo, AnalyzerSelfTest, AnalyzerSensor, AnalyzerWave,
-                                  AnalyzerWindow,
+                                  AnalyzerWindow, MIN_CAL_WINDOWS,
                                   analyzer_measurement, command as analyzer_command, flag_text,
                                   sensor_write_commands)
 from prisma.core.analyzer_diagnostics import AnalyzerDiagnostics
@@ -130,6 +131,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.analyzer_config: AnalyzerConfig | None = None
         self.analyzer_sensors: dict[int, AnalyzerSensor] = {}  # último pq_sensor de cada conector
         self.analyzer_selftest: AnalyzerSelfTest | None = None  # último pq_selftest (rev B)
+        self._cal_check: dict | None = None  # verificação depois do ajuste, à espera de janelas
         self.analyzer_recent: deque[AnalyzerWindow] = deque(maxlen=50)  # ~10 s, para a calibração
         self.analyzer_diag = AnalyzerDiagnostics()
         self._analyzer_time_sent: float | None = None  # relógio do PC no último acerto da hora do aparelho
@@ -748,6 +750,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.analyzer_config = None
         self.analyzer_sensors.clear()
         self.analyzer_recent.clear()
+        self._cal_check = None
         self.analyzer_diag = AnalyzerDiagnostics()
         self.board_info = None
         self.reader.message.connect(self._log)
@@ -948,6 +951,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._set_analyzer_time(item)
         elif isinstance(item, AnalyzerWindow):
             self._on_analyzer_window(item)
+            self._calibration_check(item)
         elif isinstance(item, AnalyzerAggregate):
             if item.level == "150c":
                 self.analyzer_harmonics = item.harmonic_percent(0)
@@ -963,6 +967,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self.analyzer_frequency = item
         elif isinstance(item, AnalyzerConfig):
             self.analyzer_config = item
+            self._calibration_check(item)
             self.analyzer_diag.update_config(item, time.time() * 1000)
         elif isinstance(item, AnalyzerAck):
             if not item.ok:
@@ -1030,14 +1035,50 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._log(f"Calibração enviada ao aparelho: {len(dialog.proposal.commands())} canal(is), "
                   f"{dialog.proposal.windows} janelas.")
         from prisma.core.analyzer_report import default_dir, write_calibration_report
+        report = dict(info=self.analyzer_info, config=self.analyzer_config, proposal=dialog.proposal,
+                      cal_id=dialog.identification(), when=datetime.now(timezone.utc),
+                      sensors=dict(self.analyzer_sensors), selftest=self.analyzer_selftest)
         try:
-            path = write_calibration_report(default_dir(), self.analyzer_info, self.analyzer_config,
-                                            dialog.proposal, dialog.identification(),
-                                            sensors=dict(self.analyzer_sensors), selftest=self.analyzer_selftest)
-            self._log(f"Relatório de calibração: {path}")
+            path = write_calibration_report(default_dir(), **report)
         except OSError as exc:
             self._log(f"Relatório de calibração não gravado: {exc}")
+            return True
+        self._log(f"Relatório de calibração: {path}. Mantenha a referência ligada: o app confere o ajuste "
+                  f"com as próximas janelas.")
+        self._cal_check = dict(report=report, base=default_dir(), armed=False, skip=self.CAL_CHECK_SKIP, windows=[])
         return True
+
+    CAL_CHECK_SKIP = 2  # janelas descartadas depois da confirmação: podem ter começado com a calibração antiga
+
+    def _calibration_check(self, item) -> None:
+        """Como deixado: depois que o aparelho confirma a gravação, mede o erro que sobrou e completa o relatório."""
+        from prisma.core.analyzer import verify_calibration
+        from prisma.core.analyzer_report import write_calibration_report
+        pending = self._cal_check
+        if pending is None:
+            return
+        if isinstance(item, AnalyzerConfig):
+            pending["armed"] = item.saved and item.cal_id == pending["report"]["cal_id"]
+            pending["windows"].clear()
+            return
+        if not pending["armed"]:
+            return
+        if pending["skip"] > 0:
+            pending["skip"] -= 1
+            return
+        if item.flags == 0:
+            pending["windows"].append(item)
+        if len(pending["windows"]) < MIN_CAL_WINDOWS:
+            return
+        self._cal_check = None
+        check = verify_calibration(pending["windows"], pending["report"]["proposal"])
+        try:
+            path = write_calibration_report(pending["base"], check=check, **pending["report"])
+        except OSError as exc:
+            self._log(f"Verificação do ajuste não gravada no relatório: {exc}")
+            return
+        self._log(f"Verificação do ajuste ({check.windows} janelas): maior erro {check.worst_percent():.3f} %. "
+                  f"Relatório atualizado: {path}")
 
     def _on_status(self, status) -> None:
         self._on_hardware_status(status)

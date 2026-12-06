@@ -565,6 +565,43 @@ def propose_calibration(windows: list[AnalyzerWindow], config: AnalyzerConfig, v
     return CalibrationProposal(len(good), f, scale, delay, spread, reading, angle_error, v_ref, i_ref, phi_ref_deg)
 
 
+@dataclass(frozen=True)
+class CalibrationCheck:
+    """Verificação depois do ajuste ("como deixado"), com as mesmas referências da proposta."""
+    windows: int
+    reading: dict[int, float]      # média lida, V ou A
+    error: dict[int, float]        # leitura ÷ referência − 1 (fração)
+    angle_error: dict[int, float]  # canal de corrente: ângulo lido − referência (°)
+
+    def worst_percent(self) -> float:
+        return max((abs(e) * 100 for e in self.error.values()), default=0.0)
+
+
+def verify_calibration(windows: list[AnalyzerWindow], proposal: CalibrationProposal) -> CalibrationCheck:
+    """Erro que sobra, nos canais que a proposta ajustou, com janelas medidas depois da gravação."""
+    good = [w for w in windows if w.flags == 0]
+    if len(good) < MIN_CAL_WINDOWS:
+        raise ValueError(f"São precisas {MIN_CAL_WINDOWS} janelas sem marcas; há {len(good)}.")
+    reading: dict[int, float] = {}
+    error: dict[int, float] = {}
+    for ch in proposal.scale:
+        ref = proposal.v_ref if ch < 4 else proposal.i_ref
+        if not ref:
+            continue
+        values = [(w.v if ch < 4 else w.i)[ch % 4] for w in good]
+        reading[ch] = float(np.mean(values))
+        error[ch] = reading[ch] / ref - 1
+    angle: dict[int, float] = {}
+    if proposal.phi_ref_deg is not None:
+        for ch in proposal.delay_us:
+            k = ch - 4
+            angles = [-math.degrees(cmath.phase(w.fund[ch] / w.fund[k])) for w in good
+                      if abs(w.fund[k]) > 0 and abs(w.fund[ch]) > 0]
+            if angles:
+                angle[ch] = (float(np.mean(angles)) - proposal.phi_ref_deg + 180) % 360 - 180
+    return CalibrationCheck(len(good), reading, error, angle)
+
+
 def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] | None = None) -> Measurement:
     """A janela do aparelho no formato das telas do app (fasores em valor de pico, como em ``analyze``)."""
     root2 = math.sqrt(2)

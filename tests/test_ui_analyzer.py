@@ -2,6 +2,8 @@
 import cmath
 import math
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -186,6 +188,18 @@ def test_assistente_manda_set_e_save_pela_usb(window, tmp_path, monkeypatch):
     assert reader.sent[3] == command("save", id="CERT-1")
     report = next((tmp_path / "cal").rglob("*_CERT-1.html"))   # sem pq_info: pasta "sem-serie"
     assert report.parent.name == "sem-serie" and "+0.200 %" in report.read_text(encoding="utf-8")
+    assert "verificação não feita" in report.read_text(encoding="utf-8")
+    # Como deixado: só conta depois que o aparelho confirma a gravação, e descarta as 2 primeiras janelas.
+    for k in range(12):
+        window._on_analyzer(scaled_window(20 + k, gain_v=1.002))     # antes da confirmação: ignoradas
+    window._on_analyzer(replace(CONFIG, cal_id="CERT-1"))
+    for k in range(2):
+        window._on_analyzer(scaled_window(40 + k, gain_v=1.002))     # podem ter começado com a calibração antiga
+    for k in range(10):
+        window._on_analyzer(scaled_window(50 + k, gain_v=1.0005))
+    html = report.read_text(encoding="utf-8")
+    assert "+0.050 %" in html and "10 janelas medidas depois" in html and "verificação não feita" not in html
+    assert "maior erro 0.050 %" in window.console.toPlainText() and window._cal_check is None
     reader.port = "192.168.0.20:3333"
     from PySide6.QtWidgets import QMessageBox
     shown = []
