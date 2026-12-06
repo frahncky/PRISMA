@@ -109,6 +109,17 @@ A calibração fica na flash do ESP32-S3 (NVS, espaço `analyzer`, chave `cal`):
 - `save` grava, lê de volta e confere. A gravação na flash pode atrasar a aquisição por alguns ms, e a janela afetada sai marcada.
 - No app: **Aquisição → Calibrar o PRISMA ANALYZER…** Com uma referência aplicada nas três fases, o assistente calcula as escalas novas (e o atraso das correntes, se o ângulo for dado) a partir das últimas janelas sem marcas e manda `set` + `save`.
 
+### Calibração v3 (firmware 0.7)
+
+A calibração gravada passou à versão 3 (`cal::kVersion`). Uma v2 gravada pelo firmware 0.4–0.6 é convertida na partida (`cal::load`) sem perder nada; ela só vira v3 na flash no próximo `save`.
+
+- **Corrente pelo sensor** (`{"cmd":"set","ch":C,"from_sensor":1}`): a escala aplicada é `sensor::channel(registro, f_nominal, ganho da entrada)`, e o atraso é o do sensor somado ao da entrada. O tipo (TC ou Rogowski) vem do sensor. A calibração do aparelho mede só a entrada: o assistente do app ajusta `scale` (≈ 1 V/V) e `delay_us` como em qualquer canal, porque a escala aplicada é proporcional a eles. Trocar por outro sensor calibrado não pede recalibração do aparelho.
+- **Sem o sensor:** o canal mede 0 e sai em `sensor_missing`. Na partida isso dura até a varredura confirmar os sensores (≈ 4 s).
+- **Corrente pelo sistema** (como na v2): o `save` grava a ROM do sensor de cada conector, e outro sensor no lugar sai em `sensor_changed`.
+- **Temperatura:** com `div_tc` e as duas temperaturas (a da gravação e a de agora, pelo NTC do lado da tensão), a escala das tensões é multiplicada por `1 + div_tc·10⁻⁶·(T − t_cal)`. Hoje não há leitura de NTC (vem com o quadro de 10 palavras da rev B), então nada é corrigido.
+- **Referência:** `r_cal` é gravado e não é aplicado, como manda o REV_B.md: primeiro registrar, depois corrigir.
+- **Falta:** a correção de razão por corrente dos pontos da EEPROM (`sensor::ratioCorrection`): depende da corrente medida, então exige um ganho por janela no núcleo.
+
 ## Faixa de medição (ganho do PGA)
 
 O ganho de cada canal faz parte da calibração gravada e muda com `{"cmd":"set","ch":C,"pga":G}`, só pela USB. No app: **Aquisição → Faixa das correntes do PRISMA ANALYZER…**, que mostra o fundo de escala de cada ganho com o sensor atual.
@@ -142,7 +153,7 @@ Com `ANALYZER_SENSOR_ID=1`, o laço lê um conector a cada 500 ms pelo DS2484 (m
 - **Leitura:** reset com pulso de presença → Read ROM (CRC-8, família 0x2D do DS28E07) → Read Memory dos 128 bytes → `sensor::parse` (CRC-32 e limites). O mesmo sensor (mesma ROM) não tem a memória relida: ~10 ms por conector em vez de ~100 ms.
 - **Troca de sensor:** um sensor novo só vale depois de duas leituras seguidas iguais (plugue mal encaixado); a saída, o curto e a falha do barramento valem na hora. Cada mudança sai numa linha `pq_sensor` ([protocolo](../../docs/analyzer/protocolo.md#pq_sensor-identificação-do-sensor-de-corrente-placa-rev-b)).
 - **Gravação:** `sensor::Link::write` grava o registro de 8 em 8 bytes (Write Scratchpad com CRC-16 → Read Scratchpad conferido → Copy Scratchpad com autorização e espera de tPROG) e relê a memória toda. Recusa um registro que não passaria em `parse` e, se a ROM for dada, outro sensor no conector. Ainda não há comando USB que a use.
-- **Falta:** aplicar os coeficientes do sensor à escala do canal (calibração v3) e conferir em bancada os valores marcados **[conferir]** em `sensor_link.h` (família e tPROG do DS28E07).
+- **Falta:** conferir em bancada os valores marcados **[conferir]** em `sensor_link.h` (família e tPROG do DS28E07). Os coeficientes entram na escala pela calibração v3 (abaixo).
 
 O driver não depende do Arduino (interface `sensor::I2c`) e é testado no PC contra um DS2484/PCA9536/TMUX1108/DS28E07 simulados em nível de byte (`acq_check link`).
 

@@ -26,6 +26,7 @@ Settings defaults(float fNominal, float uDin, uint8_t wiring, float vScale, floa
     s.ch[c].delayUs = v ? 0 : iDelayUs;
     s.pga[c] = s.calPga[c] = v ? pgaV : pgaI;
   }
+  s.tCal[0] = s.tCal[1] = NAN;
   return s;
 }
 
@@ -39,6 +40,13 @@ const char *check(const Settings &s) {
     if (!std::isfinite(k.offset) || fabsf(k.offset) > 0.12f) return "offset fora de +-0.12 V";
     if (!std::isfinite(k.delayUs) || fabsf(k.delayUs) > 2000) return "delay_us fora de +-2000";
     if (!validGain(s.pga[c]) || !validGain(s.calPga[c])) return "pga deve ser 1, 2, 4 ... 128";
+    if (fromSensor(s, c) && !(k.scale >= 0.5f && k.scale <= 4)) return "ganho da entrada fora de 0.5..4 V/V";
+  }
+  if (s.fromSensor & 0xF0) return "from_sensor so nas correntes";
+  if (!std::isfinite(s.divTcPpm) || fabsf(s.divTcPpm) > 200) return "div_tc fora de +-200 ppm/C";
+  for (int k = 0; k < 2; ++k) {
+    if (!std::isnan(s.tCal[k]) && !(s.tCal[k] >= -40 && s.tCal[k] <= 125)) return "t_cal fora de -40..125 C";
+    if (!std::isfinite(s.rCal[k]) || !(s.rCal[k] >= 0 && s.rCal[k] <= 1.2f)) return "r_cal fora de 0..1.2 V";
   }
   bool ended = false;
   for (size_t i = 0; i < kIdLen; ++i) {
@@ -83,7 +91,17 @@ void setRogowski(Settings &s, unsigned ch, bool on) {
   s.sensor = on ? (uint8_t)(s.sensor | bit) : (uint8_t)(s.sensor & ~bit);
 }
 
-bool sensorsMatch(const Settings &s) { return (s.sensor & 0x0F) == (s.sensor >> 4); }
+bool sensorsMatch(const Settings &s) { return ((s.sensor ^ (s.sensor >> 4)) & 0x0F & ~s.fromSensor) == 0; }
+
+bool fromSensor(const Settings &s, unsigned ch) {
+  return ch >= pq::I1 && ch < pq::kCh && (s.fromSensor >> (ch - pq::I1)) & 1;
+}
+
+void setFromSensor(Settings &s, unsigned ch, bool on) {
+  if (ch < pq::I1 || ch >= pq::kCh) return;
+  const uint8_t bit = (uint8_t)(1u << (ch - pq::I1));
+  s.fromSensor = on ? (uint8_t)(s.fromSensor | bit) : (uint8_t)(s.fromSensor & ~bit);
+}
 
 bool gainsMatch(const Settings &s) {
   for (unsigned c = 0; c < pq::kCh; ++c)
@@ -91,8 +109,8 @@ bool gainsMatch(const Settings &s) {
   return true;
 }
 
-float rangeRms(const Settings &s, unsigned ch) {
-  return 1.2f / (float)s.pga[ch] / 1.41421356f * s.ch[ch].scale;
+float rangeRms(const Settings &s, unsigned ch, const pq::Config *cfg) {
+  return 1.2f / (float)s.pga[ch] / 1.41421356f * (cfg ? cfg->cal[ch].scale : s.ch[ch].scale);
 }
 
 void setId(Settings &s, const char *id) {
@@ -104,12 +122,84 @@ pq::Wiring wiringOf(uint8_t wiring) {
   return wiring == 1 ? pq::Wiring::OnePhase : wiring == 3 ? pq::Wiring::ThreePhase3W : pq::Wiring::ThreePhase4W;
 }
 
-void apply(const Settings &s, pq::Config &cfg) {
+bool load(const void *data, size_t len, Settings &out) {
+  if (len == sizeof(Settings)) {
+    Settings s;
+    memcpy(static_cast<void *>(&s), data, sizeof s);
+    if (!intact(s)) return false;
+    out = s;
+    return true;
+  }
+  if (len != sizeof(v2::Settings)) return false;
+  v2::Settings old;
+  memcpy(static_cast<void *>(&old), data, sizeof old);
+  if (old.version != 2 || old.crc != crc32(&old, offsetof(v2::Settings, crc))) return false;
+  Settings s;
+  memset(static_cast<void *>(&s), 0, sizeof s);
+  s.wiring = old.wiring;
+  s.sensor = old.sensor;
+  s.fNominal = old.fNominal;
+  s.uDin = old.uDin;
+  memcpy(s.ch, old.ch, sizeof s.ch);
+  memcpy(s.pga, old.pga, sizeof s.pga);
+  memcpy(s.calPga, old.calPga, sizeof s.calPga);
+  s.whenMs = old.whenMs;
+  memcpy(s.id, old.id, sizeof s.id);
+  s.tCal[0] = s.tCal[1] = NAN;  // a v2 não media temperatura nem ROM
+  seal(s);
+  if (!intact(s)) return false;
+  out = s;
+  return true;
+}
+
+void stamp(Settings &s, const Live &live) {
+  // A escala das tensões em uso inclui a correção térmica (apply): ela passa para a
+  // escala gravada, que vale de agora em diante na temperatura nova.
+  if (s.divTcPpm != 0 && std::isfinite(live.temp[0]) && std::isfinite(s.tCal[0])) {
+    const float k = 1 + s.divTcPpm * 1e-6f * (live.temp[0] - s.tCal[0]);
+    for (unsigned c = pq::V1; c < pq::I1; ++c) s.ch[c].scale *= k;
+  }
+  for (unsigned k = 0; k < kPorts; ++k)
+    s.calRom[k] = live.ports && live.ports[k].state == sensor::State::Identified ? live.ports[k].rom : 0;
+  for (int k = 0; k < 2; ++k) {
+    s.tCal[k] = std::isfinite(live.temp[k]) && live.temp[k] >= -40 && live.temp[k] <= 125 ? live.temp[k] : NAN;
+    s.rCal[k] = std::isfinite(live.ref[k]) && live.ref[k] > 0 && live.ref[k] <= 1.2f ? live.ref[k] : 0;
+  }
+}
+
+Effect apply(const Settings &s, const Live &live, pq::Config &cfg) {
+  Effect fx;
   cfg.fNominal = s.fNominal;
   cfg.uDin = s.uDin;
   cfg.wiring = wiringOf(s.wiring);
   memcpy(cfg.cal, s.ch, sizeof cfg.cal);
-  cfg.integrate = (uint8_t)((s.sensor & 0x0F) << pq::I1);
+  uint8_t integrate = (uint8_t)(s.sensor & 0x0F & ~s.fromSensor);
+  // Tensões: coeficiente térmico do divisor, se houver as duas temperaturas.
+  if (s.divTcPpm != 0 && std::isfinite(live.temp[0]) && std::isfinite(s.tCal[0])) {
+    const float k = 1 + s.divTcPpm * 1e-6f * (live.temp[0] - s.tCal[0]);
+    for (unsigned c = pq::V1; c < pq::I1; ++c) cfg.cal[c].scale *= k;
+  }
+  for (unsigned k = 0; k < kPorts; ++k) {
+    const unsigned c = pq::I1 + k;
+    const uint8_t bit = (uint8_t)(1u << k);
+    const sensor::Port *port = live.ports ? &live.ports[k] : nullptr;
+    const bool identified = port && port->state == sensor::State::Identified;
+    if (s.fromSensor & bit) {
+      if (!identified) {
+        fx.missing |= (uint8_t)(1u << c);
+        cfg.cal[c].scale = 0;  // sem os coeficientes do sensor não há medida
+        continue;
+      }
+      const sensor::Channel sc = sensor::channel(port->record, s.fNominal, s.ch[c].scale);
+      cfg.cal[c].scale = sc.scale;
+      cfg.cal[c].delayUs = s.ch[c].delayUs + sc.delayUs;
+      if (sc.rogowski) integrate |= bit;
+    } else if (live.ports && s.calRom[k] && (!identified || port->rom != s.calRom[k])) {
+      fx.changed |= (uint8_t)(1u << c);
+    }
+  }
+  cfg.integrate = (uint8_t)(integrate << pq::I1);
+  return fx;
 }
 
 }  // namespace cal

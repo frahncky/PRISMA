@@ -105,7 +105,7 @@ A decisão fica com o usuário: só volto a perguntar quando a declaração de i
 ## Falta
 
 - [ ] Procedimento escrito, com a planilha de incerteza, para a rota escolhida.
-- [ ] Calibração v3 no firmware (rev B): `r_cal`, temperatura e ROM dos sensores ([REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md#impacto-no-firmware)).
+- [x] Calibração v3 no firmware 0.7: corrente pelos coeficientes do sensor (a calibração do aparelho mede só a entrada), ROM dos sensores, `t_cal`, `r_cal` e coeficiente térmico do divisor; v2 convertida na partida. **Falta:** a correção por corrente dos pontos da EEPROM e a leitura dos canais 4–7 (rev B).
 - [ ] Ferramenta para gravar o registro do sensor na EEPROM a partir do certificado.
   - **Pronto:** o formato e a codificação (`prisma.core.sensor_record`), com testes cruzados com o firmware.
   - **Pronto:** a gravação 1-Wire no driver do aparelho (`sensor::Link::write`, com conferência).

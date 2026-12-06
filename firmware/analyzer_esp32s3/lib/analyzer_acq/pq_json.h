@@ -21,6 +21,9 @@
 // Só pela USB (mudam o aparelho; pela rede o firmware responde pq_ack com erro):
 //   {"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D,"pga":G}   canal C (0..7), qualquer subconjunto
 //   {"cmd":"set","ch":C,"rogowski":1}  corrente C (4..7) vem de bobina de Rogowski (0 = TC)
+//   {"cmd":"set","ch":C,"from_sensor":1}  corrente C pela EEPROM do sensor (scale = ganho da entrada)
+//   {"cmd":"set","ch":C,"from_sensor":0,"scale":S}  volta à escala do sistema (exige scale)
+//   {"cmd":"set","div_tc":K}           coeficiente térmico do divisor de tensão (ppm/°C)
 //   {"cmd":"set","f_nominal":F,"udin":U,"wiring":"4w"}      configuração de medição
 //   {"cmd":"save","id":"CERT-123"}     grava na flash (vale na próxima partida)
 //   {"cmd":"defaults"}                 volta aos valores nominais (sem gravar)
@@ -56,8 +59,10 @@ size_t window(const pq::Window &w, float fs, char *out, size_t capacity, double 
 size_t aggregate(const pq::Aggregate &a, char *out, size_t capacity, double utcMs = -1);
 size_t event(const pq::Event &e, float fs, char *out, size_t capacity, double utcMs = -1);
 size_t frequency(const pq::Frequency &f, char *out, size_t capacity, double utcMs = -1);
-// saved: os valores em uso são os gravados na flash.
-size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity);
+// saved: os valores em uso são os gravados na flash. applied/fx: a calibração aplicada
+// (cal::apply) para o fundo de escala e os canais com problema; nullptr = só s.
+size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity, const pq::Config *applied = nullptr,
+              cal::Effect fx = {});
 size_t ack(const char *cmd, const char *error, char *out, size_t capacity);  // error nullptr = ok
 // Estado do conector port (0..3) de I1, I2, I3, IN.
 size_t sensorPort(unsigned port, const sensor::Port &p, char *out, size_t capacity);
@@ -74,6 +79,8 @@ struct Command {
   uint8_t wiring = 0;                                                         // 0 = não veio
   uint8_t pga = 0;                                                            // 0 = não veio
   int8_t rogowski = -1;                                                       // -1 = não veio
+  int8_t fromSensor = -1;                                                     // -1 = não veio
+  float divTc = NAN;                                                          // NAN = não veio
   char id[cal::kIdLen] = {};
   int64_t unixMs = -1;
 };

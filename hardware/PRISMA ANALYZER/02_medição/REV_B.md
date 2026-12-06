@@ -188,7 +188,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
    - dois hosts SPI com transação simultânea;
    - canais 4–7 de cada ADC num bloco de diagnóstico, fora do anel principal.
 2. ~~Novo `sensor_id`: varredura 1-Wire na partida e a cada 2 s, leitura e validação do registro, evento quando o sensor é trocado.~~ Feito no firmware 0.6 (`sensor_link`, linha `pq_sensor`); falta a bancada.
-3. Calibração v3:
+3. Calibração v3 (feita no firmware 0.7, menos a correção por corrente e a leitura dos canais 4–7; ver o [README do firmware](../../../firmware/analyzer_esp32s3/README.md#calibração-v3-firmware-07)):
    - `r_cal` de cada referência;
    - temperatura da calibração;
    - coeficiente térmico do divisor;

@@ -24,6 +24,10 @@
 //       conector) e passa o driver sensor_link por varredura, troca de sensor,
 //       gravação do registro HEX, curto, falhas e memória protegida. Imprime as
 //       linhas pq_sensor depois da gravação e "ok link".
+//   acq_check calv3 HEX
+//       calibração v3: conversão da v2, canal de corrente pelo sensor (registro HEX
+//       em I2), sensor ausente ou trocado, correção térmica do divisor. Imprime o
+//       pq_config final e "ok calv3 <bytes>".
 //   acq_check cal LINHA...
 //       aplica cada comando à calibração como o firmware (set, save, defaults,
 //       config) e imprime as linhas pq_ack e pq_config; save fecha o CRC e confere.
@@ -33,6 +37,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <cmath>
 #include <deque>
 #include <map>
 #include <string>
@@ -714,8 +719,142 @@ int link(int argc, char **argv) {
   return 0;
 }
 
+// acq_check calv3 HEX: calibração v3 com o sensor do registro HEX (Rogowski do app) em I2.
+int calV3(int argc, char **argv) {
+  using sensor::State;
+  uint8_t raw[sensor::kSize];
+  const char *hex = argc > 2 ? argv[2] : "";
+  if (strlen(hex) != 2 * sensor::kSize) return fprintf(stderr, "registro: 256 digitos hex\n"), 2;
+  for (size_t i = 0; i < sensor::kSize; ++i) {
+    unsigned v;
+    sscanf(hex + 2 * i, "%2x", &v);
+    raw[i] = (uint8_t)v;
+  }
+  const auto near = [](double a, double b, double rel) { return fabs(a - b) <= rel * fabs(b); };
+
+  // 1. A v2 gravada pelo firmware 0.4–0.6 é convertida sem perder nada.
+  cal::v2::Settings old;
+  memset(static_cast<void *>(&old), 0, sizeof old);
+  old.version = 2;
+  old.wiring = 4;
+  old.sensor = 0x22;  // I2 Rogowski, medida assim
+  old.fNominal = 60;
+  old.uDin = 127;
+  for (unsigned c = 0; c < pq::kCh; ++c) {
+    old.ch[c] = {c < pq::I1 ? 951.5f + c : 150.0f + c, 0.001f * c, 0.5f * c};
+    old.pga[c] = old.calPga[c] = c == pq::I2 ? 16 : 1;
+  }
+  old.whenMs = 1733300000000LL;
+  strcpy(old.id, "CERT-V2");
+  old.crc = cal::crc32(&old, offsetof(cal::v2::Settings, crc));
+  cal::Settings s;
+  expect(cal::load(&old, sizeof old, s), "v2 convertida");
+  expect(s.version == 3 && cal::intact(s), "v3 selada");
+  expect(memcmp(s.ch, old.ch, sizeof s.ch) == 0 && s.sensor == 0x22 && s.pga[pq::I2] == 16 &&
+             s.whenMs == old.whenMs && strcmp(s.id, "CERT-V2") == 0,
+         "valores da v2 mantidos");
+  expect(s.fromSensor == 0 && std::isnan(s.tCal[0]) && s.calRom[1] == 0 && s.divTcPpm == 0, "campos novos vazios");
+  old.crc ^= 1;
+  cal::Settings untouched = s;
+  expect(!cal::load(&old, sizeof old, untouched) && memcmp(&untouched, &s, sizeof s) == 0, "v2 com CRC errado");
+  expect(!cal::load(&s, sizeof s - 4, untouched), "tamanho desconhecido");
+  cal::Settings back;
+  expect(cal::load(&s, sizeof s, back) && memcmp(&back, &s, sizeof s) == 0, "v3 relida");
+
+  // 2. Sensores no lugar: I2 com o registro; I1 com um TC sem registro válido.
+  sensor::Port ports[sensor::kPorts];
+  ports[1].state = State::Identified;
+  ports[1].rom = 0x5A0000000000102DULL;
+  expect(sensor::parse(raw, ports[1].record) == nullptr, "registro");
+  ports[0].state = State::Invalid;
+  ports[0].rom = 0x110000000000202DULL;
+  cal::Live live;
+  live.ports = ports;
+
+  // I2 pelo sensor: escala = constante da bobina × ganho da entrada; atraso somado.
+  cal::Settings t = cal::defaults(50, 230, 4, 951.5f, 148.148f, 0);
+  pqjson::Command cmd;
+  expect(pqjson::parseCommand("{\"cmd\":\"set\",\"ch\":5,\"from_sensor\":1}", cmd) &&
+             pqjson::applySet(cmd, t) == nullptr,
+         "from_sensor 1");
+  expect(t.ch[pq::I2].scale == 1 && t.ch[pq::I2].delayUs == 0, "escala vira ganho da entrada");
+  expect(pqjson::parseCommand("{\"cmd\":\"set\",\"ch\":5,\"scale\":1.009,\"delay_us\":2}", cmd) &&
+             pqjson::applySet(cmd, t) == nullptr,
+         "ganho da entrada calibrado");
+  pq::Config cfg;
+  cal::Effect fx = cal::apply(t, live, cfg);
+  const sensor::Channel sc = sensor::channel(ports[1].record, 50, 1.009f);
+  expect(near(cfg.cal[pq::I2].scale, sc.scale, 1e-6) && near(sc.scale, 1.009 / (ports[1].record.ratio * 50), 1e-6),
+         "escala pelo sensor");
+  expect(near(cfg.cal[pq::I2].delayUs, 2 + ports[1].record.delayUs, 1e-6), "atraso somado");
+  expect(cfg.integrate == (1u << pq::I2), "Rogowski pela EEPROM integra");
+  expect(fx.missing == 0 && fx.changed == 0, "sem problema");
+  expect(cal::sensorsMatch(t), "tipo do canal pelo sensor não conta");
+  expect(pqjson::parseCommand("{\"cmd\":\"set\",\"ch\":5,\"rogowski\":0}", cmd) &&
+             strcmp(pqjson::applySet(cmd, t), "tipo de sensor vem da EEPROM") == 0,
+         "rogowski recusado no canal pelo sensor");
+  expect(pqjson::parseCommand("{\"cmd\":\"set\",\"ch\":5,\"scale\":148}", cmd) &&
+             strcmp(pqjson::applySet(cmd, t), "ganho da entrada fora de 0.5..4 V/V") == 0,
+         "escala em A/V recusada no canal pelo sensor");
+
+  // Sem o sensor: o canal mede 0 e é acusado.
+  ports[1].state = State::Empty;
+  fx = cal::apply(t, live, cfg);
+  expect(fx.missing == (1u << pq::I2) && cfg.cal[pq::I2].scale == 0 && cfg.integrate == 0, "sensor ausente");
+  ports[1].state = State::Identified;
+
+  // I1 pelo sistema, gravada com um sensor: outro no lugar é acusado.
+  cal::stamp(t, live);
+  expect(t.calRom[0] == 0 && t.calRom[1] == ports[1].rom, "ROM na gravação (só identificados)");
+  t.calRom[0] = 0x770000000000302DULL;  // calibrada com outro sensor em I1
+  fx = cal::apply(t, live, cfg);
+  expect(fx.changed == (1u << pq::I1) && near(cfg.cal[pq::I1].scale, 148.148, 1e-6), "sensor trocado em I1");
+  expect(cal::apply(t, cal::Live{}, cfg).changed == 0, "sem identificação na placa: nada a comparar");
+
+  // Temperatura: coeficiente do divisor nas tensões.
+  expect(pqjson::parseCommand("{\"cmd\":\"set\",\"div_tc\":-35}", cmd) && pqjson::applySet(cmd, t) == nullptr,
+         "div_tc");
+  live.temp[0] = 45;
+  cal::stamp(t, live);  // gravada a 45 °C?
+  expect(t.tCal[0] == 45 && std::isnan(t.tCal[1]), "temperatura na gravação");
+  expect(t.calRom[0] == 0, "stamp regrava as ROMs");
+  t.tCal[0] = 25;
+  t.calRom[0] = 0x770000000000302DULL;
+  cal::apply(t, live, cfg);
+  expect(near(cfg.cal[pq::V1].scale, 951.5 * (1 - 35e-6 * 20), 1e-7) && near(cfg.cal[pq::I1].scale, 148.148, 1e-7),
+         "correção térmica só nas tensões");
+  // Gravar a 45 °C não muda o que se mede: o fator vai para a escala.
+  const float before = cfg.cal[pq::V1].scale;
+  cal::Settings u = t;
+  cal::stamp(u, live);
+  cal::apply(u, live, cfg);
+  expect(near(cfg.cal[pq::V1].scale, before, 1e-7) && u.tCal[0] == 45, "gravar em outra temperatura");
+  live.temp[0] = NAN;
+  cal::apply(t, live, cfg);
+  expect(cfg.cal[pq::V1].scale == 951.5f, "sem temperatura, sem correção");
+
+  // Volta ao sistema: exige a escala.
+  expect(pqjson::parseCommand("{\"cmd\":\"set\",\"ch\":5,\"from_sensor\":0}", cmd) &&
+             strcmp(pqjson::applySet(cmd, t), "from_sensor 0 exige scale") == 0,
+         "from_sensor 0 sem scale");
+  cal::seal(t);
+  expect(cal::intact(t), "v3 com campos novos selada");
+
+  // pq_config com a calibração aplicada.
+  ports[1].state = State::Empty;
+  fx = cal::apply(t, live, cfg);
+  static char line[2048];
+  const size_t n = pqjson::config(t, true, line, sizeof line, &cfg, fx);
+  expect(n > 0, "pq_config cabe");
+  if (failures) return 1;
+  fwrite(line, 1, n, stdout);
+  printf("ok calv3 %zu\n", n);
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc >= 2 && strcmp(argv[1], "link") == 0) return link(argc, argv);
+  if (argc >= 2 && strcmp(argv[1], "calv3") == 0) return calV3(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "sensor") == 0) return sensorRecord(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "cal") == 0) return calibration(argc, argv);
   if (argc >= 2 && strcmp(argv[1], "unit") == 0) return unit();

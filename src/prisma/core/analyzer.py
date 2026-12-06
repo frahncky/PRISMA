@@ -163,10 +163,27 @@ class AnalyzerConfig:
     range: tuple[float, ...] = ()   # fundo de escala em RMS de seno (V ou A), com o ganho em uso
     rogowski: tuple[bool, ...] = ()      # canal vem de bobina de Rogowski (firmware ≥ 0.5)
     cal_rogowski: tuple[bool, ...] = ()  # era bobina quando a escala foi medida
+    # Calibração v3 (firmware ≥ 0.7)
+    from_sensor: tuple[bool, ...] = ()   # corrente pela EEPROM do sensor (scale = ganho da entrada, V/V)
+    missing: tuple[bool, ...] = ()       # pelo sensor, sem sensor identificado: o canal mede 0
+    changed: tuple[bool, ...] = ()       # pelo sistema, com outro sensor no lugar do da calibração
+    cal_rom: tuple[str, ...] = ()        # ROM do sensor de cada conector na gravação ("" = nenhum)
+    div_tc: float = 0.0                  # coeficiente térmico do divisor (ppm/°C)
+    t_cal: tuple[float | None, ...] = ()  # °C (tensão, corrente) na gravação; None = sem medida
+    r_cal: tuple[float, ...] = ()        # referência lida na gravação (V no pino); 0 = sem medida
 
     def sensor_mismatch(self) -> list[int]:
-        """Canais cuja escala foi medida com outro tipo de sensor (TC × Rogowski)."""
-        return [c for c, (r, k) in enumerate(zip(self.rogowski, self.cal_rogowski)) if r != k]
+        """Canais cuja escala foi medida com outro tipo de sensor (TC × Rogowski).
+
+        Canais pelo sensor ficam de fora: o tipo vem da EEPROM."""
+        return [c for c, (r, k) in enumerate(zip(self.rogowski, self.cal_rogowski))
+                if r != k and not (self.from_sensor and self.from_sensor[c])]
+
+    def sensor_missing(self) -> list[int]:
+        return [c for c, x in enumerate(self.missing) if x]
+
+    def sensor_changed(self) -> list[int]:
+        return [c for c, x in enumerate(self.changed) if x]
 
     def gain_mismatch(self) -> list[int]:
         """Canais cuja escala foi medida em outro ganho: precisam de nova calibração."""
@@ -273,6 +290,22 @@ def _flags(payload: dict, key: str) -> tuple[bool, ...]:
     return tuple(bool(x) for x in value)
 
 
+def _roms(payload: dict) -> tuple[str, ...]:
+    value = payload.get("cal_rom", [])
+    if (not isinstance(value, list) or len(value) not in (0, 4)
+            or any(not isinstance(x, str) or (x and (len(x) != 16 or any(c not in "0123456789ABCDEF" for c in x)))
+                   for x in value)):
+        raise ValueError("pq: 'cal_rom' deve ter 4 ROMs de 16 dígitos hex (ou vazias)")
+    return tuple(value)
+
+
+def _temps(payload: dict) -> tuple[float | None, ...]:
+    value = payload.get("t_cal", [])
+    if not isinstance(value, list) or len(value) not in (0, 2):
+        raise ValueError("pq: 't_cal' deve ter 2 valores")
+    return tuple(None if x is None else _num({"t": x}, "t") for x in value)
+
+
 def _common(payload: dict) -> dict:
     return {"v": _vec(payload, "v", 4), "i": _vec(payload, "i", 4), "vll": _vec(payload, "vll", 3),
             "thd_v": _vec(payload, "thd_v", 3), "thd_i": _vec(payload, "thd_i", 3), "p": _vec(payload, "p", 3),
@@ -346,7 +379,11 @@ def parse_analyzer(payload: dict):
                               _vec(payload, "scale", 8), _vec(payload, "offset", 8), _vec(payload, "delay_us", 8),
                               _gains(payload, "pga"), _gains(payload, "cal_pga"),
                               _vec(payload, "range", 8) if "range" in payload else (),
-                              _flags(payload, "rogowski"), _flags(payload, "cal_rogowski"))
+                              _flags(payload, "rogowski"), _flags(payload, "cal_rogowski"),
+                              _flags(payload, "from_sensor"), _flags(payload, "sensor_missing"),
+                              _flags(payload, "sensor_changed"), _roms(payload),
+                              _num(payload, "div_tc") if "div_tc" in payload else 0.0,
+                              _temps(payload), _vec(payload, "r_cal", 2) if "r_cal" in payload else ())
     if kind == "pq_ack":
         return AnalyzerAck(_text(payload, "cmd", 16), bool(_int(payload, "ok", 0, 1)), _text(payload, "error", 80))
     if kind == "pq_sensor":

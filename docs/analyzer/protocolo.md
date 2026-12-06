@@ -111,7 +111,21 @@ Sai no comando `config` e depois de `set`, `save` e `defaults`.
 | `cal_pga` | ganho em que a escala de cada canal foi medida. Se for diferente de `pga`, recalibre o canal |
 | `rogowski` | 1 = o canal vem de bobina de Rogowski e é integrado no aparelho (só I1–IN; firmware ≥ 0.5). A escala fica em A por volt na frequência nominal, e a CC sai 0 |
 | `cal_rogowski` | tipo de sensor com que a escala foi medida. Se for diferente de `rogowski`, recalibre o canal |
-| `range` | fundo de escala em valor eficaz de seno (V ou A), com o ganho em uso |
+| `range` | fundo de escala em valor eficaz de seno (V ou A), com o ganho em uso e a escala aplicada (um canal pelo sensor sem sensor dá 0) |
+
+Campos da calibração v3 (firmware ≥ 0.7):
+
+| Campo | Significado |
+|---|---|
+| `from_sensor` | 1 = a corrente usa os coeficientes da EEPROM do sensor identificado (só I1–IN). Nesse canal, `scale` é o **ganho da entrada** (V no conector por V no pino, ≈ 1; limites 0,5–4) e `delay_us` o atraso da entrada. A escala aplicada é a do sensor × esse ganho, o atraso é o do sensor + o da entrada, e o tipo (TC ou Rogowski) vem do sensor |
+| `sensor_missing` | canal pelo sensor sem sensor identificado no conector: mede 0 |
+| `sensor_changed` | canal pelo sistema com outro sensor (ou nenhum) no lugar do que estava na gravação |
+| `cal_rom` | ROM do sensor de cada conector (I1, I2, I3, IN) na gravação; `""` = nenhum identificado |
+| `div_tc` | variação da escala das tensões por °C (ppm/°C), aplicada com a temperatura do lado da tensão (rev B) |
+| `t_cal` | temperatura (°C) dos NTCs do lado da tensão e da corrente na gravação; `null` = sem medida |
+| `r_cal` | leitura da referência ADR4525 (V no pino) de cada ADC na gravação; 0 = sem medida. Só registrada: a correção pela referência entra depois de validada em bancada |
+
+`calibrated` no `pq_info` fica 0 com qualquer canal em `sensor_missing` ou `sensor_changed`.
 
 ### `pq_ack`: resposta a comando que muda o aparelho
 
@@ -137,7 +151,7 @@ Sai quando o estado de um conector muda e, para os 4, no comando `sensors`. A va
 | `why` | motivo, em `foreign`, `invalid` e `bus_error` (ex.: `"CRC nao confere"`) |
 | `sensor` … `points` | só em `identified`: o registro da EEPROM ([formato](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md#identificação-do-sensor-eeprom)). `sensor` = `ct_voltage`, `ct_current`, `rogowski` ou `rogowski_integrated`; `ratio` em A/V (TC) ou V/(A·Hz) (Rogowski passivo); `points` = número de pontos de correção por corrente |
 
-Por enquanto a linha só informa: a escala do canal continua vindo da calibração do aparelho. Os coeficientes do sensor entram com a calibração v3.
+Num canal com `from_sensor` (calibração v3), a escala e o atraso vêm deste registro; nos demais a linha só informa.
 
 ### `status`: diagnóstico (a cada 5 s)
 
@@ -172,8 +186,11 @@ Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error
 |---|---|
 | `{"cmd":"set","ch":C,"scale":S,"offset":O,"delay_us":D,"pga":G}` | Calibração e faixa do canal C (0–7, na ordem de `channels`). Qualquer subconjunto. Limites: escala 0,001–10⁶, offset ±0,12 V, atraso ±2000 µs, ganho 1, 2, 4 … 128. Trocar o ganho não para a leitura; a janela da troca sai marcada (bit 2). Uma escala nova vale para o ganho e o sensor em uso (`cal_pga`, `cal_rogowski`). |
 | `{"cmd":"set","ch":C,"rogowski":R}` | Sensor da corrente C (4–7): 1 = bobina de Rogowski (o aparelho integra), 0 = TC. Recomeça a medição: os intervalos abertos saem parciais, e as janelas de ≈ 1,9 s saem marcadas (bit 2) até o integrador assentar. |
+| `{"cmd":"set","ch":C,"from_sensor":1}` | Corrente C (4–7) pela EEPROM do sensor: `scale` passa a ser o ganho da entrada (volta a 1) e `delay_us` a 0, para calibrar com o assistente. O tipo (`rogowski`) do canal passa a vir do sensor. |
+| `{"cmd":"set","ch":C,"from_sensor":0,"scale":S}` | Volta a corrente C à escala do sistema (A/V); exige `scale`. |
+| `{"cmd":"set","div_tc":K}` | Coeficiente térmico do divisor de tensão, ppm/°C (±200). |
 | `{"cmd":"set","f_nominal":F,"udin":U,"wiring":"4w"}` | Configuração de medição (F = 50 ou 60, U = 1–1000 V). Recomeça a medição: as agregações abertas saem parciais. |
-| `{"cmd":"save","id":"CERT-2026-001"}` | Grava na flash a configuração em uso, com identificação (até 23 caracteres ASCII, sem aspas) e a hora atual. |
+| `{"cmd":"save","id":"CERT-2026-001"}` | Grava na flash a configuração em uso, com identificação (até 23 caracteres ASCII, sem aspas) e a hora atual. Na v3 grava também a ROM dos sensores, a temperatura e a leitura da referência de agora; a correção térmica em uso passa para a escala gravada. |
 | `{"cmd":"defaults"}` | Volta aos valores nominais (sem gravar). |
 | `{"cmd":"time","unix_ms":T}` | Acerta o relógio (ms UTC). Recusado quando o relógio vem do NTP. |
 

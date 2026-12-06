@@ -262,15 +262,21 @@ bool parseCommand(const char *line, Command &out) {
       if (!text(line, "id", out.id, sizeof out.id, present)) break;
       return true;
     case Cmd::Set: {
-      double scale, offset, delay, fNominal, uDin, pga, rog;
+      double scale, offset, delay, fNominal, uDin, pga, rog, fromSensor, divTc;
       if (!number(line, "ch", v) || !number(line, "scale", scale) || !number(line, "offset", offset) ||
           !number(line, "delay_us", delay) || !number(line, "f_nominal", fNominal) || !number(line, "udin", uDin) ||
-          !number(line, "pga", pga) || !number(line, "rogowski", rog))
+          !number(line, "pga", pga) || !number(line, "rogowski", rog) || !number(line, "from_sensor", fromSensor) ||
+          !number(line, "div_tc", divTc))
         break;
       if (!isnan(rog)) {
         if (rog != 0 && rog != 1) break;
         out.rogowski = (int8_t)rog;
       }
+      if (!isnan(fromSensor)) {
+        if (fromSensor != 0 && fromSensor != 1) break;
+        out.fromSensor = (int8_t)fromSensor;
+      }
+      out.divTc = (float)divTc;
       if (!isnan(pga)) {
         if (!(pga >= 1 && pga <= 128) || pga != floor(pga)) break;
         out.pga = (uint8_t)pga;
@@ -301,14 +307,27 @@ bool parseCommand(const char *line, Command &out) {
 
 const char *applySet(const Command &c, cal::Settings &s) {
   if (c.cmd != Cmd::Set) return "nao e set";
-  const bool channel = !isnan(c.scale) || !isnan(c.offset) || !isnan(c.delayUs) || c.pga || c.rogowski >= 0;
-  const bool measure = !isnan(c.fNominal) || !isnan(c.uDin) || c.wiring;
+  const bool channel =
+      !isnan(c.scale) || !isnan(c.offset) || !isnan(c.delayUs) || c.pga || c.rogowski >= 0 || c.fromSensor >= 0;
+  const bool measure = !isnan(c.fNominal) || !isnan(c.uDin) || c.wiring || !isnan(c.divTc);
   if (!channel && !measure) return "nada para mudar";
   if (channel && c.ch < 0) return "falta ch";
   if (c.rogowski >= 0 && c.ch < pq::I1) return "rogowski so nas correntes (ch 4..7)";
+  if (c.fromSensor >= 0 && c.ch < pq::I1) return "from_sensor so nas correntes (ch 4..7)";
+  if (c.fromSensor == 0 && isnan(c.scale)) return "from_sensor 0 exige scale";
   cal::Settings next = s;
   if (channel) {
     pq::ChannelCal &k = next.ch[c.ch];
+    if (c.rogowski >= 0 && cal::fromSensor(next, c.ch) && c.fromSensor != 0) return "tipo de sensor vem da EEPROM";
+    if (c.fromSensor >= 0 && c.fromSensor != (int8_t)cal::fromSensor(next, c.ch)) {
+      // Troca de modo: a escala muda de significado (A/V do sistema <-> V/V da entrada).
+      cal::setFromSensor(next, c.ch, c.fromSensor);
+      if (c.fromSensor) {
+        k.scale = 1;
+        k.delayUs = 0;
+      }
+      next.calPga[c.ch] = next.pga[c.ch];
+    }
     if (!isnan(c.scale)) k.scale = c.scale;
     if (!isnan(c.offset)) k.offset = c.offset;
     if (!isnan(c.delayUs)) k.delayUs = c.delayUs;
@@ -325,12 +344,14 @@ const char *applySet(const Command &c, cal::Settings &s) {
   if (!isnan(c.fNominal)) next.fNominal = c.fNominal;
   if (!isnan(c.uDin)) next.uDin = c.uDin;
   if (c.wiring) next.wiring = c.wiring;
+  if (!isnan(c.divTc)) next.divTcPpm = c.divTc;
   if (const char *why = cal::check(next)) return why;
   s = next;
   return nullptr;
 }
 
-size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity) {
+size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity, const pq::Config *applied,
+              cal::Effect fx) {
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_config\",\"saved\":%d,\"cal_id\":\"%s\",\"cal_utc\":%lld,\"f_nominal\":%.6g,\"udin\":%.6g,"
       "\"wiring\":\"%s\"",
@@ -354,8 +375,25 @@ size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity) {
   o.f("],\"cal_rogowski\":[");
   for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", cal::calRogowski(s, c) ? 1 : 0);
   o.f("]");
-  for (unsigned c = 0; c < pq::kCh; ++c) v[c] = cal::rangeRms(s, c);
+  for (unsigned c = 0; c < pq::kCh; ++c) v[c] = cal::rangeRms(s, c, applied);
   o.arr("range", v, pq::kCh);
+  o.f(",\"from_sensor\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", cal::fromSensor(s, c) ? 1 : 0);
+  o.f("],\"sensor_missing\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", (fx.missing >> c) & 1);
+  o.f("],\"sensor_changed\":[");
+  for (unsigned c = 0; c < pq::kCh; ++c) o.f("%s%d", c ? "," : "", (fx.changed >> c) & 1);
+  o.f("],\"cal_rom\":[");
+  for (unsigned k = 0; k < cal::kPorts; ++k) {
+    if (s.calRom[k]) o.f("%s\"%016llX\"", k ? "," : "", (unsigned long long)s.calRom[k]);
+    else o.f("%s\"\"", k ? "," : "");
+  }
+  o.f("],\"div_tc\":%.6g,\"t_cal\":[", (double)s.divTcPpm);
+  for (int k = 0; k < 2; ++k) {
+    if (isnan(s.tCal[k])) o.f("%snull", k ? "," : "");
+    else o.f("%s%.4g", k ? "," : "", (double)s.tCal[k]);
+  }
+  o.f("],\"r_cal\":[%.9g,%.9g]", (double)s.rCal[0], (double)s.rCal[1]);
   return o.end();
 }
 

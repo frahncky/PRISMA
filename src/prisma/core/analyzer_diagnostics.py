@@ -175,6 +175,18 @@ class AnalyzerDiagnostics:
                 names = ", ".join(CHANNELS[c] for c in sensor)
                 found["cal.sensor"] = Finding(WARNING, "cal.sensor", f"{names} com tipo de sensor (TC ou Rogowski) "
                                                                      f"diferente do da calibração: recalibre")
+            missing = config.sensor_missing()
+            if missing:
+                names = ", ".join(CHANNELS[c] for c in missing)
+                found["cal.sensor_missing"] = Finding(
+                    ERROR, "cal.sensor_missing", f"{names} configurada(s) pelo sensor, mas sem sensor identificado no "
+                                                 "conector: o canal mede 0")
+            changed = config.sensor_changed()
+            if changed:
+                names = ", ".join(CHANNELS[c] for c in changed)
+                found["cal.sensor_changed"] = Finding(
+                    WARNING, "cal.sensor_changed", f"{names} com outro sensor no lugar do usado na calibração: "
+                                                   "recalibre ou passe o canal a usar os dados do sensor")
             if mismatch:
                 names = ", ".join(CHANNELS[c] for c in mismatch)
                 found["cal.gain"] = Finding(WARNING, "cal.gain", f"{names} fora do ganho em que foram calibrados: "

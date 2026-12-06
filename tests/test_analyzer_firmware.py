@@ -362,3 +362,21 @@ def test_driver_le_e_grava_o_sensor_pelo_1wire(check):
 def test_comando_sensors(check):
     from_fw = check("cmd", '{"cmd":"sensors"}', '{"cmd":"sensor"}').split()
     assert from_fw[:2] == ["1", "8"] and from_fw[3:5] == ["0", "0"]  # Cmd::Sensors; nome errado recusado
+
+
+def test_calibracao_v3_sensor_identificado_temperatura_e_conversao_da_v2(check):
+    out = check("calv3", _rogowski_record().encode().hex()).splitlines()
+    assert out[-1].startswith("ok calv3")
+    assert int(out[-1].split()[-1]) < 1536                     # cabe no buffer do main.cpp
+    config = json.loads(out[0])
+    assert config["from_sensor"] == [0, 0, 0, 0, 0, 1, 0, 0]
+    assert config["sensor_missing"] == [0, 0, 0, 0, 0, 1, 0, 0]  # I2 pelo sensor, sem o sensor
+    assert config["sensor_changed"] == [0, 0, 0, 0, 1, 0, 0, 0]  # I1 calibrada com outro sensor
+    assert config["cal_rom"][0] == "770000000000302D" and config["cal_rom"][2] == ""
+    assert config["div_tc"] == -35 and config["t_cal"] == [25, None]
+    assert config["scale"][5] == pytest.approx(1.009) and config["range"][5] == 0  # sem sensor, sem medida
+
+    from prisma.core.analyzer import parse_analyzer
+    parsed = parse_analyzer(config)
+    assert parsed.from_sensor[5] and parsed.sensor_missing() == [5] and parsed.sensor_changed() == [4]
+    assert parsed.cal_rom[0] == "770000000000302D" and parsed.t_cal == (25.0, None)

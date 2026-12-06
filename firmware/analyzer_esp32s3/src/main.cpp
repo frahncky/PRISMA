@@ -120,7 +120,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.6.0"
+#define ANALYZER_FIRMWARE "0.7.0"
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
@@ -184,7 +184,9 @@ bool settingsSaved = false;  // em uso = gravado na flash
 Preferences prefs;
 pq::Config baseCfg;  // fs, OSR, filtro: fixos desde a partida
 portMUX_TYPE handoff = portMUX_INITIALIZER_UNLOCKED;
-cal::Settings pendingSettings;
+pq::Config appliedCfg;  // calibração aplicada (settings + sensores identificados + temperatura)
+cal::Effect effect;     // canais com sensor ausente ou trocado
+pq::Config pendingCfg;
 std::atomic<bool> settingsPending{false};
 
 // Relógio: hora UTC (ms) numa amostra contada por acqCount.
@@ -365,13 +367,11 @@ Output output;
 // Calibração e relógio novos, vindos do laço (entre duas amostras).
 void takeHandoff() {
   if (settingsPending.load(std::memory_order_acquire)) {
-    cal::Settings s;
+    pq::Config c;
     portENTER_CRITICAL(&handoff);
-    s = pendingSettings;
+    c = pendingCfg;
     settingsPending.store(false, std::memory_order_relaxed);
     portEXIT_CRITICAL(&handoff);
-    pq::Config c = baseCfg;
-    cal::apply(s, c);
     engine.reconfigure(c);
   }
   if (clockPending.load(std::memory_order_acquire)) {
@@ -444,7 +444,8 @@ void sendInfo() {
   pqjson::Info i{ANALYZER_FIRMWARE, fs, settings.fNominal, settings.uDin, cal::wiringOf(settings.wiring),
                  settings.pga[pq::V1], settings.pga[pq::I1]};
   i.clock = clocks[clockSource.load() % 3];
-  i.calibrated = settingsSaved && settings.id[0] && cal::gainsMatch(settings) && cal::sensorsMatch(settings);
+  i.calibrated = settingsSaved && settings.id[0] && cal::gainsMatch(settings) && cal::sensorsMatch(settings) &&
+                 !effect.missing && !effect.changed;
   i.pga = settings.pga;
   i.calId = settings.id;
   const size_t n = pqjson::info(i, line, sizeof line);
@@ -452,8 +453,8 @@ void sendInfo() {
 }
 
 void sendConfig() {
-  static char line[1024];
-  const size_t n = pqjson::config(settings, settingsSaved, line, sizeof line);
+  static char line[1536];
+  const size_t n = pqjson::config(settings, settingsSaved, line, sizeof line, &appliedCfg, effect);
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
@@ -462,6 +463,8 @@ void sendAck(pqjson::Cmd cmd, const char *error) {
   const size_t n = pqjson::ack(pqjson::cmdName(cmd), error, line, sizeof line);
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
+
+void postSettings();
 
 // ---------- identificação dos sensores ----------
 #if ANALYZER_SENSOR_ID
@@ -503,15 +506,28 @@ void serviceSensors() {
   if (k < 0) return;
   if (sensorScan.port(k).state == sensor::State::BusError) sensorBusReady = false;
   sendSensor(k);
+  const cal::Effect before = effect;
+  postSettings();  // a escala de um canal pelo sensor muda com o sensor
+  sendConfig();
+  if (effect != before || cal::fromSensor(settings, pq::I1 + k)) sendInfo();
+}
+
+cal::Live live() {
+  cal::Live l;
+  l.ports = &sensorScan.port(0);  // os kPorts conectores, em sequência
+  return l;
 }
 #else
 void serviceSensors() {}
+cal::Live live() { return cal::Live{}; }
 #endif
 
 void postSettings() {
   targetPga.store(acq::packPga(settings.pga), std::memory_order_relaxed);  // a aquisição troca a faixa
+  appliedCfg = baseCfg;
+  effect = cal::apply(settings, live(), appliedCfg);
   portENTER_CRITICAL(&handoff);
-  pendingSettings = settings;
+  pendingCfg = appliedCfg;
   settingsPending.store(true, std::memory_order_release);
   portEXIT_CRITICAL(&handoff);
 }
@@ -537,6 +553,7 @@ bool saveSettings(const char *id) {
   cal::Settings s = settings;
   if (id && id[0]) cal::setId(s, id);
   s.whenMs = nowUtcMs();
+  cal::stamp(s, live());  // ROM dos sensores, temperatura e referência de agora
   cal::seal(s);
   if (prefs.putBytes("cal", &s, sizeof s) != sizeof s) return false;
   cal::Settings back;
@@ -551,9 +568,11 @@ void loadSettings() {
                            ANALYZER_I_DELAY_US, ANALYZER_PGA_V, ANALYZER_PGA_I);
   settingsSaved = false;
   if (!prefs.begin("analyzer", false)) return;
+  // v3, ou a v2 do firmware 0.4–0.6 convertida (fica v3 na flash no próximo save).
+  static uint8_t blob[sizeof(cal::Settings)];
+  const size_t len = prefs.getBytesLength("cal");
   cal::Settings stored;
-  if (prefs.getBytesLength("cal") == sizeof stored && prefs.getBytes("cal", &stored, sizeof stored) == sizeof stored &&
-      cal::intact(stored)) {
+  if (len && len <= sizeof blob && prefs.getBytes("cal", blob, len) == len && cal::load(blob, len, stored)) {
     settings = stored;
     settingsSaved = true;
   }
@@ -721,7 +740,8 @@ void setup() {
   baseCfg.osr = ANALYZER_OSR;
   loadSettings();  // calibração gravada, ou os valores nominais
   pq::Config cfg = baseCfg;
-  cal::apply(settings, cfg);
+  effect = cal::apply(settings, live(), cfg);  // os sensores entram na varredura, ~4 s depois
+  appliedCfg = cfg;
   // Buffer da janela (154 KB) e fila (≥ 0,5 s com PSRAM): na PSRAM se houver.
   float *window = static_cast<float *>(allocate(pq::kMaxWindow * pq::kCh * sizeof(float)));
   const uint32_t ringSize = psram ? 8192 : 1024;
