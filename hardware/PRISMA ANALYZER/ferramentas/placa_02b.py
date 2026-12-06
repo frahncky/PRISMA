@@ -121,6 +121,7 @@ P["U4"] = (XB, 60, 180)                            # ISO7762
 # ISOW7741, como na Figura 12-1 do datasheet: 10 nF 0402 a < 1 mm dos pinos, depois
 # 1 µF e 10 µF; no lado 2, ferrites no VISOOUT e no GND2 fora da área de 4 mm (ISOW_ZONA).
 P["C41"] = (75.2, 34.9, 90)                        # 10 nF VISOOUT (12) / GND2 (11)
+P["C46"] = (75.2, 36.8, 270)                       # 10 nF VISOOUT (12) / GND2 (13): sem ele o pino 13 só volta pela FB4
 P["C42"] = (73.4, 34.9, 90)                        # 1 µF VISOOUT
 P["C14"] = (71.2, 34.9, 90)                        # 10 µF VISOOUT
 P["FB2"] = (67.8, 35.6, 180)                       # VISOOUT -> VISO

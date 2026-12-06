@@ -214,7 +214,7 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 `python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
 
-Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 148 peças (com as redes LT5400 no lugar de 6 resistores soltos). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 9 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
+Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 149 peças (com as redes LT5400 no lugar de 6 resistores soltos, e o C46 do isoPower). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 9 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
 
 | Região | O que tem | Por quê |
 |---|---|---|
@@ -236,7 +236,9 @@ Para revisar à mão no KiCad antes de fabricar:
   - VISOOUT (pino 12) e GND2 (pino 11) correm em par até C41/C42/C14, paralelas a 1,2 mm, com ≈ 10 mm cada: simétricas, como pede o datasheet.
   - GND2 (pino 13) não tem caminho curto até o pino 11, porque a trilha do pino 12 fica no meio. Ele dá a volta por baixo, com ≈ 10 mm, até a FB4, e fecha um segundo laço de ≈ 10 × 2,4 mm em volta da VISOOUT.
   - Esse laço não encurta na F.Cu: a parte de baixo do corpo é a faixa da barreira, e as áreas de regra proíbem trilha nas outras camadas ali.
-  - **[conferir]** no KiCad: pôr um dos 10 nF entre os pinos 12 e 13, colado no U3, para o pino 13 ter o próprio laço curto. Se o ruído irradiado aparecer na bancada, comparar com o leiaute da EVM da TI.
+  - **Feito (2026-12-06): C46**, 10 nF 0402 entre VISOOUT e GND2, em pé entre os pinos 12 e 13 do U3 (x 75,2, y 36,8, a 0,04 mm do contorno do C41). O pino 13 ganhou um laço curto (pino 12 → C46 → pino 13, ≈ 2 mm). A corrente de chaveamento dos dois pinos de GND2 fecha junto do chip: o 11 pelo C41 e o 13 pelo C46.
+  - O caminho de baixa frequência do pino 13 até a FB4 continua, porque a rede é uma só. Agora ele passa pela face de baixo, com 2 vias, fora da zona de 4 mm. DRC final: 0 erros, 0 avisos, paridade 0.
+  - Se o ruído irradiado aparecer na bancada, comparar com o leiaute da EVM da TI.
 - Tamanho da placa: com a caixa impressa definida, os 160 × 120 mm cabem na coluna da esquerda (girada 90°). Não é preciso encolher.
 - Serigrafia: conferir a leitura das referências e onde pôr as que ficaram na F.Fab (ou deixar só no desenho de montagem).
 

@@ -263,6 +263,7 @@ place("Device", "FerriteBead_Small", nref("FB"), "BLM15EX331SN1", 495.3, 60.96,
 pwr_flag("GND_ISO", 505.46, 55.88)
 C("100nF", "REFIN_V", "GND_ISO", 444.5, 86.36)                # REFIN do ADC de tensão
 C("100nF", "REFIN_I", "GND", 454.66, 86.36)                   # REFIN do ADC de corrente
+C("10nF 0402", "VISO_OUT", "GNDP_ISO", 464.82, 86.36, C0402)  # C46: VISOOUT (12) / GND2 (13), laço curto do pino 13
 text("REFIN com 100 nF: condição de teste de todas as tabelas do ADS131M08 (SBAS950B).\n"
      "Não usar o modo current-detect: o datasheet proíbe capacitor no REFIN nesse modo.", 444.5, 96.52)
 
