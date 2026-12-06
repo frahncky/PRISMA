@@ -15,6 +15,8 @@ Resumo:
 
 ATENÇÃO: gera o esquema do zero. Grave em ferramentas/saida/, não sobre o esquema do projeto.
 """
+import os
+import re
 import sys
 
 import sch_lib
@@ -27,9 +29,26 @@ R0805 = "Resistor_SMD:R_0805_2012Metric"
 FB0603 = "Inductor_SMD:L_0603_1608Metric"
 FB0402 = "Inductor_SMD:L_0402_1005Metric"
 SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
-MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E, 05-08-1662) [conferir]
+MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E): pad exposto 1,88 × 1,68 mm
 CONN_SENSOR = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"  # provisório: trocar pelo M8 comprado
 cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0})
+
+
+def _lt5400_symbol():
+    """R_Pack04 do KiCad com o pino 9 (pad exposto, isolado dos resistores): a biblioteca não tem o LT5400."""
+    s = sch_lib.flat_sym("Device", "R_Pack04").replace("R_Pack04", "LT5400")
+    s = s.replace('(symbol "Device:LT5400"', '(symbol "PRISMA:LT5400"', 1)
+    # O pino 9 é uma cópia do pino 4 (R4.1), deslocada para a direita.
+    inicios = [m.start() for m in re.finditer(r"\(pin passive", s)]
+    p4 = next(b for b in inicios if '(number "4"' in sch_lib.block(s, b))
+    pino4 = sch_lib.block(s, p4)
+    fim = p4 + len(pino4)
+    pino = re.sub(r"\(at [-\d.]+ [-\d.]+ 90\)", "(at 5.08 -5.08 90)", pino4, count=1)
+    pino = pino.replace('(name "R4.1"', '(name "EP"').replace('(number "4"', '(number "9"')
+    sch_lib.lib_syms["PRISMA:LT5400"] = s[:fim] + "\n\t\t\t" + pino + s[fim:]
+
+
+_lt5400_symbol()
 
 
 def esd(net, x, y):
@@ -45,11 +64,11 @@ def monitor(side, gnd, avdd, x, y):
     C("100nF", avdd, gnd, x - 12.7, y + 20.32)
     C("1uF C0G/X7R", f"REF_{p}", gnd, x, y + 20.32, C0805)
     # Divisor casado 2:1 -> 0,833 V no canal 4: LT5400A (4 × 10 kΩ, 0,01 %, 0,2 ppm/°C), 3 resistores em
-    # série e o 4º nos dois lados ao GND. Pinagem de R_Pack04 (R1 = 1–8 ... R4 = 4–5) [conferir no datasheet];
-    # o pad exposto fica sem ligação [conferir].
-    place("Device", "R_Pack04", nref("RN"), "LT5400A 4x10k 0.01%", x + 25.4, y + 20.32,
+    # série e o 4º nos dois lados ao GND. Pinagem do datasheet: R1 = 1–8, R2 = 2–7, R3 = 3–6, R4 = 4–5.
+    # Pad exposto (9) isolado dos resistores: no GND do lado, como blindagem AC (recomendação do datasheet).
+    place("PRISMA", "LT5400", nref("RN"), "LT5400AIMS8E-1 4x10k 0.01%", x + 25.4, y + 20.32,
           {"1": f"REF_{p}", "8": f"REFA_{p}", "2": f"REFA_{p}", "7": f"REFD_{p}", "3": f"REFD_{p}", "6": gnd,
-           "4": gnd, "5": gnd}, MSOP8EP)
+           "4": gnd, "5": gnd, "9": gnd}, MSOP8EP)
     cnt["R"] += 3  # os R29–R31 / R54–R56 da versão com resistores soltos: mantém a numeração da placa
     R("470 0.1%", f"REFD_{p}", f"{p}4_P", x + 45.72, y + 20.32)
     R("470 0.1%", gnd, f"{p}4_N", x + 55.88, y + 20.32)
@@ -245,3 +264,13 @@ text("REFIN com 100 nF: condição de teste de todas as tabelas do ADS131M08 (SB
 
 sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Medição (rev B)", "2026-12-04", "B",
               "2x ADS131M08 sincronizados, barreira reforçada, sensores identificados, autoteste por referência")
+
+# Biblioteca do projeto com o LT5400, para o ERC achar o símbolo (o mesmo texto embutido no esquema).
+pasta = os.path.dirname(os.path.abspath(sys.argv[1]))
+simbolo = sch_lib.lib_syms["PRISMA:LT5400"].replace('(symbol "PRISMA:LT5400"', '(symbol "LT5400"', 1)
+with open(os.path.join(pasta, "PRISMA.kicad_sym"), "w", encoding="utf-8") as f:
+    f.write('(kicad_symbol_lib\n\t(version 20251024)\n\t(generator "esquema_02b.py")\n\t(generator_version "10.0")\n\t'
+            + simbolo + "\n)\n")
+with open(os.path.join(pasta, "sym-lib-table"), "w", encoding="utf-8") as f:
+    f.write('(sym_lib_table\n\t(version 7)\n\t(lib (name "PRISMA")(type "KiCad")(uri "${KIPRJMOD}/PRISMA.kicad_sym")'
+            '(options "")(descr "Símbolos do PRISMA ANALYZER (gerados)"))\n)\n')

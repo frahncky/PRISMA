@@ -139,7 +139,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 
 ## Autoteste contínuo (canais 4–7)
 
-- **Referência (canal 4).** O ADR4525 (2,5 V, 0,02 %, 2 ppm/°C classe B; conferido) passa por um divisor de razão casada (3 resistores de uma LT5400A, 4 × 10 kΩ, casamento de 0,01 % e 0,2 ppm/°C; RN1 e RN2) e entrega 0,833 V. A deriva da razão fica bem abaixo da do próprio ADR4525. Na calibração o firmware grava a leitura `r_cal` desse canal. Em operação, depois de um filtro de minutos, calcula `g = r_cal / r`. O que `g` mostra:
+- **Referência (canal 4).** O ADR4525 (2,5 V, 0,02 %, 2 ppm/°C classe B; conferido) passa por um divisor de razão casada (3 resistores de uma LT5400AIMS8E-1, 4 × 10 kΩ, casamento de 0,01 % e 0,2 ppm/°C; RN1 e RN2) e entrega 0,833 V. A deriva da razão fica bem abaixo da do próprio ADR4525. Na calibração o firmware grava a leitura `r_cal` desse canal. Em operação, depois de um filtro de minutos, calcula `g = r_cal / r`. O que `g` mostra:
   - a deriva da referência interna e do ganho do ADC, que vale para os canais 0–3 do mesmo ADC no ganho 1;
   - com |g − 1| > 0,05 %, um aviso; com > 0,2 %, uma falha de diagnóstico, porque a referência externa ou o ADC está fora;
   - a correção é aplicada só depois de validada em bancada: primeiro registrar, depois corrigir.
@@ -290,7 +290,7 @@ Caminhos:
   - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V (estimada em ≈ 5,5 mm, contra 7,25 mm na placa);
   - deriva da impedância de entrada do ADC (bancada).
 - [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
-- [x] Rede casada do divisor da referência: **LT5400A** (decisão do usuário, 2026-12-06), RN1/RN2 em MSOP-8 com pad exposto. **[conferir]** no datasheet da Analog (o site não respondeu; os dados vieram de um espelho): o sufixo de 4 × 10 kΩ, a pinagem (o esquema usa a do `R_Pack04`: R1 = 1–8, R2 = 2–7, R3 = 3–6, R4 = 4–5), o que fazer com o pad exposto (hoje sem ligação) e as medidas do pad do pacote 05-08-1662.
+- [x] Rede casada do divisor da referência: **LT5400AIMS8E-1** (4 × 10 kΩ, grau A, −40 a 85 °C; decisão do usuário, 2026-12-06), RN1/RN2. Conferido no datasheet (rev C, cópia do chipsmall; o site da Analog não respondeu): pinagem R1 = 1–8, R2 = 2–7, R3 = 3–6, R4 = 4–5; pad exposto (9) isolado dos resistores, ligado ao GND do lado como blindagem AC, como o datasheet recomenda; pad de 1,88 × 1,68 mm. A biblioteca do KiCad não tem o LT5400: `esquema_02b.py` gera o símbolo `PRISMA:LT5400` (R_Pack04 + pino 9) e a `PRISMA.kicad_sym` ao lado do esquema.
 - [x] PCB (`placa_02b.py`, `gerar_pcb.py 02b`): monitores perto dos ADCs, NTC de tensão junto ao divisor, filtros nos pinos; DRC limpo.
 - [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo).
 - [x] Firmware: itens 1–5 acima (testado no PC, firmware 0.10).
