@@ -30,9 +30,10 @@ FB0603 = "Inductor_SMD:L_0603_1608Metric"
 FB0402 = "Inductor_SMD:L_0402_1005Metric"
 SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E): pad exposto 1,88 × 1,68 mm
-# M8 de painel (Phoenix SACC-DSI-M8FS-4CON-L-180, 1694376) na face de baixo da caixa, com chicote até a placa.
+# M8 de painel (Phoenix SACC-DSI-M8FS-4CON-L-180, 1694376) na lateral esquerda da caixa, com chicote até a placa
+# (pinagem e cortes em caixa/chicotes.md).
 CONN_SENSOR = "Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical"
-# Bornes de painel (Hirschmann SEB 2610 F4,8) na lateral esquerda da caixa: fio de 0,5 mm² do faston até a placa.
+# Bornes de painel (Hirschmann SEB 2610 F4,8) na face de cima da caixa: fio de 0,5 mm² do faston até a placa.
 FIO_BORNE = "Connector_Wire:SolderWire-0.5sqmm_1x01_D0.9mm_OD2.1mm"
 cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0})
 

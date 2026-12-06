@@ -89,7 +89,7 @@ O volume do Pi com o cooler (22 mm) e a altura dos componentes (20 mm na placa 0
 
 O PLA comum é **HB** (UL 94) e amolece por volta de 55–60 °C. A IEC 61010-1 pede invólucro contra fogo para circuitos ligados à rede, e o aparelho vai trabalhar em CAT III 300 V. Por isso:
 
-1. **Chapa V-0 sobre a placa 02:** policarbonato V-0 ou FR4 sem cobre, com 1,5 mm de espessura, do tamanho da placa. Ela vai na frente dos componentes e é presa nos mesmos parafusos da placa, com espaçadores de 22 mm. Junto com a nervura da tampa, ela fecha a região da rede.
+1. **Chapa V-0 sobre a placa 02:** policarbonato V-0 ou FR4 sem cobre, com 1,5 mm de espessura, do tamanho da placa. Ela vai na frente dos componentes e é presa nos mesmos parafusos da placa, com espaçadores de cerca de 20 mm. Ela tem um recorte de 26 × 70 mm no canto de baixo à esquerda, na metade do sistema, para os fios dos M8 ([chicotes.md](chicotes.md)). Junto com a nervura da tampa, ela fecha a região da rede.
 2. Usar a caixa em PLA **só na bancada, sob supervisão**, sem deixar o aparelho ligado na rede dentro de painel fechado ou ao sol.
 3. **Para uso em campo**, reimprimir as mesmas peças num material com classificação de chama, como ASA ou PC-ABS V-0, ou PETG FR. É preciso conferir se a P2S imprime o material escolhido (bico, câmara e temperatura).
 4. Nenhum metal acessível por fora: os parafusos da tampa ficam rebaixados no escareado, e os insertos ficam por dentro.
@@ -107,5 +107,5 @@ As distâncias de isolação até os parafusos e insertos ainda precisam ser con
   - suporte da 18650;
   - botão de painel.
 - [ ] Imprimir a faixa de teste (abaixo) e passar as medidas que deram certo para o `caixa.scad`.
-- [ ] Chicote dos M8 (pinagem) e fios dos bornes com isolação de 600 V ou mais.
+- [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Ainda falta conferir a numeração dos copos do M8 e o contato JST.
 - [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.
