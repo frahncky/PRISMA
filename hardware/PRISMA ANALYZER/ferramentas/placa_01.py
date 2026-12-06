@@ -205,6 +205,34 @@ def keepout_pilha(ref, raio, lado):
 if "BT1" in comps:
     keepout_pilha("BT1", 10.3, 8.95)  # CR2032 Ø 20 mm + 0,3 mm; pad "−" de 17,8 mm (corda 0,05 mm fora)
 
+
+def keepout_corpo(ref, meia_x, meia_y):
+    """Sem trilha nem via em F.Cu sob o corpo do CI (entre as fileiras de pads). DS3231:
+    "Avoid running signal traces under the package, unless a ground plane is placed
+    between the package and the signal line" (datasheet 19-5170, Rev 10). Em B.Cu a In1
+    (GND) fica no meio, então lá pode. O retângulo não contém pad: o Freerouting o respeita."""
+    fp = board.FindFootprintByReference(ref)
+    pos, rot = fp.GetPosition(), fp.GetOrientationDegrees() % 180
+    hx, hy = (meia_x, meia_y) if rot == 0 else (meia_y, meia_x)
+    zn = pcbnew.ZONE(board)
+    zn.SetIsRuleArea(True)
+    zn.SetLayer(pcbnew.F_Cu)
+    zn.SetDoNotAllowTracks(True)
+    zn.SetDoNotAllowVias(True)
+    zn.SetDoNotAllowPads(False)
+    zn.SetDoNotAllowFootprints(False)
+    zn.SetDoNotAllowZoneFills(False)   # o GND de F.Cu pode encher: é plano, não sinal
+    zn.SetZoneName(f"sem sinal sob o {ref}")
+    ol = zn.Outline()
+    ol.NewOutline()
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        ol.Append(pos.x + pcbnew.FromMM(sx * hx), pos.y + pcbnew.FromMM(sy * hy))
+    board.Add(zn)
+
+
+if "U5" in comps and comps["U5"]["fp"].endswith("SOIC-16W_7.5x10.3mm_P1.27mm"):
+    keepout_corpo("U5", 3.4, 5.15)    # DS3231SN: pads a partir de 3,625 mm do centro; corpo 10,3 mm
+
 # planos: In1 = GND inteiro; In2 = SYS (barramento de 3,5-4,2 V que alimenta os dois boosts)
 board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
 board.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_POWER)

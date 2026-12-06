@@ -139,7 +139,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 
 ## Autoteste contínuo (canais 4–7)
 
-- **Referência (canal 4).** O ADR4525 (2,5 V, 0,02 %, 2 ppm/°C classe B **[conferir]**) passa por um divisor de razão casada (3 resistores iguais de uma rede de 4) e entrega 0,833 V. Na calibração o firmware grava a leitura `r_cal` desse canal. Em operação, depois de um filtro de minutos, calcula `g = r_cal / r`. O que `g` mostra:
+- **Referência (canal 4).** O ADR4525 (2,5 V, 0,02 %, 2 ppm/°C classe B; conferido) passa por um divisor de razão casada (3 resistores iguais de uma rede de 4) e entrega 0,833 V. Na calibração o firmware grava a leitura `r_cal` desse canal. Em operação, depois de um filtro de minutos, calcula `g = r_cal / r`. O que `g` mostra:
   - a deriva da referência interna e do ganho do ADC, que vale para os canais 0–3 do mesmo ADC no ganho 1;
   - com |g − 1| > 0,05 %, um aviso; com > 0,2 %, uma falha de diagnóstico, porque a referência externa ou o ADC está fora;
   - a correção é aplicada só depois de validada em bancada: primeiro registrar, depois corrigir.
@@ -166,7 +166,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
   - ADS131M08 em alta resolução: ≤ 8,6 mA (AVDD ≤ 7,7 mA, DVDD ≤ 0,9 mA);
   - lado 2 do ISO7762: alguns mA, na faixa de 3 a 10 mA perto de 10 Mbps;
   - divisores da referência e do NTC: < 0,2 mA;
-  - ADR4525: não conferido.
+  - ADR4525: ≤ 0,95 mA.
 
   Somam menos de 30 mA, com folga de 2× sobre os 60 mA.
 - **EN/FLT.** O pino funciona **ou** como entrada **ou** como saída de falha. Aqui ele é entrada, com pull-up de 10 kΩ, e o conversor fica sempre ligado. Para ler a falha, ele precisa ir a um GPIO do ESP com pull-up ≥ 5 kΩ, mas o J10 não tem pino livre.
@@ -254,13 +254,13 @@ Para revisar à mão no KiCad antes de fabricar:
 | Leiaute do isoPower | SLLSFK1C, 12.1 e Figura 12-1 | 10 nF 0402 a < 1 mm; ferrites no VISOOUT e no GND2; nada a < 4 mm dos pinos 11/12 | C39–C43, FB4, GNDP_ISO e áreas de regra na PCB |
 | Isolação | SLLSFK1C, SLLSER1H | Os dois são reforçados pela EN 61010-1 até 600 V rms de trabalho; CLR/CPG > 8 mm | Falta a distância da placa pela norma |
 | ESD9B5.0ST5G | onsemi ESD9B/D | 15 pF, V_RWM 5 V, fuga ≤ 100 nA | — |
-| ADR4525, pulso dos MELF | — | Não lidos: o site da Analog Devices não respondeu, e a série MELF ainda não foi escolhida | Continuam **[conferir]** |
+| ADR4525 (classe B) | Analog Devices, cópia da RS | Erro inicial ±0,02 %, 2 ppm/°C máx. (−40 a 125 °C); VIN de 3 a 15 V, queda ≤ 500 mV sem carga; IQ 700 µA típ. / 950 µA máx.; saída ≥ 1 µF; pino 8 = TP, "do not connect"; deriva de longo prazo 25 ppm (1000 h a 60 °C) | O esquema já atende (1 µF na saída, 100 nF na entrada, pino 8 livre) |
+| Pulso dos MELF | — | A série ainda não foi escolhida | Continua **[conferir]** |
 
 ## Pendências da rev B
 
 - [x] Datasheets do ADS131M08, ISOW7741, ISO7762 e ESD9B5.0 conferidos ([tabela](#conferido-nos-datasheets-2026-12-06)). O esquema ganhou o REFIN com 100 nF e o desacoplamento do isoPower conforme o leiaute de referência (ERC limpo, 152 peças; PCB regenerada com DRC limpo).
 - [ ] Ainda **[conferir]**:
-  - ADR4525: classe B, corrente e pinos NC (o site da Analog Devices não respondeu);
   - pulso dos MELF (depende da série escolhida);
   - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 600 V;
   - deriva da impedância de entrada do ADC (bancada).

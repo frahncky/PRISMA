@@ -64,13 +64,15 @@ python esquema_01b.py "saida/01_alimentação_revB/01_alimentação.kicad_sch"
 
 O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`).
 
-**PCB da rev B** (2026-12-06): `python gerar_pcb.py 01b` gera esquema e placa em `ferramentas/saida/01_alimentação_revB/`. DRC sem erros, tudo conectado, paridade com o esquema. Os avisos são de serigrafia e cobre isolado, do mesmo tipo dos da rev A (115 contra 109). A rev A do projeto não muda: `--instalar` é recusado para a `01b`.
+**PCB da rev B** (2026-12-06): `python gerar_pcb.py 01b` gera esquema e placa em `ferramentas/saida/01_alimentação_revB/`. DRC sem erros, tudo conectado, paridade com o esquema. Os avisos são de serigrafia e cobre isolado, do mesmo tipo dos da rev A (117 contra 109). A rev A do projeto não muda: `--instalar` é recusado para a `01b`.
 
 | Peça | Posição (mm, canto superior esquerdo) | Por quê |
 |---|---|---|
 | BT1 (CR2032, Keystone 3034) | (82; 37,5) | único vão de 24 × 21 mm na placa, entre o carregador e a coluna da direita |
 | U5 (DS3231SN) | (102; 34) | > 40 mm do BQ25798 e do L1, > 30 mm dos indutores dos boosts; ~15 mm do J5 |
 | C43, C44 | junto aos pinos 2 (VCC) e 14 (VBAT) | desacoplamento |
+
+**Sob o DS3231:** o datasheet (Maxim 19-5170, Rev 10) diz: "Avoid running signal traces under the package, unless a ground plane is placed between the package and the signal line" (o encapsulamento tem o cristal). A primeira rota passava SCL, SDA e VBAT_RTC em F.Cu sob o corpo. Agora `placa_01.py` proíbe trilha e via em F.Cu entre as fileiras de pads do U5. Em B.Cu pode, porque a In1 (GND) fica no meio. Também conferido: pinos 5–12 "N.C., must be connected to ground" (o esquema os aterra), endereço 0x68, ~RST com pull-up interno de 50 kΩ (sem pull-up externo), corrente da bateria ≤ 3,0 µA a 3,63 V.
 
 **Sob a pilha:** a face de baixo da CR2032 é o "−", separada das trilhas só pela máscara. Por isso `placa_01.py` proíbe trilha e via em F.Cu na área da pilha (Ø 20 mm + 0,3 mm). O miolo já é o pad "−" (17,8 mm, GND). As quatro faixas entre os lados do pad e a borda da pilha são áreas proibidas separadas. O Freerouting descarta uma área proibida que contenha o centro de um pad SMD: um círculo inteiro foi ignorado. Nenhuma trilha de sinal em F.Cu passa a menos de 10 mm do centro; em B.Cu passam REGN e STAT, sob o plano GND.
 
@@ -81,7 +83,7 @@ Para revisar à mão no KiCad antes de fabricar:
 
 ## Pendências antes da PCB
 
-- [ ] Conferir no datasheet da Coilcraft o Isat real do XAL7030-222 (precisa de ≥ 11 A em L2).
+- [x] Isat do XAL7030-222 (precisa de ≥ 11 A em L2, com o ILIM de 9,4 A): **18,0 A** típicos (queda de 30 % de L a 25 °C); Irms 10,0 A com elevação de 20 °C e 12,9 A com 40 °C; DCR 13,7 mΩ típ. / 15,1 mΩ máx. (Coilcraft, documento 863-1).
 - [ ] Escolher a célula 18650 (alta descarga, ≥ 10 A) e o módulo BMS 1S; definir o conector do NTC no pack.
 - [ ] Revisar a compensação dos boosts com a carga real (transiente do Raspberry).
 - [ ] Confirmar a pinagem do footprint do jack e do USB-C escolhidos.
