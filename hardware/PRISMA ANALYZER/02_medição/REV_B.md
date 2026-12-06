@@ -82,7 +82,7 @@ Por que não há carga nem jumper na placa:
 - **Configuração.** O modo de cada canal é escolhido pelo sensor. Não sobra jumper para esquecer.
 
 Cada canal tem:
-- **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. O footprint no esquema é provisório (barra de pinos): trocar pelo do conector comprado.
+- **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. Peça escolhida (2026-12-06): Phoenix SACC-DSI-M8FS-4CON-L-180 (1694376), fêmea, código A, IP67, rosca M12 com porca por dentro da caixa, solda para fio. Ele fica na face de baixo da caixa; um chicote curto leva ao JST PH de 4 vias (J6–J9) na placa.
 - **Supressores ESD9B5.0ST5G nos três pinos:** bidirecionais, 15 pF típicos (0 V, 1 MHz), V_RWM = 5,0 V e fuga ≤ 100 nA a 5 V (datasheet onsemi). Com sinais ≤ 1,2 V a fuga é bem menor e só gera offset DC, que a medição em CA descarta. TVS grandes (SMAJ) teriam capacitância de nF, que varia com a tensão e distorce o sinal de uma bobina.
 - **Polarização:** 100 kΩ por perna ao GND, que fixa o modo comum de um sensor flutuante. Com a fonte da bobina na faixa de 100–400 Ω, a carga de 200 kΩ diferencial vale 0,2 %, que a calibração absorve.
 - **Filtro:** 470 + 470 Ω 0,1 % / 2,2 nF C0G, com fc ≈ 77 kHz e τ ≈ 2 µs.
@@ -231,7 +231,7 @@ Comprimentos medidos depois da rota (filtro → pino do ADC): 7–19 mm por pern
 
 Para revisar à mão no KiCad antes de fabricar:
 
-- Trocar os footprints provisórios: conector M8 (hoje barra de 4 pinos) e borne de 4 mm de segurança.
+- Conectores de painel ligados por fio: conferir a ordem dos pinos do chicote M8 → JST PH e a bitola e o isolamento do fio dos bornes (0,5 mm², isolação para 600 V ou mais).
 - Laço do isoPower: o leiaute já segue a Figura 12-1 (C41/C42/C14, FB2/FB4, áreas de regra "ISOW7741 sem plano"). Conferir à mão se as trilhas VISOOUT/GND2 até os capacitores ficaram simétricas, como pede o datasheet.
 - Tamanho da placa: sobra área no canto de baixo à esquerda e no meio de cima. Encolher quando a caixa estiver definida.
 - Serigrafia: conferir a leitura das referências e onde pôr as que ficaram na F.Fab (ou deixar só no desenho de montagem).
@@ -289,7 +289,7 @@ Caminhos:
 - [ ] Ainda **[conferir]**:
   - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V (estimada em ≈ 5,5 mm, contra 7,25 mm na placa);
   - deriva da impedância de entrada do ADC (bancada).
-- [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
+- [x] Conectores (decisão do usuário, 2026-12-06): M8 Phoenix 1694376 e bornes Hirschmann SEB 2610 F4,8 (4 mm, CAT III 1000 V, furo de 12,2 mm, faston de 4,8 mm), os dois no painel da [caixa](../caixa/LEIAME.md). Na placa: JST PH de 4 vias (J6–J9) e ilhas para fio de 0,5 mm² (J1–J5). **[conferir]** se o M8 de 2012 ainda é fabricado.
 - [x] Rede casada do divisor da referência: **LT5400AIMS8E-1** (4 × 10 kΩ, grau A, −40 a 85 °C; decisão do usuário, 2026-12-06), RN1/RN2. Conferido no datasheet (rev C, cópia do chipsmall; o site da Analog não respondeu): pinagem R1 = 1–8, R2 = 2–7, R3 = 3–6, R4 = 4–5; pad exposto (9) isolado dos resistores, ligado ao GND do lado como blindagem AC, como o datasheet recomenda; pad de 1,88 × 1,68 mm. A biblioteca do KiCad não tem o LT5400: `esquema_02b.py` gera o símbolo `PRISMA:LT5400` (R_Pack04 + pino 9) e a `PRISMA.kicad_sym` ao lado do esquema.
 - [x] PCB (`placa_02b.py`, `gerar_pcb.py 02b`): monitores perto dos ADCs, NTC de tensão junto ao divisor, filtros nos pinos; DRC limpo.
 - [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo).

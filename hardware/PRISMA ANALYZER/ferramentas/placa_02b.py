@@ -160,9 +160,9 @@ P["C32"] = (128.5, 88, 0)
 P["RN2"] = (126.2, 90.9, 0)                        # LT5400 da corrente
 P["R59"] = (123, 93.5, 0)
 P["TH2"] = (120, 102, 90)                          # NTC da corrente entre as entradas
-# Entradas de corrente na borda de baixo: conector, ESD e polarização por coluna.
+# Entradas de corrente na borda de baixo: conector do chicote do M8, ESD e polarização por coluna.
 for k, xc in enumerate((96, 112, 128, 144)):
-    P[f"J{6 + k}"] = (xc - 3.81, H - 8, 90)        # pinos 1–4 da esquerda para a direita
+    P[f"J{6 + k}"] = (xc - 3.0, H - 8, 0)          # JST PH do chicote do M8: pinos 1–4 da esquerda para a direita
     for i in range(3):                             # ESD dos pinos 1 (+), 2 (−) e 3 (ID)
         P[f"D{1 + 3 * k + i}"] = (xc - 3.81 + 2.54 * i, H - 13, 0)
     P[f"R{38 + 4 * k}"] = (xc - 2, H - 18, 90)     # 100 kΩ das duas pernas
@@ -207,6 +207,7 @@ for ref, c in sorted(comps.items()):
     fp.SetValue(c["value"])
     fp.SetFPIDAsString(c["fp"])
     fp.SetPath(pcbnew.KIID_PATH("/" + c["tstamp"]))
+    fp.SetExcludedFromBOM(False)  # todo símbolo está na lista de material (a ilha de fio dos bornes vem marcada fora)
     if c["ds"]:
         fp.GetField(pcbnew.FIELD_T_DATASHEET).SetText(c["ds"])
     x, y, rot = P[ref]

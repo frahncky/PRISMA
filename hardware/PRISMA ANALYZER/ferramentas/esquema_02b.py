@@ -30,7 +30,10 @@ FB0603 = "Inductor_SMD:L_0603_1608Metric"
 FB0402 = "Inductor_SMD:L_0402_1005Metric"
 SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E): pad exposto 1,88 × 1,68 mm
-CONN_SENSOR = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"  # provisório: trocar pelo M8 comprado
+# M8 de painel (Phoenix SACC-DSI-M8FS-4CON-L-180, 1694376) na face de baixo da caixa, com chicote até a placa.
+CONN_SENSOR = "Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical"
+# Bornes de painel (Hirschmann SEB 2610 F4,8) na lateral esquerda da caixa: fio de 0,5 mm² do faston até a placa.
+FIO_BORNE = "Connector_Wire:SolderWire-0.5sqmm_1x01_D0.9mm_OD2.1mm"
 cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0})
 
 
@@ -102,15 +105,15 @@ text("1 · Entradas de tensão — domínio ISOLADO (GND_ISO = N)", 15.24, 40.64
 text("Divisor 4 × 499k MMB 0207 HV (1 %, 50 ppm/°C, Umax 1000 V) / 2,10k 0,1 % 10 ppm/°C: razão 951,5:1. 600 V rms -> 0,89 V pico (FS ±1,2 V, ganho 1).\n"
      "Filtro 470 + 470 / 2,2 nF C0G: com a perna baixa do divisor em série, fc ≈ 24 kHz (rev A: ≈ 3,9 kHz). Até 3 kHz o RC é um atraso fixo de ≈ 6,7 µs,\n"
      "compensado pelo atraso do canal na calibração; queda de 0,8 % na 50ª harmônica a 60 Hz.", 15.24, 45.72)
-place("Connector_Generic", "Conn_01x01", nref("J"), "N (borne de segurança 4 mm, azul)", 22.86, 58.42,
-      {"1": "GND_ISO"}, "Connector:Banana_Jack_1Pin")
+place("Connector_Generic", "Conn_01x01", nref("J"), "N (fio do borne SEB 2610, azul)", 22.86, 58.42,
+      {"1": "GND_ISO"}, FIO_BORNE)
 # GND_ISO vem do GND2 do ISOW7741 pela ferrite do bloco 8: o PWR_FLAG fica lá
 
 vch = [("L1", "vermelho"), ("L2", "preto"), ("L3", "cinza"), ("PE", "verde/amarelo")]
 for k, (ph, cor) in enumerate(vch):
     y = 76.2 + k * 33.02
-    place("Connector_Generic", "Conn_01x01", nref("J"), f"{ph} (borne 4 mm, {cor})", 22.86, y,
-          {"1": f"{ph}_IN"}, "Connector:Banana_Jack_1Pin")
+    place("Connector_Generic", "Conn_01x01", nref("J"), f"{ph} (fio do borne SEB 2610, {cor})", 22.86, y,
+          {"1": f"{ph}_IN"}, FIO_BORNE)
     prev = f"{ph}_IN"
     for i in range(4):
         nxt = f"{ph}_H{i+1}" if i < 3 else f"{ph}_DIV"
@@ -177,7 +180,7 @@ text("Conector M8 4 pinos com trava: 1 = sinal +, 2 = sinal −, 3 = ID (EEPROM 
 ich = ["IA", "IB", "IC", "IN"]
 for k, ph in enumerate(ich):
     y = 289.56 + k * 38.1
-    place("Connector_Generic", "Conn_01x04", nref("J"), f"{ph} (M8 4 pinos)", 22.86, y,
+    place("Connector_Generic", "Conn_01x04", nref("J"), f"{ph} (chicote do M8)", 22.86, y,
           {"1": f"{ph}_P", "2": f"{ph}_M", "3": f"ID{k+1}", "4": "GND"}, CONN_SENSOR)
     esd(f"{ph}_P", 43.18, y - 7.62)
     esd(f"{ph}_M", 58.42, y - 7.62)
