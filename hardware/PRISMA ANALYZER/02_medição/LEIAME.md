@@ -67,10 +67,10 @@ Cada perna tem TVS bidirecional ao GND e atenuador 1k/1k (0,1 %). Só uma perna 
 ## Pendências
 
 - [ ] Datasheet do ADuM5402: VSEL, corrente de VISO e capacitores.
-- [ ] Escolher isoladores reforçados para a versão de campo.
-- [ ] Ajuste de fase e ganho por canal na calibração (o filtro e os TCs defasam).
-- [ ] Firmware ESP32-S3: driver dos dois ADS131M04, envio dos ciclos para o app (o protocolo atual já leva amostras de 6 canais; ampliar para 8).
-- [ ] PCB: separar fisicamente os domínios, com plano GND_ISO só do lado da rede.
+- [x] Escolher isoladores reforçados para a versão de campo: ISOW7741 + ISO7762 na [rev B](REV_B.md).
+- [x] Ajuste de fase e ganho por canal na calibração: escala e atraso por canal no firmware, assistente no app ([calibracao.md](../../../docs/analyzer/calibracao.md)).
+- [x] Firmware ESP32-S3: driver dos dois ADS131M04 e medição no aparelho ([firmware/analyzer_esp32s3](../../../firmware/analyzer_esp32s3/README.md), [protocolo](../../../docs/analyzer/protocolo.md)).
+- [x] PCB: separar fisicamente os domínios, com plano GND_ISO só do lado da rede (ver Barreira de isolação, abaixo).
 
 ## PCB (rev A, rascunho)
 
@@ -98,8 +98,8 @@ Cada perna tem TVS bidirecional ao GND e atenuador 1k/1k (0,1 %). Só uma perna 
 
 **Antes de fabricar**
 
-- [ ] **Isolação reforçada para uso em campo.** 6,8 mm de faixa + ranhura servem ao protótipo de bancada com isoladores básicos (2,5 kV). Para CAT III 600 V com isolação reforçada, a distância de escoamento exigida é maior: aumentar a faixa, usar isoladores reforçados (corpo mais largo) e revisar pela norma (IEC 61010-1).
+- [ ] **Isolação reforçada para uso em campo.** Resolvido na [rev B](REV_B.md) (CAT III 300 V). Na rev A: 6,8 mm de faixa + ranhura servem ao protótipo de bancada com isoladores básicos (2,5 kV). Para CAT III 600 V com isolação reforçada, a distância de escoamento exigida é maior: aumentar a faixa, usar isoladores reforçados (corpo mais largo) e revisar pela norma (IEC 61010-1).
 - [ ] **Resistores de alta tensão.** Conferir a tensão de trabalho e de pulso dos 330 kΩ escolhidos e a distância entre seus pads (1206 → ~1,9 mm entre pads, com ~140 V de pico em cada um).
 - [ ] **Bornes de 4 mm.** O footprint é genérico (Banana_Jack_1Pin). Trocar pelo do borne de segurança comprado.
 - [ ] **Roteamento analógico.** Encurtar e simetrizar as trilhas P/N de cada canal até o ADC (U1 e U4), longe do clock (X1) e do SPI.
-- [ ] **Serigrafia.** Arrumar as referências (avisos do DRC).
+- [ ] **Serigrafia.** `gerar_pcb.py 02` já sai sem aviso de referência (`serigrafia.py`); falta instalar no projeto (`--instalar`, apaga edições feitas à mão).
