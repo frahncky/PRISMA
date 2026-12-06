@@ -424,3 +424,14 @@ def test_quadro_de_10_palavras_e_autoteste_da_rev_b(check):
     from prisma.core.analyzer import parse_analyzer
     parsed = parse_analyzer(st)
     assert parsed.temp[0] is None and parsed.temp[1] == pytest.approx(25, abs=0.05)
+
+
+def test_autoteste_do_firmware_passa_nos_criterios_da_bancada(check):
+    """A linha pq_selftest do firmware (sinais nominais da rev B) é aprovada pela bancada."""
+    from prisma.core.analyzer_bench import OK, BenchSession
+    line = json.loads(check("selftest", 26, 25, 2.5 / 3, 2.5 / 3, 3).splitlines()[0])
+    session = BenchSession(ambient_c=24)
+    session.feed_line(0.0, json.dumps(line))
+    session.feed_line(3.0, json.dumps({**line, "blocks": line["blocks"] + 30}))
+    checks = [c for c in session.evaluate() if c.step == "3 autoteste"]
+    assert checks and all(c.result == OK for c in checks), [c.line() for c in checks]

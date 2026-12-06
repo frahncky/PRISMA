@@ -212,5 +212,6 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 - [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
 - [ ] Escolher a rede casada de 4 resistores do divisor da referência (ex.: LT5400 ou ACAS AT) **[conferir]**.
 - [ ] PCB (`placa_02b.py`): barreira mais larga, monitores perto dos ADCs, NTC de tensão junto ao divisor, roteamento simétrico P/N.
-- [ ] Firmware: itens 1–5 acima.
+- [x] Firmware: itens 1–5 acima (testado no PC, firmware 0.10).
+- [ ] Bancada da primeira placa: [roteiro e critérios](../../../docs/analyzer/bancada-rev-b.md) (`scripts/bancada_analyzer.py`).
 - [ ] RTC com bateria (fica na placa 01 ou no ESP; não está neste esquema).

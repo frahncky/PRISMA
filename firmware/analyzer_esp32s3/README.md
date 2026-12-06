@@ -241,6 +241,8 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 3. Aplique um sinal de **baixa tensão** de gerador (ex.: 0,5 V de pico, 60 Hz) num canal de corrente. Confira RMS, `hz` e as harmônicas em `pq_agg`.
 4. Só depois de revisar a isolação (ver LEIAME da placa 02), teste as tensões, com transformador isolador e fonte limitada.
 
+Rev B: siga o [roteiro da bancada](../../docs/analyzer/bancada-rev-b.md). O `scripts/bancada_analyzer.py` confere sozinho a partida, a aquisição, o autoteste e os sensores.
+
 ## Testes
 
 ```bash
