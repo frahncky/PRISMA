@@ -1,6 +1,6 @@
 # PRISMA ANALYZER · 02 Medição — rev B (proposta)
 
-**Estado:** esquema proposto, 2026-12-04. ERC sem erros nem avisos (`kicad-cli`). PCB gerada em 2026-12-06 (`gerar_pcb.py 02b`, DRC limpo; ver [PCB](#pcb-rascunho-gerado)). Ainda não há protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar.
+**Estado:** esquema proposto, 2026-12-04. ERC sem erros nem avisos (`kicad-cli`). PCB gerada em 2026-12-06 (`gerar_pcb.py 02b`, DRC limpo; ver [PCB](#pcb-rascunho-gerado)). Ainda não há protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar; os que já foram conferidos estão em [Conferido nos datasheets](#conferido-nos-datasheets-2026-12-06).
 
 O esquema é gerado por [ferramentas/esquema_02b.py](../ferramentas/esquema_02b.py) em `ferramentas/saida/02_medição_revB/`. O esquema do projeto (rev A) **não** foi tocado:
 
@@ -55,7 +55,7 @@ Os canais 0–3 seguem a numeração atual do firmware e do protocolo. A ordem d
 - Abaixo de 3 kHz o RC se comporta como um atraso constante de ≈ 6,7 µs. O `delay_us` da calibração já compensa esse atraso.
 - O sinc3 do ADS131M08, com modulador a 4,096 MHz, cuida do resto do antialiasing.
 
-**Carga do ADC.** A impedância de entrada do ADS131M08 (da ordem de 330 kΩ com ganho 1 **[conferir]**) fica em série com ≈ 3,0 kΩ. Isso dá ≈ 0,9 % de erro de ganho fixo, que a calibração absorve. A deriva térmica dessa impedância entra no orçamento como ≤ 0,01 % **[conferir]**.
+**Carga do ADC.** A impedância de entrada do ADS131M08 é de 330 kΩ × 4,096 MHz / f_MOD com ganho 1, 2 ou 4 (datasheet, Eq. 4); com CLKIN de 8,192 MHz, f_MOD = 4,096 MHz e Zin = 330 kΩ. Ela fica em série com ≈ 3,0 kΩ, o que dá ≈ 0,9 % de erro de ganho fixo, que a calibração absorve. O datasheet não especifica a deriva térmica dessa impedância ("sem considerar tolerância e variação com a temperatura"). A estimativa de ≤ 0,01 % no orçamento tem de ser medida em bancada, em duas temperaturas.
 
 **Deriva do divisor.** A razão deriva com a diferença de TCR entre a cadeia de 499 kΩ (25 ppm/°C) e a perna baixa (10 ppm/°C): até 35 ppm/°C no pior caso, ou 0,07 % em 20 °C. Há dois caminhos para reduzir:
 1. **Compensar:** o NTC do canal 5 fica junto ao divisor, e o coeficiente medido na calibração em 2 temperaturas corrige a razão.
@@ -69,10 +69,12 @@ O esquema já aceita os dois caminhos: os footprints MELF podem ser trocados pel
 
 | Sensor | Como liga | Sinal típico | Ganho do PGA | Firmware |
 |---|---|---|---|---|
-| TC com saída em tensão (333 mV, 1 V) | direto | 333 mV rms a In | 1 ou 2 | razão e fase da EEPROM |
+| TC com saída em tensão (333 mV; 1 V só com atenuação no plugue) | direto | 333 mV rms a In | 1 ou 2 | razão e fase da EEPROM |
 | TC com saída em corrente (5 A, 1 A, mA) | **com a carga dentro do plugue** | o da carga | 1 | razão e fase da EEPROM; a carga faz parte do sensor calibrado |
 | Rogowski passivo | direto (bobina) | ≈ 50–100 µV/A a 50 Hz | 8–128 | **integração digital** e constante da EEPROM |
 | Rogowski com integrador | direto (saída do integrador) | 333 mV / 1 V a In | 1 ou 2 | como TC em tensão |
+
+**Fundo de escala.** Com ganho 1, a faixa diferencial é ±1,2 V (referência interna). Um sensor de "1 V rms" chega a 1,41 V de pico na corrente nominal e satura. Esses sensores precisam de um divisor dentro do plugue, calibrado junto, como a carga do TC de corrente. Também serve um sensor de 333 mV. Com 333 mV a In, sobra margem até ≈ 2,5 × In de pico com ganho 1 e ≈ 1,27 × In com ganho 2.
 
 Por que não há carga nem jumper na placa:
 - **Segurança.** Um TC de corrente desligado com a carga na placa fica com o secundário aberto, o que gera alta tensão. Com a carga no plugue, o secundário nunca abre.
@@ -81,7 +83,7 @@ Por que não há carga nem jumper na placa:
 
 Cada canal tem:
 - **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. O footprint no esquema é provisório (barra de pinos): trocar pelo do conector comprado.
-- **Supressores ESD9B5.0ST5G nos três pinos:** bidirecionais, com capacitância baixa **[conferir]**. TVS grandes (SMAJ) teriam capacitância de nF, que varia com a tensão e distorce o sinal de uma bobina.
+- **Supressores ESD9B5.0ST5G nos três pinos:** bidirecionais, 15 pF típicos (0 V, 1 MHz), V_RWM = 5,0 V e fuga ≤ 100 nA a 5 V (datasheet onsemi). Com sinais ≤ 1,2 V a fuga é bem menor e só gera offset DC, que a medição em CA descarta. TVS grandes (SMAJ) teriam capacitância de nF, que varia com a tensão e distorce o sinal de uma bobina.
 - **Polarização:** 100 kΩ por perna ao GND, que fixa o modo comum de um sensor flutuante. Com a fonte da bobina na faixa de 100–400 Ω, a carga de 200 kΩ diferencial vale 0,2 %, que a calibração absorve.
 - **Filtro:** 470 + 470 Ω 0,1 % / 2,2 nF C0G, com fc ≈ 77 kHz e τ ≈ 2 µs.
 
@@ -158,10 +160,23 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 | CLK 8,192 MHz, ~SYNC | ISO7762 A, B (C e D reservas, entradas no GND) | → rede |
 | ~DRDY_V | ISO7762 E (F reserva) | ← rede |
 
-- **Isolação reforçada.** Os dois isoladores são de isolação reforçada (família ISO77xx/ISOW77xx). O escoamento externo dos encapsulamentos SOIC-16W/20W é de ≈ 8 mm. Para CAT III 600 V, a IEC 61010-1 (com a 61010-2-030) pode exigir mais, da ordem de 8 mm de isolação e 8 a 12 mm de escoamento conforme o grupo do material **[conferir]**. Se 8 mm não bastar, usar as versões extra-largas (≈ 14,5 mm) e alargar a faixa na PCB.
+- **Isolação reforçada.** Os dois isoladores têm certificado TÜV de isolação reforçada pela **EN 61010-1 até 600 V rms de trabalho**: ISOW7741 (DFM) e ISO7762 (DW-16), 5000 V rms. Os dois têm CLR e CPG > 8 mm, CTI > 600 V e grupo de material I. A categoria de sobretensão I–IV vale para rede de 600 V rms. Os mesmos > 8 mm valem para o componente. Na placa, a distância entre os pads é de 7,25 mm, e o datasheet avisa que os pads não podem reduzir o escoamento. Falta conferir na IEC 61010-1 / 61010-2-030 a distância exigida da **placa** para CAT III 600 V **[conferir]**. Se passar de 7,25 mm, é preciso trocar de encapsulamento (ver [PCB](#pcb-rascunho-gerado)).
 - **PCB.** A faixa sem cobre da rev A (6,8 mm) passa a ser no mínimo igual ao escoamento exigido, com a ranhura fresada no meio. As constantes `XB` e `BAR` de `placa_02.py` e `rota.py` mudam juntas.
-- **ISOW7741.** O VSEL em GND2 dá VISO de 3,3 V **[conferir]**. O EN/FLT tem pull-up e pode ser lido pelo ESP para detectar a falha do conversor isolado. A saída do isoPower passa por uma ferrite (EMI) antes do VISO. A potência disponível de 3,3 V para 3,3 V precisa cobrir o ADS131M08, o ADR4525 e o lado 2 do ISO7762, que somam menos de 25 mA **[conferir]**.
-- **EMI.** O conversor do ISOW chaveia em dezenas de MHz. É preciso seguir o leiaute do datasheet: capacitância de costura entre GND e GND_ISO pela PCB (camadas sobrepostas na barreira) e ferrites. Medir o ruído nos canais 6–7 em bancada.
+- **ISOW7741.** Com o VSEL em curto com o GND2, o VISOOUT é de 3,3 V ± 5 % com VDD de 3,3 V, de 0 a 60 mA. A eficiência é de 43 % a 60 mA. O consumo do lado isolado:
+  - ADS131M08 em alta resolução: ≤ 8,6 mA (AVDD ≤ 7,7 mA, DVDD ≤ 0,9 mA);
+  - lado 2 do ISO7762: alguns mA, na faixa de 3 a 10 mA perto de 10 Mbps;
+  - divisores da referência e do NTC: < 0,2 mA;
+  - ADR4525: não conferido.
+
+  Somam menos de 30 mA, com folga de 2× sobre os 60 mA.
+- **EN/FLT.** O pino funciona **ou** como entrada **ou** como saída de falha. Aqui ele é entrada, com pull-up de 10 kΩ, e o conversor fica sempre ligado. Para ler a falha, ele precisa ir a um GPIO do ESP com pull-up ≥ 5 kΩ, mas o J10 não tem pino livre.
+- **EMI (datasheet, 12.1 e Figura 12-1).** O esquema e a PCB seguem o leiaute de referência:
+  - 10 nF em 0402 a menos de 1 mm dos pinos VDD (9), VIO (1), VISOOUT (12) e VISOIN (20);
+  - 1 µF e 10 µF em seguida;
+  - ferrites BLM15EX331SN1 no VISOOUT **e** no GND2 (rede GNDP_ISO, com o VSEL);
+  - nenhum plano e nenhuma via a menos de 4 mm dos pinos 11 e 12. Em F.Cu passam só o desacoplamento e o EN_IO2.
+
+  Falta medir o ruído nos canais 6–7 em bancada.
 
 ## Interface com o ESP32-S3 (J10, 2×8)
 
@@ -199,7 +214,7 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 `python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
 
-Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 144 peças. DRC sem erros, tudo conectado, paridade com o esquema. Os avisos são só de serigrafia (138).
+Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 152 peças. DRC sem erros, tudo conectado, paridade com o esquema. Os avisos são só de serigrafia (138).
 
 | Região | O que tem | Por quê |
 |---|---|---|
@@ -217,7 +232,7 @@ Comprimentos medidos depois da rota (filtro → pino do ADC): 7–19 mm por pern
 Para revisar à mão no KiCad antes de fabricar:
 
 - Trocar os footprints provisórios: conector M8 (hoje barra de 4 pinos) e borne de 4 mm de segurança.
-- Laço do isoPower: C14/FB2/C15 junto dos pinos 12 e 14 do U3 e capacitância de costura GND–GND_ISO pela barreira, como no leiaute de referência do datasheet do ISOW7741 **[conferir]**.
+- Laço do isoPower: o leiaute já segue a Figura 12-1 (C41/C42/C14, FB2/FB4, áreas de regra "ISOW7741 sem plano"). Conferir à mão se as trilhas VISOOUT/GND2 até os capacitores ficaram simétricas, como pede o datasheet.
 - Tamanho da placa: sobra área no canto de baixo à esquerda e no meio de cima. Encolher quando a caixa estiver definida.
 - Serigrafia (avisos do DRC).
 
@@ -226,15 +241,29 @@ Para revisar à mão no KiCad antes de fabricar:
 - **Sensor de corrente:** TC classe 0,5 **e** Rogowski classe 1. Entrada configurável por canal, identificação no conector (2026-12-04).
 - **Padrão de calibração:** ainda não definido. O projeto não depende dele; as rotas estão em [calibracao.md](../../../docs/analyzer/calibracao.md).
 
+## Conferido nos datasheets (2026-12-06)
+
+| Item | Fonte | Resultado | Ação |
+|---|---|---|---|
+| REFIN do ADS131M08 | SBAS950B | A referência interna é o padrão (EXTREF_EN = 0, registro CLOCK). O REFIN é a entrada da referência externa, e todas as tabelas foram medidas com 100 nF no REFIN | O REFIN deixou de ir ao AGND: C44/C45 de 100 nF. Não usar o modo current-detect, que proíbe capacitor no REFIN |
+| Pinagem do ADS131M08 (TQFP-32) | SBAS950B, Figura 11-1 | Igual ao símbolo do KiCad | — |
+| Impedância de entrada | SBAS950B, Eq. 4 | 330 kΩ a f_MOD = 4,096 MHz (ganho 1–4) | Deriva não especificada: medir em bancada |
+| Deriva do ADC | SBAS950B | Referência interna: ±0,1 % a 25 °C, 8 (típ.) / 20 (máx.) ppm/°C. Ganho com a referência: 10 / 20 ppm/°C. **Deriva de longo prazo: 385 ppm (TQFP) contra 90 ppm (WQFN)**, em 1000 h a 85 °C. INL de 7,5 ppm do fundo de escala | O canal 4 (ADR4525) acompanha essa deriva. A versão WQFN (RUK) deriva 4× menos: considerar na próxima revisão |
+| Faixa de entrada | SBAS950B | ±1,2 V diferencial (ganho 1). Entrada absoluta de AGND − 1,3 V até AVDD | Sensores de 1 V rms precisam de divisor no plugue (ver [Corrente](#corrente)) |
+| VSEL, corrente e EN/FLT do ISOW7741 | SLLSFK1C | 3,3 V com VSEL no GND2, até 60 mA; EN/FLT é entrada ou saída | Ver [Barreira](#barreira-de-isolação) |
+| Leiaute do isoPower | SLLSFK1C, 12.1 e Figura 12-1 | 10 nF 0402 a < 1 mm; ferrites no VISOOUT e no GND2; nada a < 4 mm dos pinos 11/12 | C39–C43, FB4, GNDP_ISO e áreas de regra na PCB |
+| Isolação | SLLSFK1C, SLLSER1H | Os dois são reforçados pela EN 61010-1 até 600 V rms de trabalho; CLR/CPG > 8 mm | Falta a distância da placa pela norma |
+| ESD9B5.0ST5G | onsemi ESD9B/D | 15 pF, V_RWM 5 V, fuga ≤ 100 nA | — |
+| ADR4525, pulso dos MELF | — | Não lidos: o site da Analog Devices não respondeu, e a série MELF ainda não foi escolhida | Continuam **[conferir]** |
+
 ## Pendências da rev B
 
-- [ ] Confirmar os itens **[conferir]**:
-  - REFIN sem uso no ADS131M08;
-  - impedância de entrada do ADS131M08;
-  - VSEL e potência do ISOW7741;
-  - capacitância do ESD9B5.0;
-  - pulso dos MELF;
-  - escoamento e isolação da IEC 61010-1 para CAT III 600 V.
+- [x] Datasheets do ADS131M08, ISOW7741, ISO7762 e ESD9B5.0 conferidos ([tabela](#conferido-nos-datasheets-2026-12-06)). O esquema ganhou o REFIN com 100 nF e o desacoplamento do isoPower conforme o leiaute de referência (ERC limpo, 152 peças; PCB regenerada com DRC limpo).
+- [ ] Ainda **[conferir]**:
+  - ADR4525: classe B, corrente e pinos NC (o site da Analog Devices não respondeu);
+  - pulso dos MELF (depende da série escolhida);
+  - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 600 V;
+  - deriva da impedância de entrada do ADC (bancada).
 - [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
 - [ ] Escolher a rede casada de 4 resistores do divisor da referência (ex.: LT5400 ou ACAS AT) **[conferir]**.
 - [x] PCB (`placa_02b.py`, `gerar_pcb.py 02b`): monitores perto dos ADCs, NTC de tensão junto ao divisor, filtros nos pinos; DRC limpo.

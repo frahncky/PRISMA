@@ -142,7 +142,7 @@ Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV
 - [ ] Sensor de temperatura junto aos ADCs e ao divisor. **Esquema:** NTC num canal de cada ADS131M08, razão-métrico à referência.
 - [ ] Fonte de referência de precisão para o autoteste. **Esquema:** ADR4525 num canal dedicado de cada ADC, medida o tempo todo, sem interromper a medição.
 - [ ] Identificação do sensor de corrente no conector. **Esquema:** M8 4 pinos com trava, EEPROM DS28E07 no plugue, DS2484 + TMUX1108 + PCA9536 no I2C; formato do registro definido.
-- [ ] Isolação reforçada. **Esquema:** ISOW7741 + ISO7762. Falta conferir o escoamento exigido pela IEC 61010-1 e, se preciso, usar encapsulamento extra-largo.
+- [ ] Isolação reforçada. **Esquema:** ISOW7741 + ISO7762, os dois certificados como reforçados pela EN 61010-1 até 600 V rms (CLR/CPG > 8 mm; conferido em 2026-12-06). Falta conferir a distância exigida da placa (hoje 7,25 mm entre pads) e, se preciso, usar encapsulamento extra-largo.
 - [ ] Roteamento analógico simétrico, longe do clock e do SPI (PCB da rev B). **PCB gerada** (`gerar_pcb.py 02b`, DRC limpo): filtros nos pinos dos ADCs, diferença P/N ≤ 6 mm, SPI e clock do lado oposto às entradas. Falta a revisão manual e a bancada.
 
 **Firmware (ESP32-S3)**
@@ -170,6 +170,6 @@ Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV
 ## 10. Pendências desta especificação
 
 - [ ] Confirmar no texto da IEC 61000-4-30 Ed. 3 + Amd. 1 todos os valores marcados [conferir]. Isso inclui a incerteza de corrente da classe S, os limites de desequilíbrio e de eventos, a ordem mínima de harmônica e o relógio.
-- [ ] Confirmar no datasheet do ADS131M04 a deriva da referência interna, a deriva de ganho e o INL.
+- [ ] Confirmar no datasheet do ADS131M04 a deriva da referência interna, a deriva de ganho e o INL. **Rev B (ADS131M08, conferido em 2026-12-06):** referência ±0,1 %, 8/20 ppm/°C; ganho com a referência 10/20 ppm/°C; INL 7,5 ppm do fundo de escala; deriva de longo prazo de 385 ppm em 1000 h a 85 °C no TQFP (90 ppm no WQFN). Ver REV_B.md.
 - [ ] Escolher a peça do divisor HV e recalcular a §4 com os valores reais.
 - [ ] Definir a faixa de temperatura de operação do produto (0–45 °C assumido) e a categoria ambiental da IEC 62586-1.

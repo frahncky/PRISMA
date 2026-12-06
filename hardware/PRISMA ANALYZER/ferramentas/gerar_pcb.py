@@ -47,9 +47,9 @@ PADROES = {
     "02": [("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3", "H4", "H5")]
     + [("Power", n) for n in ("/+3V3", "/VISO", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO")],
 }
-# Rev B: divisor de 4 MELF (L*_H1–H3); VISO_OUT é a saída do isoPower antes da ferrite.
+# Rev B: divisor de 4 MELF (L*_H1–H3); VISO_OUT e GNDP_ISO são a saída do isoPower antes das ferrites.
 PADROES["02b"] = ([("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3")]
-                  + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO")])
+                  + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO", "/GNDP_ISO")])
 # Folga mínima global de 0,1 mm: os pads S/G do footprint VSON NexFET (placa 01) ficam a
 # 0,14 mm; placa_01.py dá a esses footprints folga local de 0,12 mm.
 REGRAS = dict(min_track_width=0.15, min_clearance=0.1, min_via_diameter=0.5, min_hole_clearance=0.25,

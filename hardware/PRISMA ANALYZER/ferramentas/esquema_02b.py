@@ -25,6 +25,7 @@ sch_lib.start("02_medição", "6a1d3c52-8f0b-4c7e-9d2a-3b5e7f1a0c94")
 MELF = "Resistor_SMD:R_MELF_MMB-0207"
 R0805 = "Resistor_SMD:R_0805_2012Metric"
 FB0603 = "Inductor_SMD:L_0603_1608Metric"
+FB0402 = "Inductor_SMD:L_0402_1005Metric"
 SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 CONN_SENSOR = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"  # provisório: trocar pelo M8 comprado
 cnt.update({"JP": 0, "X": 0, "FB": 0})
@@ -61,7 +62,7 @@ def monitor(side, gnd, avdd, x, y):
 def adc(side, gnd, avdd, dvdd, cap, pins, x, y):
     nets = {f"AIN{c}{s}": f"{side}{c}_{s}" for c in range(6) for s in "PN"}
     nets.update({"AIN6P": gnd, "AIN6N": gnd, "AIN7P": gnd, "AIN7N": gnd,
-                 "AVDD": avdd, "DVDD": dvdd, "AGND": gnd, "DGND": gnd, "REFIN": gnd, "CAP": cap,
+                 "AVDD": avdd, "DVDD": dvdd, "AGND": gnd, "DGND": gnd, "REFIN": f"REFIN_{side}", "CAP": cap,
                  "XTAL2": "NC"})
     nets.update(pins)
     place("Analog_ADC", "ADS131M08xPBS", nref("U"), "ADS131M08IPBSR", x, y, nets)
@@ -80,7 +81,7 @@ text("Divisor 4 × 499k MELF 0207 filme fino (pulso, 25 ppm/°C) / 2,10k 0,1 % 1
      "compensado pelo atraso do canal na calibração; queda de 0,8 % na 50ª harmônica a 60 Hz.", 15.24, 45.72)
 place("Connector_Generic", "Conn_01x01", nref("J"), "N (borne de segurança 4 mm, azul)", 22.86, 58.42,
       {"1": "GND_ISO"}, "Connector:Banana_Jack_1Pin")
-# GND_ISO é acionado pelo GND2 (saída de potência) do ISOW7741: sem PWR_FLAG
+# GND_ISO vem do GND2 do ISOW7741 pela ferrite do bloco 8: o PWR_FLAG fica lá
 
 vch = [("L1", "vermelho"), ("L2", "preto"), ("L3", "cinza"), ("PE", "verde/amarelo")]
 for k, (ph, cor) in enumerate(vch):
@@ -109,7 +110,7 @@ C("1uF 10V", "VISO", "GND_ISO", 231.14, 162.56)
 C("100nF", "VISO", "GND_ISO", 241.3, 162.56)
 C("220nF", "CAP_V", "GND_ISO", 251.46, 162.56)
 pwr_flag("AVDD_ISO", 264.16, 157.48)
-text("REFIN: sem uso (referência interna). Ligado ao AGND [conferir no datasheet].", 200.66, 175.26)
+text("REFIN: referência interna (EXTREF_EN = 0); 100 nF ao AGND, como na caracterização do datasheet (bloco 8).", 200.66, 175.26)
 monitor("V", "GND_ISO", "AVDD_ISO", 205.74, 193.04)
 
 # ============ 3. Barreira de isolação reforçada ============
@@ -118,21 +119,23 @@ text("<<< lado da rede (GND_ISO)          lado do sistema (GND) >>>", 320.04, 50
 place("Isolator", "ISOW7741", nref("U"), "ISOW7741DFMR", 358.14, 88.9, {
     "V_{DD}": "+3V3", "V_{IO}": "+3V3", "GND1": "GND", "GNDIO": "GND", "EN/FLT": "ISOW_EN",
     "EN_IO1": "+3V3", "INA": "SCLK_V", "INB": "MOSI_V", "INC": "CS_V", "OUTD": "MISO_V",
-    "GND2": "GND_ISO", "GISOIN": "GND_ISO", "V_{ISOOUT}": "VISO_OUT", "V_{ISOIN}": "VISO",
-    "VSEL": "GND_ISO", "EN_IO2": "VISO", "OUTA": "SCLK_ISO", "OUTB": "DIN_ISO", "OUTC": "CS_ISO",
+    "GND2": "GNDP_ISO", "GISOIN": "GND_ISO", "V_{ISOOUT}": "VISO_OUT", "V_{ISOIN}": "VISO",
+    "VSEL": "GNDP_ISO", "EN_IO2": "VISO", "OUTA": "SCLK_ISO", "OUTB": "DIN_ISO", "OUTC": "CS_ISO",
     "IND": "DOUT_ISO"})
 R("10k", "+3V3", "ISOW_EN", 391.16, 119.38)
-place("Device", "FerriteBead_Small", nref("FB"), "BLM15HD182 (EMI do isoPower)", 330.2, 119.38,
-      {"1": "VISO_OUT", "2": "VISO"}, FB0603)
-C("10uF 10V", "VISO_OUT", "GND_ISO", 320.04, 132.08, C0805)
+place("Device", "FerriteBead_Small", nref("FB"), "BLM15EX331SN1", 330.2, 119.38,
+      {"1": "VISO_OUT", "2": "VISO"}, FB0402)
+C("10uF 10V", "VISO_OUT", "GNDP_ISO", 320.04, 132.08, C0805)
 C("10uF 10V", "VISO", "GND_ISO", 330.2, 132.08, C0805)
-C("100nF", "VISO", "GND_ISO", 340.36, 132.08)
+C("1uF 10V", "VISO", "GND_ISO", 340.36, 132.08)
 C("10uF 10V", "+3V3", "GND", 375.92, 132.08, C0805)
-C("100nF", "+3V3", "GND", 386.08, 132.08)
-C("100nF", "+3V3", "GND", 396.24, 132.08)
+C("1uF 10V", "+3V3", "GND", 386.08, 132.08)
+C("1uF 10V", "+3V3", "GND", 396.24, 132.08)
 pwr_flag("VISO", 345.44, 144.78)
-text("ISOW7741: VSEL em GND2 -> VISO 3,3 V [conferir]. Lado 1 (sistema) à esquerda do símbolo.\n"
-     "EN/FLT com pull-up: o ESP pode ler a falha do conversor isolado.", 320.04, 152.4)
+text("ISOW7741: VSEL em GND2 -> VISO 3,3 V com VDD 3,3 V, até 60 mA (datasheet SLLSFK1C). Lado 1 (sistema) à esquerda do símbolo.\n"
+     "Desacoplamento e ferrites como na Figura 12-1 do datasheet: 10 nF 0402 a < 1 mm do VDD, do VIO, do VISOOUT e do VISOIN;\n"
+     "ferrites BLM15EX331SN1 no VISOOUT e no GND2 (GNDP_ISO). Sem metal a < 4 mm dos pinos 11 e 12, fora o desacoplamento.\n"
+     "EN/FLT com pull-up de 10k: conversor sempre ligado (o J10 não tem pino livre para ler a falha).", 320.04, 152.4)
 
 place("Isolator", "ISO7762DW", nref("U"), "ISO7762DWR", 358.14, 193.04, {
     "Vcc1": "+3V3", "GND1": "GND", "INA": "CLK_8M", "INB": "~{SYNC}", "INC": "GND", "IND": "GND",
@@ -218,6 +221,23 @@ place("Analog_Switch", "TMUX1108PW", nref("U"), "TMUX1108PWR", 528.32, 309.88, {
     "S5": "NC", "S6": "NC", "S7": "NC", "S8": "NC"})
 C("100nF", "+3V3", "GND", 528.32, 345.44)
 text("EN com pull-down: na partida o 1-Wire fica desligado dos conectores.\nS5–S8 sem uso (A2 sempre 0 no firmware).", 444.5, 375.92)
+
+# ============ 8. Revisão pelos datasheets (2026-12-06) ============
+# No fim do script de propósito: as referências acima não mudam e as posições de
+# placa_02b.py continuam valendo.
+text("8 · Revisão pelos datasheets (ISOW7741 Fig. 12-1; REFIN do ADS131M08)", 444.5, 40.64, 1.8, True)
+C("10nF 0402", "+3V3", "GND", 444.5, 60.96, C0402)            # ISOW7741 VDD (pino 9), < 1 mm
+C("10nF 0402", "+3V3", "GND", 454.66, 60.96, C0402)           # ISOW7741 VIO (pino 1), < 1 mm
+C("10nF 0402", "VISO_OUT", "GNDP_ISO", 464.82, 60.96, C0402)  # VISOOUT (12) / GND2 (11), < 1 mm
+C("1uF 10V", "VISO_OUT", "GNDP_ISO", 474.98, 60.96)
+C("10nF 0402", "VISO", "GND_ISO", 485.14, 60.96, C0402)       # VISOIN (20), < 1 mm
+place("Device", "FerriteBead_Small", nref("FB"), "BLM15EX331SN1", 495.3, 60.96,
+      {"1": "GNDP_ISO", "2": "GND_ISO"}, FB0402)              # ferrite no GND2
+pwr_flag("GND_ISO", 505.46, 55.88)
+C("100nF", "REFIN_V", "GND_ISO", 444.5, 86.36)                # REFIN do ADC de tensão
+C("100nF", "REFIN_I", "GND", 454.66, 86.36)                   # REFIN do ADC de corrente
+text("REFIN com 100 nF: condição de teste de todas as tabelas do ADS131M08 (SBAS950B).\n"
+     "Não usar o modo current-detect: o datasheet proíbe capacitor no REFIN nesse modo.", 444.5, 96.52)
 
 sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Medição (rev B)", "2026-12-04", "B",
               "2x ADS131M08 sincronizados, barreira reforçada, sensores identificados, autoteste por referência")

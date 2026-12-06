@@ -104,6 +104,7 @@ filtro_h("R27", "R28", "C4", 56, 46.8)             # V3
 filtro_h("R32", "R33", "C12", 56, 50.6)            # V4 = referência
 filtro_h("R35", "R36", "C13", 56, 54.4)            # V5 = NTC
 P["C6"] = (68, 55.6, 0)                            # AVDD 100 nF
+P["C44"] = (64.5, 55.6, 0)                         # REFIN (pino 14) 100 nF
 P["C5"] = (68, 58, 0)                              # AVDD 10 µF
 P["FB1"] = (64, 58, 0)
 P["C8"] = (72, 42, 90)                             # VISO (DVDD) 100 nF
@@ -118,16 +119,24 @@ P["R34"] = (58, 75.5, 0)                           # 47 kΩ do NTC
 # Isoladores sobre a barreira: lado 1 (sistema) à direita -> rotação 180.
 P["U3"] = (XB, 40, 180)                            # ISOW7741
 P["U4"] = (XB, 60, 180)                            # ISO7762
-P["C14"] = (73, 34, 90)                            # VISO_OUT 10 µF
-P["FB2"] = (73, 31, 0)
-P["C15"] = (70.5, 34, 90)                          # VISO 10 µF
-P["C16"] = (68.2, 34, 90)                          # VISO 100 nF
+# ISOW7741, como na Figura 12-1 do datasheet: 10 nF 0402 a < 1 mm dos pinos, depois
+# 1 µF e 10 µF; no lado 2, ferrites no VISOOUT e no GND2 fora da área de 4 mm (ISOW_ZONA).
+P["C41"] = (75.2, 34.9, 90)                        # 10 nF VISOOUT (12) / GND2 (11)
+P["C42"] = (73.4, 34.9, 90)                        # 1 µF VISOOUT
+P["C14"] = (71.2, 34.9, 90)                        # 10 µF VISOOUT
+P["FB2"] = (67.8, 35.6, 180)                       # VISOOUT -> VISO
+P["FB4"] = (67.8, 34.0, 180)                       # GND2 -> GND_ISO
+P["C43"] = (75.2, 46.2, 90)                        # 10 nF VISOIN (20)
+P["C15"] = (73, 51.5, 0)                           # VISO 10 µF
+P["C16"] = (73, 53.5, 0)                           # VISO 1 µF
 P["C21"] = (74, 64, 90)                            # ISO7762 lado 2
 # --- lado do sistema ---
-P["C17"] = (90, 45, 90)                            # ISOW7741 lado 1
-P["C18"] = (92.3, 45, 90)
-P["C19"] = (90, 35, 90)
-P["R37"] = (92.5, 35, 90)                          # pull-up do EN/FLT
+P["C39"] = (88.8, 34.9, 90)                        # 10 nF VDD (9) / GND1 (10)
+P["C18"] = (90.6, 34.9, 90)                        # 1 µF VDD
+P["C17"] = (92.6, 34.9, 90)                        # 10 µF VDD
+P["C40"] = (88.8, 45.2, 90)                        # 10 nF VIO (1)
+P["C19"] = (90.6, 45.2, 90)                        # 1 µF VIO
+P["R37"] = (90.6, 38.5, 90)                        # pull-up do EN/FLT
 P["C20"] = (90, 64, 90)                            # ISO7762 lado 1
 P["X1"] = (96, 62, 0)
 P["R62"] = (100.5, 62, 0)
@@ -143,6 +152,7 @@ P["C28"] = (104.5, 76, 90)                         # +3V3 (DVDD) 1 µF
 P["C29"] = (106.3, 76, 90)                         # +3V3 100 nF
 P["C30"] = (109, 71.5, 90)                         # CAP
 P["C27"] = (117.3, 76, 90)                         # AVDD 100 nF
+P["C45"] = (117.3, 80.2, 90)                       # REFIN (pino 14) 100 nF
 P["C26"] = (119.5, 76, 90)                         # AVDD 10 µF
 P["FB3"] = (119.5, 72, 90)
 P["U6"] = (126, 82, 0)                             # ADR4525 da corrente
@@ -264,25 +274,39 @@ poly_zone(pcbnew.In1_Cu, "GND", SYSR)
 poly_zone(pcbnew.In2_Cu, "/VISO", ISO)
 poly_zone(pcbnew.In2_Cu, "/+3V3", SYSR)
 
+COBRE = (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu)
+
+
+def regra(nome, x1, y1, x2, y2, layers=COBRE, trilhas=True):
+    """Área de regra sem plano nem via; sem trilha também, se trilhas=True."""
+    ka = pcbnew.ZONE(board)
+    ka.SetIsRuleArea(True)
+    ka.SetDoNotAllowTracks(trilhas)
+    ka.SetDoNotAllowVias(True)
+    ka.SetDoNotAllowZoneFills(True)
+    ka.SetDoNotAllowPads(False)
+    ka.SetDoNotAllowFootprints(False)
+    ka.SetZoneName(nome)
+    ls = pcbnew.LSET()
+    for layer in layers:
+        ls.AddLayer(layer)
+    ka.SetLayerSet(ls)
+    ol = ka.Outline()
+    ol.NewOutline()
+    for x, y in [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]:
+        p = mm(x, y)
+        ol.Append(p.x, p.y)
+    board.Add(ka)
+
+
 # Faixa da barreira: nada de cobre, trilha ou via em nenhuma camada.
-ka = pcbnew.ZONE(board)
-ka.SetIsRuleArea(True)
-ka.SetDoNotAllowTracks(True)
-ka.SetDoNotAllowVias(True)
-ka.SetDoNotAllowZoneFills(True)
-ka.SetDoNotAllowPads(False)
-ka.SetDoNotAllowFootprints(False)
-ka.SetZoneName("barreira de isolação")
-ls = pcbnew.LSET()
-for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
-    ls.AddLayer(layer)
-ka.SetLayerSet(ls)
-ol = ka.Outline()
-ol.NewOutline()
-for x, y in [(XB - BAR, 0), (XB + BAR, 0), (XB + BAR, H), (XB - BAR, H)]:
-    p = mm(x, y)
-    ol.Append(p.x, p.y)
-board.Add(ka)
+regra("barreira de isolação", XB - BAR, 0, XB + BAR, H)
+# ISOW7741: nenhum metal a menos de 4 mm dos pinos 11 (GND2) e 12 (VISOOUT), fora o
+# desacoplamento (datasheet, 12.1). Sem plano nem via em camada nenhuma; trilha só em
+# F.Cu, que é onde ficam as ligações do C41/C42/C14 e das ferrites.
+ISOW_ZONA = (68.9, 31.0, XB - BAR, 38.3)
+regra("ISOW7741 sem plano", *ISOW_ZONA, trilhas=False)
+regra("ISOW7741 sem trilha interna", *ISOW_ZONA, layers=COBRE[1:])
 
 txt = pcbnew.PCB_TEXT(board)
 txt.SetText("PERIGO: LADO DA REDE (ISOLADO) — não tocar com a placa energizada")
