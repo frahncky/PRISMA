@@ -44,7 +44,8 @@ python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # propost
 5. **`potencia.py`:**
    - Placa 01: áreas de cobre ao longo das rotas de potência.
    - Placas 01 e 02: vias de costura de GND/SYS (ou GND/GND_ISO) ao lado dos capacitores. Cada via é testada contra colisão, e as que o DRC recusar são removidas.
-6. **DRC final**, com paridade do esquema.
+6. **`serigrafia.py`:** cada referência vai para perto da peça, sem cobrir pad, outra serigrafia nem a borda (0,8 mm de altura, traço 0,15 mm). Sem lugar livre, ela vai para a F.Fab e continua no desenho de montagem.
+7. **DRC final**, com paridade do esquema.
 
 ## Arquivos
 
@@ -60,6 +61,7 @@ python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # propost
 | `rota.py` | Python do KiCad | importa a rota e enche o GND externo |
 | `alargar.py`, `ajustes.py` | Python do KiCad | largura das trilhas de potência (placa 01) |
 | `potencia.py` | Python do KiCad | áreas de cobre de potência e vias de costura |
+| `serigrafia.py` | Python do KiCad | posição das referências na serigrafia |
 | `lacos_boost.py` | Python do KiCad | mede os laços SW → indutor e VOUT → 100 nF dos boosts (diagnóstico) |
 
 ## Decisões que estão no código

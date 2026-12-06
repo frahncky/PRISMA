@@ -214,7 +214,7 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 `python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
 
-Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 152 peças. DRC sem erros, tudo conectado, paridade com o esquema. Os avisos são só de serigrafia (138).
+Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 152 peças. DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: 146 referências ao lado da peça e 6 sem lugar livre, que ficam só na F.Fab (C41, FB2, R21, R27, R28, R53).
 
 | Região | O que tem | Por quê |
 |---|---|---|
@@ -234,7 +234,7 @@ Para revisar à mão no KiCad antes de fabricar:
 - Trocar os footprints provisórios: conector M8 (hoje barra de 4 pinos) e borne de 4 mm de segurança.
 - Laço do isoPower: o leiaute já segue a Figura 12-1 (C41/C42/C14, FB2/FB4, áreas de regra "ISOW7741 sem plano"). Conferir à mão se as trilhas VISOOUT/GND2 até os capacitores ficaram simétricas, como pede o datasheet.
 - Tamanho da placa: sobra área no canto de baixo à esquerda e no meio de cima. Encolher quando a caixa estiver definida.
-- Serigrafia (avisos do DRC).
+- Serigrafia: conferir a leitura das referências e onde pôr as 6 que ficaram na F.Fab (ou deixar só no desenho de montagem).
 
 ## Decisões do usuário
 
