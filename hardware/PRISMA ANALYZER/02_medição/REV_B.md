@@ -241,6 +241,27 @@ Para revisar à mão no KiCad antes de fabricar:
 - **Sensor de corrente:** TC classe 0,5 **e** Rogowski classe 1. Entrada configurável por canal, identificação no conector (2026-12-04).
 - **Padrão de calibração:** ainda não definido. O projeto não depende dele; as rotas estão em [calibracao.md](../../../docs/analyzer/calibracao.md).
 
+## Isolação: o que a CAT III 600 V pede (2026-12-06)
+
+A norma não é pública. Os números abaixo vêm de fontes secundárias e precisam ser conferidos no texto da IEC 61010-1 / 61010-2-030 antes de fabricar **[conferir]**.
+
+- **Relatório de ensaio de um multímetro CAT III 600 V** (laboratório Eurber, relatório EBSZ240403023S, PD2, até 2000 m): limites aplicados de **5,5 mm (básica) e 10,5 mm (reforçada) no ar**. Na placa, 5,5 mm para a básica; na caixa, 7,1 / 14,2 mm de escoamento.
+- **TI SLLA563 (IEC 61010-1, Tabela K.2, rede em categoria II):** 3,0 mm básica / 6,0 mm reforçada de 300 a 600 V. Essa é a base do certificado "reforçado EN 61010-1 até 600 V rms" dos isoladores, e **não** se aplica a entrada de medição CAT III.
+- **Pela IEC 60664-1 (estimativa):** o impulso da CAT III 600 V é de 6 kV, e a isolação reforçada sobe um nível, para 8 kV. Isso dá ≈ 8 mm no ar, contra os 10,5 mm do relatório. A diferença tem de ser resolvida na norma.
+
+Com qualquer desses números, os **7,25 mm** entre os pads do U3/U4 **não bastam para isolação reforçada em CAT III 600 V**. Os 8 mm dos próprios isoladores também não. Com **CAT III 300 V** (impulso de 4 kV, reforçada a 6 kV ≈ 5,5 mm), a placa atual atende.
+
+O que decide é a tensão **ao terra** nas entradas:
+- 480Y/277 V, 380/220 V ou 220/127 V com neutro aterrado: no máximo 277 V ao terra. CAT III 300 V cobre.
+- Um sistema de 480 V em triângulo sem neutro (ou com fase aterrada): até 480 V ao terra. Esse caso pede 600 V.
+
+Caminhos:
+1. **Manter CAT III 600 V reforçada:** barreira de ≥ 10,5 mm, com isoladores de corpo extra-largo e alimentação isolada com o mesmo afastamento.
+   - Isoladores: DWW, > 14,5 mm, como o ISO7741DWW. Falta achar o equivalente do ISO7762.
+   - Alimentação isolada: o ISOW7741 não existe em corpo extra-largo. Precisa de um conversor com transformador de isolação reforçada.
+2. **Declarar CAT III 300 V** (cobre sistemas de até 480 V entre fases com neutro aterrado): a placa atual serve.
+3. **Declarar CAT II 600 V:** para medições depois da tomada, não no quadro.
+
 ## Conferido nos datasheets (2026-12-06)
 
 | Item | Fonte | Resultado | Ação |
