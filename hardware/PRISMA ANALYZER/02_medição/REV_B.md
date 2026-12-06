@@ -1,6 +1,6 @@
 # PRISMA ANALYZER · 02 Medição — rev B (proposta)
 
-**Estado:** esquema proposto, 2026-12-04. ERC sem erros nem avisos (`kicad-cli`). Ainda não há PCB nem protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar.
+**Estado:** esquema proposto, 2026-12-04. ERC sem erros nem avisos (`kicad-cli`). PCB gerada em 2026-12-06 (`gerar_pcb.py 02b`, DRC limpo; ver [PCB](#pcb-rascunho-gerado)). Ainda não há protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar.
 
 O esquema é gerado por [ferramentas/esquema_02b.py](../ferramentas/esquema_02b.py) em `ferramentas/saida/02_medição_revB/`. O esquema do projeto (rev A) **não** foi tocado:
 
@@ -195,6 +195,32 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 
 Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a identificação pode ser simulada no app.
 
+## PCB (rascunho gerado)
+
+`python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
+
+Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 144 peças. DRC sem erros, tudo conectado, paridade com o esquema. Os avisos são só de serigrafia (138).
+
+| Região | O que tem | Por quê |
+|---|---|---|
+| Esquerda (rede, x < 78,6 mm) | bornes na borda; cada fase numa linha com os 4 MELF a 9 mm de passo (3 mm entre pads) e a perna baixa | classe HV com 1,5 mm de folga; pulso dividido por 4 |
+| Meio dos divisores | TH1 (NTC da tensão) | mede a temperatura dos resistores que derivam |
+| Junto do U1 | filtros dos 6 canais colados nos pinos; ADR4525 (U2), divisor da referência e 47 kΩ logo abaixo | trecho filtrado curto; referência e ADC na mesma temperatura |
+| Barreira (x = 82 mm) | U3 ISOW7741 e U4 ISO7762, lado 1 à direita; faixa sem cobre de 6,8 mm em todas as camadas e ranhura fresada fora dos corpos | ver abaixo |
+| Direita, embaixo | U5 girado 90° (entradas para baixo, SPI para cima), filtros nos pinos; conectores na borda de baixo com ESD e polarização junto do pino; TH2 entre os conectores | o trecho sem filtro, de 100 kΩ, fica em 43–56 mm (era ~70 mm com o ADC no alto): importa com o Rogowski passivo, de µV/A |
+| Direita, em cima | J10, pull-ups, DS2484, PCA9536 e TMUX1108 | SPI e I2C longe das entradas analógicas |
+
+Comprimentos medidos depois da rota (filtro → pino do ADC): 7–19 mm por perna, com diferença P/N de até 6 mm (V2). Com τ ≈ 2–7 µs, essa diferença dá um atraso da ordem de ps: não importa. O Freerouting não roteia em par; se a bancada mostrar ruído de modo comum nos canais de corrente, rotear os pares IA–IN à mão, lado a lado, sobre o plano de GND.
+
+**Barreira.** Com SOIC-16W/20W, os pads dos dois lados ficam a 7,25 mm entre si (pad a 3,625 mm do centro). Por isso a faixa sem cobre continua em 2 × 3,4 mm: ela só fica mais larga com isoladores de corpo extra-largo (≈ 14,5 mm). A ranhura sob os corpos não dá para fazer sem cortar a placa em duas. Se a IEC 61010-1 pedir mais de 7,25 mm de escoamento para CAT III 600 V **[conferir]**, a saída é o encapsulamento extra-largo, e `XB`/`BAR` de `placa_02b.py` mudam. `rota.py` lê a faixa da própria placa (área de regra "barreira de isolação").
+
+Para revisar à mão no KiCad antes de fabricar:
+
+- Trocar os footprints provisórios: conector M8 (hoje barra de 4 pinos) e borne de 4 mm de segurança.
+- Laço do isoPower: C14/FB2/C15 junto dos pinos 12 e 14 do U3 e capacitância de costura GND–GND_ISO pela barreira, como no leiaute de referência do datasheet do ISOW7741 **[conferir]**.
+- Tamanho da placa: sobra área no canto de baixo à esquerda e no meio de cima. Encolher quando a caixa estiver definida.
+- Serigrafia (avisos do DRC).
+
 ## Decisões do usuário
 
 - **Sensor de corrente:** TC classe 0,5 **e** Rogowski classe 1. Entrada configurável por canal, identificação no conector (2026-12-04).
@@ -211,7 +237,8 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
   - escoamento e isolação da IEC 61010-1 para CAT III 600 V.
 - [ ] Escolher o conector M8 (ou M12) e trocar o footprint provisório.
 - [ ] Escolher a rede casada de 4 resistores do divisor da referência (ex.: LT5400 ou ACAS AT) **[conferir]**.
-- [ ] PCB (`placa_02b.py`): barreira mais larga, monitores perto dos ADCs, NTC de tensão junto ao divisor, roteamento simétrico P/N.
+- [x] PCB (`placa_02b.py`, `gerar_pcb.py 02b`): monitores perto dos ADCs, NTC de tensão junto ao divisor, filtros nos pinos; DRC limpo.
+- [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo).
 - [x] Firmware: itens 1–5 acima (testado no PC, firmware 0.10).
 - [ ] Bancada da primeira placa: [roteiro e critérios](../../../docs/analyzer/bancada-rev-b.md) (`scripts/bancada_analyzer.py`).
 - [x] RTC com bateria: fica na placa 01 rev B (DS3231SN + CR2032, I2C 0x68 no J5; ver o LEIAME da 01). Firmware 0.11 com `ANALYZER_RTC=1`; esquema proposto em `ferramentas/esquema_01b.py` e PCB gerada (`gerar_pcb.py 01b`, DRC limpo). Falta a revisão manual da PCB.

@@ -1,6 +1,6 @@
 """Revisão de potência (placa 01) e vias de costura (placas 01 e 02).
 
-    python.exe potencia.py <pcb> 01|02
+    python.exe potencia.py <pcb> 01|02|02b
 """
 # Placa 01:
 #  1) zonas de cobre ao longo das rotas de potência (trilhas + pads infladas), por rede
@@ -22,7 +22,7 @@ POUR = {  # rede: quanto inflar (mm) de cada lado da trilha/pad
     "/VIN_USB": 0.8, "/SRC1": 0.8, "/SRC2": 0.8, "/SYS": 1.0,
 }
 STITCH = {"GND": pcbnew.In1_Cu, "/SYS": pcbnew.In2_Cu}  # redes com plano interno
-if PLACA == "02":
+if PLACA.startswith("02"):
     POUR = {}
     STITCH = {"GND": pcbnew.In1_Cu, "/GND_ISO": pcbnew.In1_Cu}
 VIA_D, VIA_DRILL, CLR = 0.6, 0.3, 0.2
@@ -139,7 +139,7 @@ def drc(path):
 
 
 board = pcbnew.LoadBoard(PCB)
-if PLACA == "02":  # jacks P2 e jumpers: a biblioteca os marca fora da BOM; o esquema não
+if PLACA == "02":  # rev A: jacks P2 e jumpers: a biblioteca os marca fora da BOM; o esquema não
     for fp in board.GetFootprints():
         if fp.GetReference() in ("J6", "J7", "J8", "J9") or fp.GetReference().startswith("JP"):
             fp.SetExcludedFromBOM(False)

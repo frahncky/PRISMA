@@ -143,7 +143,7 @@ Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV
 - [ ] Fonte de referência de precisão para o autoteste. **Esquema:** ADR4525 num canal dedicado de cada ADC, medida o tempo todo, sem interromper a medição.
 - [ ] Identificação do sensor de corrente no conector. **Esquema:** M8 4 pinos com trava, EEPROM DS28E07 no plugue, DS2484 + TMUX1108 + PCA9536 no I2C; formato do registro definido.
 - [ ] Isolação reforçada. **Esquema:** ISOW7741 + ISO7762. Falta conferir o escoamento exigido pela IEC 61010-1 e, se preciso, usar encapsulamento extra-largo.
-- [ ] Roteamento analógico simétrico, longe do clock e do SPI (PCB da rev B).
+- [ ] Roteamento analógico simétrico, longe do clock e do SPI (PCB da rev B). **PCB gerada** (`gerar_pcb.py 02b`, DRC limpo): filtros nos pinos dos ADCs, diferença P/N ≤ 6 mm, SPI e clock do lado oposto às entradas. Falta a revisão manual e a bancada.
 
 **Firmware (ESP32-S3)**
 

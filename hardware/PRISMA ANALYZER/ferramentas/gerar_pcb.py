@@ -1,9 +1,10 @@
 """Gera a PCB de uma placa do PRISMA ANALYZER a partir do esquema do projeto.
 
-    python gerar_pcb.py 01|01b|02 [--passadas N] [--instalar]
+    python gerar_pcb.py 01|01b|02|02b [--passadas N] [--instalar]
 
-01b: rev B da placa 01 (com o RTC). O esquema sai de esquema_01b.py, e não do projeto;
-o resultado fica em ferramentas/saida/01_alimentação_revB/ (sem --instalar).
+01b, 02b: rev B das placas 01 (com o RTC) e 02 (ADS131M08, barreira reforçada, sensores
+identificados). O esquema sai de esquema_0Xb.py, e não do projeto; o resultado fica em
+ferramentas/saida/<placa>_revB/ (sem --instalar). A 01b usa placa_01.py; a 02b, placa_02b.py.
 
 Etapas (cada uma imprime um resumo):
   1. pasta de trabalho em ferramentas/saida/<placa>/ com o esquema do projeto e um
@@ -26,8 +27,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from kicad_env import CLI, FREEROUTING_JAR, PYTHON  # noqa: E402
 
-PROJETOS = {"01": "01_alimentação", "01b": "01_alimentação", "02": "02_medição"}
-REVISOES = {"01b": ("esquema_01b.py", "01_alimentação_revB")}   # esquema gerado, pasta de trabalho
+PROJETOS = {"01": "01_alimentação", "01b": "01_alimentação", "02": "02_medição", "02b": "02_medição"}
+REVISOES = {"01b": ("esquema_01b.py", "01_alimentação_revB"),   # esquema gerado, pasta de trabalho
+            "02b": ("esquema_02b.py", "02_medição_revB")}
 BASE = {"01b": "01"}                                              # mesma placa, mesmas regras e scripts
 
 # Net classes: todas roteiam a 0,2 mm (passo de 0,4 mm no BQ25798); a corrente alta vai
@@ -37,6 +39,7 @@ CLASSES = {
     "01": [("Power", 0.2, 0.15, 0.8, 0.4), ("HighCurrent", 0.2, 0.15, 0.8, 0.4)],
     "02": [("HV", 0.3, 1.5, 0.6, 0.3), ("Power", 0.3, 0.15, 0.6, 0.3)],
 }
+CLASSES["02b"] = CLASSES["02"]
 PADROES = {
     "01": [("HighCurrent", n) for n in ("/SYS", "/BAT", "/BAT_PACK", "/SW1", "/SW2", "/SW_H", "/SW_A", "/+5V_HMI")]
     + [("Power", n) for n in ("/VBUS", "/PMID", "/VIN_DC", "/VIN_DC_J", "/VIN_USB", "/SRC1", "/SRC2", "/+5V_AUX",
@@ -44,6 +47,9 @@ PADROES = {
     "02": [("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3", "H4", "H5")]
     + [("Power", n) for n in ("/+3V3", "/VISO", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO")],
 }
+# Rev B: divisor de 4 MELF (L*_H1–H3); VISO_OUT é a saída do isoPower antes da ferrite.
+PADROES["02b"] = ([("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3")]
+                  + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO")])
 # Folga mínima global de 0,1 mm: os pads S/G do footprint VSON NexFET (placa 01) ficam a
 # 0,14 mm; placa_01.py dá a esses footprints folga local de 0,12 mm.
 REGRAS = dict(min_track_width=0.15, min_clearance=0.1, min_via_diameter=0.5, min_hole_clearance=0.25,

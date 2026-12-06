@@ -1,9 +1,10 @@
 """Importa a rota do Freerouting (SES), enche GND nas camadas externas e salva.
 
-    python.exe rota.py <pcb> <ses> 01|02
+    python.exe rota.py <pcb> <ses> 01|02|02b
 
-Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02: GND_ISO à esquerda e GND à
-direita da barreira, sem cruzá-la.
+Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02 (rev A e B): GND_ISO à esquerda e
+GND à direita da barreira, sem cruzá-la. A faixa da barreira vem da área de regra
+"barreira de isolação" que placa_02.py / placa_02b.py desenham.
 """
 import sys
 import pcbnew
@@ -32,11 +33,13 @@ def zone(layer, net, x1, x2):
     board.Add(zn)
 
 
+barreira = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetZoneName() == "barreira de isolação"]
+assert barreira or not PLACA.startswith("02"), "placa 02 sem a área de regra da barreira"
 for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
-    if PLACA == "02":
-        xb, bar = bbox.GetLeft() + pcbnew.FromMM(76.0), pcbnew.FromMM(3.4)  # XB e BAR de placa_02.py
-        zone(layer, "/GND_ISO", bbox.GetLeft() + M, xb - bar)
-        zone(layer, "GND", xb + bar, bbox.GetRight() - M)
+    if PLACA.startswith("02"):
+        faixa = barreira[0].GetBoundingBox()
+        zone(layer, "/GND_ISO", bbox.GetLeft() + M, faixa.GetLeft())
+        zone(layer, "GND", faixa.GetRight(), bbox.GetRight() - M)
     else:
         zone(layer, "GND", bbox.GetLeft() + M, bbox.GetRight() - M)
 pcbnew.ZONE_FILLER(board).Fill(board.Zones())

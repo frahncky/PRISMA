@@ -26,6 +26,7 @@ $env:FREEROUTING_JAR = "C:/caminho/freerouting-2.6.0.jar"
 python gerar_pcb.py 02                 # gera em saida/02_medição/ e mostra o DRC
 python gerar_pcb.py 01 --instalar      # gera e, com DRC limpo, substitui a PCB do projeto
 python gerar_pcb.py 01b                # rev B da placa 01 (com o RTC): esquema e PCB em saida/01_alimentação_revB/
+python gerar_pcb.py 02b                # rev B da placa 02: esquema e PCB em saida/02_medição_revB/
 
 python esquema_01.py saida/01_alimentação.kicad_sch   # esquema da placa 01, do zero
 python esquema_01b.py saida/01_alimentação_revB/01_alimentação.kicad_sch   # rev B da placa 01 (com o RTC)
@@ -53,9 +54,9 @@ python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # propost
 | `sch_lib.py` | Python | símbolos das bibliotecas do KiCad, fios, rótulos, GND, PWR_FLAG e escrita do `.kicad_sch` |
 | `esquema_01.py`, `esquema_02.py` | Python | o desenho de cada esquema (blocos, valores, ligações) |
 | `esquema_01b.py` | Python | rev B proposta da placa 01: a rev A (`esquema_01.desenhar`) mais o RTC DS3231SN + CR2032 ([LEIAME](../01_alimentação/LEIAME.md#rev-b-rtc-com-bateria)); PCB com `gerar_pcb.py 01b` (posições em `placa_01.py`) |
-| `esquema_02b.py` | Python | rev B proposta da placa 02 ([REV_B.md](../02_medição/REV_B.md)); ainda sem `placa_02b.py` |
+| `esquema_02b.py` | Python | rev B proposta da placa 02 ([REV_B.md](../02_medição/REV_B.md)); PCB com `gerar_pcb.py 02b` (posições em `placa_02b.py`) |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
-| `placa_01.py`, `placa_02.py` | Python do KiCad | montagem e posicionamento de cada placa |
+| `placa_01.py`, `placa_02.py`, `placa_02b.py` | Python do KiCad | montagem e posicionamento de cada placa (a 01b usa `placa_01.py`) |
 | `rota.py` | Python do KiCad | importa a rota e enche o GND externo |
 | `alargar.py`, `ajustes.py` | Python do KiCad | largura das trilhas de potência (placa 01) |
 | `potencia.py` | Python do KiCad | áreas de cobre de potência e vias de costura |
@@ -66,4 +67,4 @@ python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # propost
 - **Trilhas a 0,2 mm no roteamento, em todas as classes.** Os pinos do BQ25798 têm passo de 0,4 mm, e trilha larga não encosta neles. A corrente alta vai pelos planos internos (SYS e GND) e pelas áreas de cobre.
 - **Folga local de 0,12 mm nos FETs (placa 01).** O footprint VSON NexFET da biblioteca tem pads S/G a 0,14 mm e traz folga própria de 0,15 mm.
 - **Jack P2 (placa 02).** O footprint traz um recorte de borda; ele é removido, e a frente do jack fica na borda reta da placa.
-- **Barreira (placa 02).** `XB` e `BAR` em `placa_02.py` definem a faixa sem cobre (área de regra em todas as camadas). `rota.py` usa os mesmos valores. Se mudar um, mude o outro.
+- **Barreira (placa 02, rev A e B).** `XB` e `BAR` em `placa_02.py` / `placa_02b.py` definem a faixa sem cobre (área de regra "barreira de isolação" em todas as camadas). `rota.py` lê a faixa dessa área para separar o GND_ISO do GND; não há valor repetido para manter igual.
