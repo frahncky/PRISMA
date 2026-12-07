@@ -84,7 +84,7 @@ Para revisar à mão no KiCad antes de fabricar:
 ## Pendências antes da PCB
 
 - [x] Isat do XAL7030-222 (precisa de ≥ 11 A em L2, com o ILIM de 9,4 A): **18,0 A** típicos (queda de 30 % de L a 25 °C); Irms 10,0 A com elevação de 20 °C e 12,9 A com 40 °C; DCR 13,7 mΩ típ. / 15,1 mΩ máx. (Coilcraft, documento 863-1).
-- [ ] Escolher a célula 18650 e o módulo BMS 1S; definir o conector do NTC no pack. Proposta em [AUTONOMIA.md](AUTONOMIA.md): 1S2P de ~3,5 Ah (~2,3 h de uso típico), aguardando decisão.
+- [ ] Escolher a célula 18650 e o módulo BMS 1S; definir o conector do NTC no pack. Proposta em [AUTONOMIA.md](AUTONOMIA.md): 1S2P de ~3,5 Ah (~2,3 h de uso típico), **decidido em 2026-12-06**. Falta escolher a célula (LG MJ1 ou Samsung 35E) e o BMS.
 - [ ] Revisar a compensação dos boosts com a carga real (transiente do Raspberry).
 - [ ] Confirmar a pinagem do footprint do jack e do USB-C escolhidos.
 - [x] Rev B: DS3231SN e CR2032 no esquema proposto (`esquema_01b.py`).

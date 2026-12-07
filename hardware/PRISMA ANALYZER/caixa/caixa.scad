@@ -53,6 +53,15 @@ usb_y = 14 + 76;  usb_z = z_placa - 1.6 - 1.6; // USB-C (J1 da placa 01) [confer
 jack_y = 14 + 50; jack_z = z_placa - 1.6 - 6.5;// jack 12 V (J2) [conferir altura do centro]
 botao_y = 140;  botao_z = 40;  botao_d = 12.2; // botão liga/desliga de painel (fio até o QON) [conferir]
 
+// --- bateria 1S2P (2 × 18650, AUTONOMIA.md da placa 01): berço na tampa, embaixo da placa 01 ---
+// O pack (suporte de 2 vias ou células soldadas) apoia em 3 trilhos e é preso por 2 abraçadeiras
+// que passam por baixo dele, entre os trilhos, e saem pelos vãos das paredes. [conferir no pack]
+bat = [139, 108, 80, 44];                      // vão interno: x, y, largura, altura na vista de frente
+bat_d = 20;                                    // espessura do pack
+bat_trilho = 2.5;                              // folga embaixo para a abraçadeira
+berco_h = 8;  berco_t = 2;                     // parede do berço
+bat_abr = [20, 60];                            // abraçadeiras (x a partir de bat[0]), vãos de 6 mm
+
 // --- colunas de fechamento (bacia); [x, y, parede mais próxima] ---
 fecho = [[t + 3.5, t + 3.5, "cima"], [W - t - 3.5, t + 3.5, "cima"], [185, t + 3.5, "cima"],
          [t + 3.5, H - t - 3.5, "baixo"], [W - t - 3.5, H - t - 3.5, "baixo"], [127, H - t - 3.5, "baixo"]];
@@ -150,11 +159,18 @@ module tampa() {
             for (p = concat(p02_furos, p01_furos)) at(p[0], p[1], z_placa) cylinder(d = boss_d, h = placa_hs);
             // nervura isolante entre a placa 02 (rede) e a placa 01
             bloco_v(125.7, 14, 1.6, 110, Dt - 30, 30);
-            // berço da 18650 (suporte comprado, 2 parafusos M3) [conferir]
-            for (x = [150, 225]) at(x, 128, Dt - 5) cylinder(d = boss_d, h = 5);
+            // berço do pack 1S2P: moldura e trilhos
+            difference() {
+                bloco_v(bat[0] - berco_t, bat[1] - berco_t, bat[2] + 2 * berco_t, bat[3] + 2 * berco_t,
+                        Dt - berco_h, berco_h);
+                bloco_v(bat[0], bat[1], bat[2], bat[3], Dt - berco_h - 1, berco_h + 2);
+                for (a = bat_abr) bloco_v(bat[0] + a - 3, bat[1] - berco_t - 1, 6, bat[3] + 2 * berco_t + 2,
+                                          Dt - berco_h - 1, berco_h + 2);
+            }
+            for (x = [4, bat[2] / 2 - 3, bat[2] - 10])
+                bloco_v(bat[0] + x, bat[1], 6, bat[3], Dt - bat_trilho, bat_trilho);
         }
         for (p = concat(p02_furos, p01_furos)) at(p[0], p[1], z_placa - 1) cylinder(d = ins_d, h = ins_h + 1);
-        for (x = [150, 225]) at(x, 128, Dt - 6) cylinder(d = ins_d, h = ins_h);
         // folga das colunas de fechamento no degrau
         for (p = fecho) at(p[0], p[1], Dt - 3) cylinder(d = boss_d + 1, h = 3);
         // parafusos de fechamento, escareados por fora
@@ -163,7 +179,7 @@ module tampa() {
             translate([0, 0, 1 + tl - 1.6]) cylinder(d1 = parafuso_d, d2 = 6.6, h = 1.61);
         }
         // ventilação sobre a placa 01 e o Pi
-        for (y = [146 : 6 : 194]) bloco_v(150, y - 1.25, 90, 2.5, Dt - 1, tl + 2);
+        for (y = [158 : 6 : 200]) bloco_v(150, y - 1.25, 90, 2.5, Dt - 1, tl + 2);  // abaixo do berço
     }
 }
 
@@ -182,7 +198,7 @@ module montagem() {
     for (y = m8_y) bloco(0, y - 7, z_m8 - 7, 13, 14, 14, "blue");                  // M8 por dentro (corpo de 9,5 mm)
     bloco(13, m8_y[0] - 8, z_m8 - 14, 1.6, 70, 22, "darkgreen");                  // placa 03 (adaptador), 70 × 22
     for (y = m8_y) bloco(14.6, y - 5, z_m8 - 12.5, 6, 10, 5, "white");            // JST PH na face de baixo
-    bloco(140, 117, Dt - 25, 78, 22, 20, "yellow");                                // 18650 no suporte
+    bloco(bat[0], bat[1], Dt - bat_trilho - bat_d, bat[2], bat[3], bat_d, "yellow");  // pack 1S2P
 }
 
 // --- faixa de teste: um pedaço de parede impresso EM PÉ, como a parede da bacia sai na mesa ---

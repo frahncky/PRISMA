@@ -64,7 +64,10 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
 - **Raspberry Pi 5:** nas costas da tela, na furação própria (M2,5, 49 × 58 mm).
 - **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 35–195 mm). Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa, com insertos M3.
 - **Placa 01 (alimentação, 120 × 90 mm):** girada 180°, em cima à direita (x 129–249, y 14–104 mm). O USB-C (J1) e o jack (J2) ficam junto da lateral direita, e o XT30 para dentro.
-- **Bateria 18650:** num suporte comprado, embaixo da placa 01, preso em 2 colunas M3 da tampa.
+- **Bateria 1S2P (2 × 18650):** decisão de 2026-12-06, ver [AUTONOMIA.md](../01_alimentação/AUTONOMIA.md).
+  - Fica num berço da tampa, embaixo da placa 01: vão de 80 × 44 mm, parede de 8 mm, 1,5 mm de folga para as colunas da placa 01.
+  - O pack (suporte de 2 vias ou células soldadas, ≤ 20 mm de espessura) apoia em 3 trilhos de 2,5 mm. Duas abraçadeiras passam por baixo dele, entre os trilhos, e saem pelos vãos de 6 mm das paredes.
+  - Os rasgos de ventilação da tampa começam abaixo do berço.
 - **Face de cima:** 5 furos de 12,2 mm para os bornes Hirschmann SEB 2610 (L1, L2, L3, N, PE), com passo de 19 mm. A parede tem um reforço de 4 mm em volta de cada furo, e o borne aceita painel de até 6 mm.
 - **Lateral esquerda:** 4 furos em "D" para os M8 Phoenix 1694376 (Ø 12,2 mm com chato a 10 mm, conforme o datasheet), na frente dos JST: I1, I2, I3 e IN. A parede fica com 3,5 mm nesse ponto, abaixo do máximo de 4,0 mm do conector. O conector entra por dentro, e a porca chata aperta por fora.
 - **Lateral direita:**
@@ -106,7 +109,7 @@ Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada.
   - altura do centro do USB-C e do jack em relação à placa 01;
   - Pi 5 com o cooler;
   - alto-falante;
-  - suporte da 18650;
+  - pack 1S2P (cabe em 80 × 44 × 20 mm?);
   - botão de painel.
 - [ ] Imprimir a faixa de teste (abaixo) e passar as medidas que deram certo para o `caixa.scad`.
 - [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Falta decidir como ligar os fios aos pinos do M8 (ver chicotes.md).

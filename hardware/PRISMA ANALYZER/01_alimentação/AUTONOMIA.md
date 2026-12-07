@@ -30,7 +30,7 @@ Estimativa para escolher o pack. **Nada aqui foi medido no aparelho.** Os númer
 - o ESP teria de mandar o Pi desligar e religar (GPIO no EN do boost +5V_HMI);
 - e teria de guardar as agregações se a rede cair (não há SD).
 
-## Recomendação: 1S2P de 18650
+## Decisão: 1S2P de 18650 (usuário, 2026-12-06)
 
 1. **~2,3 h de uso típico e ~3,4 h com a tela mais fraca.** É o suficiente para uma inspeção. Para campanhas longas, o uso é na tomada, ou no modo registrador quando existir.
 2. **A corrente por célula cai à metade.** No pico ficam 3,1 A por célula, folgado para células de capacidade alta, que não são as de alta descarga: 3,5 Ah e 10 A de descarga contínua bastam.
@@ -62,7 +62,7 @@ Use as duas células **iguais, do mesmo lote**, soldadas por ponto (não em supo
 ## O que muda no projeto
 
 - [ ] Placa 01: nada no esquema. ICHG de 2,5 A vem pelo I2C.
-- [ ] Caixa: berço para suporte de 2 × 18650, com 4 colunas M3 em vez de 2 e ~42 mm de largura.
+- [x] Caixa: berço de 80 × 44 mm na tampa, com trilhos e vãos para 2 abraçadeiras (`caixa.scad`, `bat`).
 - [ ] Firmware do ESP: driver do BQ25798 (watchdog, ICHG, IINDPM, leitura de VBAT/IBAT/TS), bateria na linha de estado e aviso ao app.
 - [ ] App: indicador de bateria, brilho da tela automático (o maior ganho de autonomia) e desligamento controlado do Pi abaixo de ~5 %, para não corromper o cartão.
 
