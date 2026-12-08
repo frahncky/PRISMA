@@ -63,8 +63,9 @@ Use as duas células **iguais, do mesmo lote**, soldadas por ponto (não em supo
 
 - [ ] Placa 01: nada no esquema. ICHG de 2,5 A vem pelo I2C.
 - [x] Caixa: berço de 80 × 44 mm na tampa, com trilhos e vãos para 2 abraçadeiras (`caixa.scad`, `bat`).
-- [ ] Firmware do ESP: driver do BQ25798 (watchdog, ICHG, IINDPM, leitura de VBAT/IBAT/TS), bateria na linha de estado e aviso ao app.
-- [ ] App: indicador de bateria, brilho da tela automático (o maior ganho de autonomia) e desligamento controlado do Pi abaixo de ~5 %, para não corromper o cartão.
+- [x] Firmware do ESP: driver do BQ25798 (watchdog, ICHG, IINDPM, leitura de VBAT/IBAT/TS), bateria na linha de estado e aviso ao app. Firmware 0.16 com `ANALYZER_CHARGER=1` ([README do firmware](../../../firmware/analyzer_esp32s3/README.md#carregador-e-bateria-libanalyzer_acqbq25798-firmware-016)); testado no PC com o chip simulado, falta a bancada.
+- [x] App: indicador de bateria no painel, avisos no diagnóstico e desligamento controlado do Pi a 5 % sem fonte (quiosque com `--desligar-bateria`, [docs/quiosque.md](../../../docs/quiosque.md#bateria-do-analyzer)).
+- [ ] App: brilho da tela automático (o maior ganho de autonomia). Depende da tela escolhida: muitas telas HDMI de 10" não deixam o Pi controlar a luz de fundo.
 
 ## Medir (quando houver peças)
 

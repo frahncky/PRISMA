@@ -7,6 +7,7 @@ Exemplos:
     python -m prisma --port prisma.local --connect --painel   # pelo gateway Wi-Fi
     python -m prisma --painel            # painel touch em tela cheia
     python -m prisma --quiosque --port prisma.local   # medidor numa tela dedicada (docs/quiosque.md)
+    python -m prisma --quiosque --port /dev/ttyACM0 --desligar-bateria   # Raspberry dentro do ANALYZER
     python -m prisma --ligacao mono                  # experimento monofásico (bi, tri)
 """
 import argparse
@@ -32,6 +33,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="tela dedicada: só o painel, conecta e reconecta sozinho, sem demonstração "
                              "(usa --port ou a última porta)")
     parser.add_argument("--cursor", action="store_true", help="no quiosque, mantém o cursor do mouse visível")
+    parser.add_argument("--desligar-bateria", action="store_true",
+                        help="no quiosque, desliga este computador (o Raspberry do aparelho) quando a bateria do "
+                             "ANALYZER fica em 5 %% ou menos sem fonte, com 60 s para cancelar")
     parser.add_argument("--ligacao", choices=("mono", "bi", "tri"),
                         help="ligação do experimento: mono (fase A), bi (A e B) ou tri (A, B e C); fica salva")
     return parser.parse_args(argv)
@@ -83,6 +87,8 @@ def main(argv: list[str] | None = None) -> None:
         window.move(target.availableGeometry().topLeft())
     if args.quiosque:
         window.enter_kiosk(screen=target, hide_cursor=not args.cursor)
+        if args.desligar_bateria:
+            window.enable_battery_shutdown()
         if port:
             window.connect_serial()
         else:

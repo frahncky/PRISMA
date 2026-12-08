@@ -1,6 +1,7 @@
 # Partida automática do PRISMA em modo quiosque (Linux / Raspberry Pi OS).
 # Copie para ~/.config/autostart/ e ajuste o caminho do projeto e a porta.
-# Ver docs/quiosque.md.
+# Ver docs/quiosque.md. No Raspberry dentro do ANALYZER, acrescente --desligar-bateria
+# (desliga o sistema com a bateria no fim, antes de o cartão SD corromper).
 [Desktop Entry]
 Type=Application
 Name=PRISMA (quiosque)

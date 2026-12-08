@@ -26,10 +26,11 @@ from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIM
 from prisma.core.protocol import CMD_INFO, Sample
 from prisma.core.analyzer import (GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
                                   AnalyzerFrequency, AnalyzerInfo, AnalyzerSelfTest, AnalyzerSensor, AnalyzerWave,
-                                  AnalyzerWindow, MIN_CAL_WINDOWS,
-                                  analyzer_measurement, command as analyzer_command, flag_text,
+                                  AnalyzerWindow, BatteryState, MIN_CAL_WINDOWS,
+                                  analyzer_measurement, battery_from_status, command as analyzer_command, flag_text,
                                   sensor_write_commands)
 from prisma.core.analyzer_diagnostics import AnalyzerDiagnostics
+from prisma.core.battery_guard import ShutdownGuard, power_off
 from prisma.core.recording import CsvRecorder
 from prisma.core.link import link_label, network_address, network_url
 from prisma.core.serial_reader import SerialReader
@@ -134,6 +135,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._cal_check: dict | None = None  # verificação depois do ajuste, à espera de janelas
         self.analyzer_recent: deque[AnalyzerWindow] = deque(maxlen=50)  # ~10 s, para a calibração
         self.analyzer_diag = AnalyzerDiagnostics()
+        self.analyzer_battery: BatteryState | None = None  # bateria da placa 01 (linha de estado)
+        self.shutdown_guard: ShutdownGuard | None = None  # --desligar-bateria (quiosque)
+        self._power_off = power_off  # substituível nos testes
         self._analyzer_time_sent: float | None = None  # relógio do PC no último acerto da hora do aparelho
         self.energy = self.stats.energy
         self.reader: SerialReader | None = None
@@ -752,6 +756,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.analyzer_recent.clear()
         self._cal_check = None
         self.analyzer_diag = AnalyzerDiagnostics()
+        self.analyzer_battery = None
         self.board_info = None
         self.reader.message.connect(self._log)
         self.reader.disconnected.connect(lambda: self._on_disconnected() if self.reader is reader else None)
@@ -1086,6 +1091,39 @@ class MainWindow(FeaturesMixin, QMainWindow):
             fs = self.analyzer_info.fs if self.analyzer_info else None
             self.analyzer_diag.update_status(status.adc, fs)
             self._report_diagnosis()
+            self.analyzer_battery = battery_from_status(status.adc)
+            # Só pela USB: pela rede, linhas de estado forjadas poderiam desligar a tela.
+            if self.shutdown_guard is not None and self.kiosk and not getattr(self.reader, "network", False):
+                action = self.shutdown_guard.update(self.analyzer_battery, self._clock())
+                if action == "armed":
+                    self._log(f"Bateria em {self.analyzer_battery.percent:.0f} % sem fonte: o sistema desliga em "
+                              f"{self.shutdown_guard.countdown_s:.0f} s se a fonte não for ligada.")
+                elif action == "cancelled":
+                    self._log("Desligamento cancelado: fonte ligada ou bateria acima do limite.")
+
+    def enable_battery_shutdown(self, guard: ShutdownGuard | None = None) -> None:
+        """Quiosque no Raspberry do aparelho: desliga o sistema com a bateria no fim."""
+        self.shutdown_guard = guard or ShutdownGuard()
+        self._shutdown_timer = QTimer(self)
+        self._shutdown_timer.timeout.connect(self._check_shutdown)
+        self._shutdown_timer.start(1000)
+
+    def _check_shutdown(self) -> None:
+        guard = self.shutdown_guard
+        if guard is None or not self.kiosk or not guard.due(self._clock()):
+            return
+        self._log("Bateria no fim: desligando o sistema.")
+        if self.recorder is not None:
+            self.stop_recording()  # fecha o CSV/SQLite antes de cair
+        error = self._power_off()
+        if error:
+            guard.retry(self._clock())
+            self._log(f"Não foi possível desligar o sistema ({error}): nova tentativa em "
+                      f"{guard.countdown_s:.0f} s; desligue-o à mão se puder.")
+
+    def battery_notice(self) -> str:
+        guard = self.shutdown_guard
+        return guard.notice(self._clock()) if guard is not None and self.kiosk else ""
 
     def _report_diagnosis(self) -> None:
         new, gone = self.analyzer_diag.changes()
@@ -1252,12 +1290,14 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
     def _on_reconnecting(self, port: str) -> None:
         """Gateway na rede caiu: a thread tenta de novo; os dados já recebidos ficam."""
+        self.analyzer_battery = None  # a bateria não fica congelada no painel
         self._set_link_status(f"{link_label(port)} — reconectando…", theme.WARNING)
         self._set_mode(f"RECONECTANDO A {link_label(port)} — DADOS RETIDOS")
         self._board_info_asked = False
 
     def _on_disconnected(self) -> None:
         self.stop_recording()
+        self.analyzer_battery = None  # sem dados novos, a bateria some do painel
         self._serial_open_clock = None
         self._last_data_clock = None
         self._telemetry_warning_shown = False
@@ -1661,7 +1701,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             t, voltages = self.buffer.arrays(duration_s=0.12)
             currents = self.buffer.currents(duration_s=0.12)
             return PanelData(self.last_analysis[0] if self.last_analysis else None, self.mode, self.stats,
-                             t, voltages, currents, self.data_age())
+                             t, voltages, currents, self.data_age(), self.analyzer_battery, self.battery_notice())
         panel = getattr(self, "touch_panel", None)
         if panel is None or not panel.isVisible() or panel.kiosk != kiosk:
             if panel is not None and panel.isVisible():

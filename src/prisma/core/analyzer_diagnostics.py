@@ -24,7 +24,7 @@ from dataclasses import dataclass
 import math
 
 from .analyzer import (CHANNELS, FLAG_NO_SYNC, FLAG_OVERRANGE, AnalyzerConfig, AnalyzerInfo, AnalyzerSelfTest,
-                       AnalyzerWindow)
+                       AnalyzerWindow, BatteryState, battery_from_status)
 
 ERROR, WARNING, INFO = "erro", "aviso", "info"
 LEVEL_ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
@@ -45,6 +45,9 @@ RESET_ABNORMAL = {
     5: "a última partida foi pelo watchdog: uma tarefa do aparelho travou",
     7: "a última partida foi por queda de tensão: bateria fraca ou fonte instável",
 }
+BATTERY_LOW = 15.0               # % na bateria: aviso
+BATTERY_CRITICAL = 5.0           # %: o quiosque desliga o Raspberry (core/battery_guard.py)
+DISCHARGE_LIMIT_A = 5.5          # descarga acima disso: perto do BATFET (6 A RMS, placa 01)
 DAY_MS = 86_400_000
 REF_WARN = 5e-4                  # |g − 1| acima de 0,05 %: aviso (REV_B.md, autoteste)
 REF_ERROR = 2e-3                 # acima de 0,2 %: a referência ou o ADC está fora
@@ -146,7 +149,48 @@ class AnalyzerDiagnostics:
         if adc.get("wdt") == 0:
             found["status.wdt"] = Finding(INFO, "status.wdt", "watchdog desligado: um travamento não reinicia o "
                                                               "aparelho")
+        found.update(self._battery_checks(battery_from_status(adc),
+                                          rose("chg_restore") if previous is not None else 0.0))
         self._status = found
+
+    @staticmethod
+    def _battery_checks(bat: BatteryState | None, restored: float) -> dict[str, Finding]:
+        """Carregador BQ25798 e bateria da placa 01 (firmware com ANALYZER_CHARGER=1)."""
+        out: dict[str, Finding] = {}
+
+        def add(level: str, code: str, text: str) -> None:
+            out[code] = Finding(level, code, text)
+
+        if bat is None:
+            return out
+        if not bat.present:
+            add(WARNING, "bat.charger", "carregador (BQ25798) não responde no I2C: sem leitura da bateria, e a carga "
+                                        "fica nos padrões do chip (1 A)")
+            return out
+        if not bat.battery:
+            add(WARNING, "bat.absent", "bateria ausente ou desligada pelo BMS: uma queda da fonte desliga o aparelho")
+        elif bat.discharging and bat.percent is not None:
+            # Com fonte ligada e a bateria descarregando, a fonte não dá conta da carga.
+            fix = "ligue a fonte" if bat.on_battery else "a fonte não dá conta da carga: use o jack de 12 V"
+            if bat.percent <= BATTERY_CRITICAL:
+                add(ERROR, "bat.level", f"bateria em {bat.percent:.0f} %: {fix} agora (o aparelho vai desligar)")
+            elif bat.percent <= BATTERY_LOW:
+                add(WARNING, "bat.level", f"bateria em {bat.percent:.0f} %: {fix}")
+        if bat.faults():
+            add(ERROR, "bat.fault", "carregador em falha: " + ", ".join(bat.faults()))
+        if bat.temperature in ("frio", "quente"):
+            add(WARNING, "bat.temp", f"bateria {'fria' if bat.temperature == 'frio' else 'quente'} (NTC fora de "
+                                     "0–60 °C): carga suspensa")
+        elif bat.temperature in ("fresco", "morno") and bat.charging:
+            add(INFO, "bat.temp", f"bateria {'fresca' if bat.temperature == 'fresco' else 'morna'}: carga com "
+                                  "corrente ou tensão reduzida (JEITA)")
+        if -bat.current_a > DISCHARGE_LIMIT_A:
+            add(WARNING, "bat.current", f"descarga de {-bat.current_a:.1f} A, perto do limite do BATFET (6 A): "
+                                        "reduza o brilho da tela ou ligue a fonte")
+        if restored > 0:
+            add(WARNING, "bat.restore", "o carregador voltou aos padrões (watchdog do BQ25798 ou reinício) e foi "
+                                        "reprogramado: o laço do ESP32-S3 parou por mais de 40 s?")
+        return out
 
     def update_selftest(self, st: AnalyzerSelfTest) -> None:
         """Canais 4–7 dos ADS131M08: referência, NTC e a temperatura da calibração."""
