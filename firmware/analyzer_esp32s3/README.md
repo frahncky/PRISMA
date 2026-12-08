@@ -91,7 +91,7 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
 | `ANALYZER_RTC` | 0 | 1 = lê e acerta o RTC DS3231 da placa 01 rev B (I2C 0x68, bateria CR2032) |
 | `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B (provisório: o mapa de pinos do ESP na rev B ainda não existe) |
-| `ANALYZER_WDT_MS` | 8000 | watchdog (firmware 0.15): aquisição, processamento e o laço principal; um deles parado por esse tempo reinicia o aparelho. 0 = desligado |
+| `ANALYZER_WDT_MS` | 8000 | watchdog (firmware 0.15): aquisição, processamento e o laço principal; um deles parado por esse tempo reinicia o aparelho. 0 = desligado (nada vigiado); mínimo de 100 ms |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
 

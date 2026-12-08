@@ -414,19 +414,26 @@ bool initAdcs() {
 
 // ---------- tarefas ----------
 
-// Inscreve a tarefa que chama no watchdog e o alimenta no máximo uma vez por segundo:
-// esp_task_wdt_reset() a cada amostra (16 kSPS) gastaria o tempo da leitura.
+// Tarefas que não conseguiram se inscrever no watchdog: com alguma, "wdt" sai 0.
+std::atomic<uint32_t> wdtJoinFailures{0};
+
+// Inscreve a tarefa que chama no watchdog e o alimenta no máximo uma vez por segundo
+// (ou a cada ¼ do tempo, se ele for menor): esp_task_wdt_reset() a cada amostra
+// (16 kSPS) gastaria o tempo da leitura.
 class WatchdogFeed {
  public:
   void join() {
 #if ANALYZER_WDT_MS
-    joined_ = esp_task_wdt_add(nullptr) == ESP_OK;
+    const esp_err_t err = esp_task_wdt_add(nullptr);
+    joined_ = err == ESP_OK || err == ESP_ERR_INVALID_ARG;  // INVALID_ARG: já inscrita
+    if (!joined_) wdtJoinFailures.fetch_add(1);
 #endif
   }
   void feed() {
 #if ANALYZER_WDT_MS
+    constexpr uint32_t kEveryMs = ANALYZER_WDT_MS / 4 < 1000 ? ANALYZER_WDT_MS / 4 : 1000;
     const uint32_t now = millis();
-    if (joined_ && now - last_ >= 1000) {
+    if (joined_ && now - last_ >= kEveryMs) {
       last_ = now;
       esp_task_wdt_reset();
     }
@@ -444,14 +451,17 @@ bool watchdogOk = false;
 // O Arduino-ESP32 já inicia o watchdog de tarefas (5 s, com reinício) vigiando só a
 // tarefa ociosa do núcleo 0. Aqui o tempo passa a ser ANALYZER_WDT_MS e a ociosa sai
 // da lista (idle_core_mask 0): o processamento ocupa o núcleo 0 por muito tempo sem
-// que isso seja travamento. Quem é vigiado são as três tarefas do aparelho.
+// que isso seja travamento. Quem é vigiado são as três tarefas do aparelho. Com
+// ANALYZER_WDT_MS 0, a ociosa também sai e nada fica vigiado.
 bool startWatchdog() {
-#if ANALYZER_WDT_MS
-  const esp_task_wdt_config_t c = {ANALYZER_WDT_MS, 0, true};
+  static_assert(ANALYZER_WDT_MS == 0 || ANALYZER_WDT_MS >= 100, "ANALYZER_WDT_MS: 0 ou pelo menos 100 ms");
+  const esp_task_wdt_config_t c = {ANALYZER_WDT_MS ? ANALYZER_WDT_MS : 5000, 0, ANALYZER_WDT_MS != 0};
   esp_err_t err = esp_task_wdt_reconfigure(&c);
+#if ANALYZER_WDT_MS
   if (err == ESP_ERR_INVALID_STATE) err = esp_task_wdt_init(&c);  // ainda não iniciado
   return err == ESP_OK;
 #else
+  (void)err;  // não iniciado (INVALID_STATE) também serve: nada vigiado
   return false;
 #endif
 }
@@ -1170,7 +1180,8 @@ void sendStatus() {
       static_cast<unsigned long>(flaggedWindows.load()), engine.synced() ? 1 : 0, psram ? 1 : 0,
       static_cast<unsigned long>(outDropLines.load()),
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
-      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), resetReason(), watchdogOk ? 1 : 0,
+      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), resetReason(),
+      watchdogOk && !wdtJoinFailures.load() ? 1 : 0,
       rtcText(), mqttText());
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
