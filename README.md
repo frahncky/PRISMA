@@ -181,7 +181,7 @@ flowchart LR
 | **Processamento** | ESP32-S3: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
 | **Alimentação** | Placa 01: BQ25798, bateria 1S, USB-C e 12 V |
 | **Saída** | Linhas JSON `pq_*` pela USB ou pelo Wi-Fi ([protocolo](docs/analyzer/protocolo.md)) |
-| **Áudio** | Placa 04: alto-falante (MAX98357A) e microfone (ICS-43434) no I2S do Raspberry Pi 5, na frente da caixa |
+| **Áudio** | Placa 04: alto-falante (MAX98357A) e microfone (ICS-43434) no I2S do Raspberry Pi 5, na frente da caixa. A frente não tem entrada de som para o microfone: por onde ele ouve está em aberto |
 
 > [!WARNING]
 > Nunca ligue tensão de rede direto ao ADC ou aos pinos do microcontrolador. Medições reais exigem transdutores **isolados** e condicionamento. Sem calibração rastreável, os valores exibidos são estimativas.
