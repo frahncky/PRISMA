@@ -29,14 +29,14 @@ As etapas vão da mais segura para a mais arriscada. Não pule etapas: cada uma 
 
 ## Etapa 2 — firmware
 
-O mapa de pinos do ESP na rev B ainda não está definido. Compile com os pinos reais:
+Monte o chicote pelo [mapa de pinos da rev B](../../firmware/analyzer_esp32s3/README.md#rev-b-j10-28-da-placa-02-e-j5-da-placa-01) e compile:
 
 ```bash
 cd firmware/analyzer_esp32s3
-PLATFORMIO_BUILD_FLAGS="-DANALYZER_REV_B=1 -DANALYZER_PIN_SCLK_V=12 -DANALYZER_PIN_MOSI_V=11 -DANALYZER_PIN_SDA=1 -DANALYZER_PIN_SCL=2" pio run -t upload
+PLATFORMIO_BUILD_FLAGS="-DANALYZER_REV_B=1" pio run -t upload
 ```
 
-Troque os números pelos do chicote. Os demais pinos (`ANALYZER_PIN_SCLK`, `_MOSI`, `_MISO_I`, `_MISO_V`, `_CS_I`, `_CS_V`, `_DRDY_I`, `_SYNC`) estão no [README do firmware](../../firmware/analyzer_esp32s3/README.md#pinos-j10-da-placa-02_medição--esp32-s3-devkitc-1).
+Os pinos padrão já são os do mapa. Se o chicote usar outros, passe os `ANALYZER_PIN_*` correspondentes.
 
 ## Etapa 3 — conferência automática (entradas em aberto)
 
