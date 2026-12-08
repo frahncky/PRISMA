@@ -46,6 +46,7 @@
 
 #include "ads131m.h"
 #include "analyzer_acq.h"
+#include "bq25798.h"
 #include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
@@ -146,7 +147,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.15.0"
+#define ANALYZER_FIRMWARE "0.16.0"
 #endif
 
 // ---------- watchdog ----------
@@ -175,7 +176,16 @@
 #ifndef ANALYZER_RTC
 #define ANALYZER_RTC 0
 #endif
-#define ANALYZER_I2C (ANALYZER_SENSOR_ID || ANALYZER_RTC)
+// ---------- carregador e bateria (placa 01) ----------
+// BQ25798 no I2C do J5 (0x6B): ICHG, IINDPM por entrada, watchdog do chip e leitura da
+// bateria na linha de estado (lib/analyzer_acq/bq25798). Sem a placa 01 no J5: 0.
+#ifndef ANALYZER_CHARGER
+#define ANALYZER_CHARGER 0
+#endif
+#ifndef ANALYZER_ICHG_MA
+#define ANALYZER_ICHG_MA 2500  // 1S2P de 18650: 0,36 C (AUTONOMIA.md)
+#endif
+#define ANALYZER_I2C (ANALYZER_SENSOR_ID || ANALYZER_RTC || ANALYZER_CHARGER)
 
 // ---------- rede (opcional, com include/secrets.h) ----------
 #ifndef PRISMA_TCP_PORT
@@ -959,6 +969,30 @@ void serviceRtc() {
 void serviceRtc() {}
 #endif
 
+// ---------- carregador ----------
+#if ANALYZER_CHARGER
+bq::Setup chargerSetup() {
+  bq::Setup s;
+  s.ichgMa = ANALYZER_ICHG_MA;
+  return s;
+}
+bq::Charger charger(wireBus, chargerSetup());
+void serviceCharger() { charger.service(millis()); }
+#else
+void serviceCharger() {}
+#endif
+
+// Campos do carregador na linha de estado (chg, bat_*: ver docs/analyzer/protocolo.md).
+const char *chargerText() {
+  static char text[256];
+#if ANALYZER_CHARGER
+  charger.statusFields(text, sizeof text);
+#else
+  text[0] = 0;
+#endif
+  return text;
+}
+
 bool saveSettings(const char *id) {
   cal::Settings s = settings;
   if (id && id[0]) cal::setId(s, id);
@@ -1157,7 +1191,7 @@ const char *mqttText() {
 }
 
 void sendStatus() {
-  char line[1024];  // pior caso (todos os contadores no máximo, RTC e MQTT): ~810
+  char line[1280];  // pior caso (todos os contadores no máximo, RTC, MQTT e carregador): ~1050
   const uint32_t acqMax = acqMaxUs.exchange(0), procMax = procMaxUs.exchange(0);
   const int n = snprintf(
       line, sizeof line,
@@ -1166,7 +1200,7 @@ void sendStatus() {
       "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"gain_err\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
       "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
-      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu,\"reset\":%d,\"wdt\":%d%s%s}}\r\n",
+      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu,\"reset\":%d,\"wdt\":%d%s%s%s}}\r\n",
       !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
       static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
       adcIdI, adcIdV, static_cast<unsigned long>(spiHzI), static_cast<unsigned long>(spiHzV),
@@ -1182,7 +1216,7 @@ void sendStatus() {
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
       static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), resetReason(),
       watchdogOk && !wdtJoinFailures.load() ? 1 : 0,
-      rtcText(), mqttText());
+      rtcText(), mqttText(), chargerText());
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
@@ -1257,6 +1291,7 @@ void loop() {
   serviceSensors();
   serviceSelfTest();
   serviceRtc();
+  serviceCharger();
 #if ANALYZER_MQTT
   if (mqttResend.exchange(false)) {  // conectou (ou reconectou): os retidos de novo
     sendInfo();

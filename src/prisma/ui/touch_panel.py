@@ -23,6 +23,8 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
+from prisma.core.analyzer import BatteryState
+from prisma.core.analyzer_diagnostics import BATTERY_CRITICAL, BATTERY_LOW
 from prisma.core.measurement import (LIMIT_THD_PERCENT, LIMIT_UNBALANCE_PERCENT, PHASES, Measurement, MeterStats,
                                      WIRING_LABELS, WIRINGS, load_nature, sequence_components, three_phase, totals)
 from prisma.core.query import alerts
@@ -39,6 +41,8 @@ class PanelData:
     voltages: np.ndarray | None = None   # N × 3
     currents: np.ndarray | None = None   # N × 3 ou None
     age_s: float | None = None           # segundos desde o último dado da placa (None: sem placa)
+    battery: BatteryState | None = None  # bateria do ANALYZER (None: firmware sem carregador)
+    notice: str = ""                     # aviso de desligamento (quiosque com --desligar-bateria)
 
 
 PanelSource = Callable[[], PanelData]
@@ -236,6 +240,20 @@ def link_problem(mode: str, age_s: float | None) -> str:
     return "Sem conexão com a placa" + (f": {mode.split(' — ', 1)[1].lower()}" if " — " in mode else "")
 
 
+def battery_view(bat: BatteryState | None) -> tuple[str, str]:
+    """Texto e cor do indicador de bateria no cabeçalho ("" = esconder)."""
+    if bat is None or not bat.present:
+        return "", theme.MUTED
+    label = "🔋 " + bat.label() if bat.on_battery else bat.label()
+    if not bat.battery or bat.percent is None:
+        return label, theme.WARNING
+    if bat.on_battery and bat.percent <= BATTERY_CRITICAL:
+        return label, theme.DANGER
+    if bat.on_battery and bat.percent <= BATTERY_LOW:
+        return label, theme.WARNING
+    return label, theme.SUCCESS if not bat.on_battery else theme.TEXT
+
+
 class HoldButton(QPushButton):
     """Botão que só dispara ``held`` depois de segurado por ``hold_ms``."""
     held = Signal()
@@ -326,6 +344,11 @@ class TouchPanel(QWidget):
         self.wiring_label.setToolTip("Ligação do experimento (escolhida na janela principal ou com --ligacao)")
         top.addWidget(self.wiring_label, alignment=Qt.AlignmentFlag.AlignVCenter)
         top.addStretch(1)
+        self.battery_label = QLabel("")
+        self.battery_label.setObjectName("touchBattery")
+        self.battery_label.hide()
+        top.addWidget(self.battery_label, alignment=Qt.AlignmentFlag.AlignVCenter)
+        top.addSpacing(18)
         self.clock = QLabel("")
         self.clock.setObjectName("touchClock")
         top.addWidget(self.clock)
@@ -557,7 +580,8 @@ class TouchPanel(QWidget):
         self.mode_label.setText(data.mode.split(" — ")[0].capitalize() or "Sem dados")
         self.mode_label.setToolTip(data.mode)
         self.mode_label.setStyleSheet(theme.pill_style(kind))
-        problem = link_problem(data.mode, data.age_s)
+        self._refresh_battery(data.battery)
+        problem = data.notice or link_problem(data.mode, data.age_s)
         self.link_banner.setText("⚠  " + problem)
         self.link_banner.setVisible(bool(problem))
         result = data.result
@@ -579,6 +603,20 @@ class TouchPanel(QWidget):
             self._refresh_phasors(result)
         elif page == TRENDS:
             self._refresh_trends(data.stats)
+
+    def _refresh_battery(self, bat: BatteryState | None) -> None:
+        text, color = battery_view(bat)
+        self.battery_label.setVisible(bool(text))
+        if not text:
+            return
+        self.battery_label.setText(text)
+        self.battery_label.setStyleSheet(f"color: {color}; font-size: 20px; font-weight: 700;")
+        if bat is not None and bat.present and bat.battery:
+            how = "na bateria" if bat.on_battery else ("carregando" if bat.charging else "na fonte")
+            self.battery_label.setToolTip(f"Bateria {bat.voltage_v:.2f} V, {bat.current_a:+.2f} A ({how}). "
+                                          "Carga estimada pela tensão.")
+        else:
+            self.battery_label.setToolTip("Pack de bateria ausente ou desligado pelo BMS")
 
     def _update_legends(self) -> None:
         """Legendas Va/Vb/Vc (e Ia/Ib/Ic) só com as fases da ligação."""

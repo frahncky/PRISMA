@@ -444,3 +444,33 @@ def test_autoteste_do_firmware_passa_nos_criterios_da_bancada(check):
 def test_rtc_ds3231_grava_na_virada_e_le_com_erro_de_1_ms(check):
     """RTC da placa 01 rev B: datas, OSF (bateria), gravação na virada e TickCatcher."""
     assert check("rtc").strip() == "ok rtc"
+
+
+def test_carregador_bq25798_configura_renova_e_le_a_bateria(check):
+    """Placa 01: ICHG, IINDPM por entrada, watchdog do chip, leitura e estimativa da carga."""
+    out = check("charger").splitlines()
+    assert out[-1] == "ok charger"
+    absent, battery, jack, hot, no_battery = (json.loads(line) for line in out[:-1])
+    assert absent == {"chg": 0}
+    assert battery["chg"] == 1 and battery["bat"] == 1 and battery["bat_in"] == 0
+    assert battery["bat_mv"] == 3712 and battery["bat_ma"] == -2310 and battery["bat_pct"] == pytest.approx(60.1)
+    assert battery["chg_temp"] == 41.5 and battery["chg_restore"] == 0
+    assert jack["bat_in"] == 1 and jack["bat_chg"] == 3 and jack["vbus_mv"] == 12010
+    assert hot["bat_ts"] == 4 and hot["bat_fault"] == 0x4000 and hot["chg_restore"] == 1 and hot["bat_pct"] > 99.9
+    assert no_battery["bat"] == 0 and "bat_pct" not in no_battery
+
+
+def test_app_le_a_bateria_da_linha_de_estado(check):
+    from prisma.core.analyzer import battery_from_status
+
+    absent, battery, jack, hot, no_battery = (json.loads(line) for line in check("charger").splitlines()[:-1])
+    assert battery_from_status({}) is None
+    assert battery_from_status(absent).present is False
+    state = battery_from_status(battery)
+    assert state.on_battery and state.percent == pytest.approx(60.1) and state.current_a == pytest.approx(-2.31)
+    assert state.label() == "60 %"
+    state = battery_from_status(jack)
+    assert not state.on_battery and state.charging and state.source == "jack" and state.label() == "⚡ 59 %"
+    state = battery_from_status(hot)
+    assert state.faults() == ["sobretensão na entrada (VBUS)"] and state.temperature == "quente"
+    assert battery_from_status(no_battery).percent is None

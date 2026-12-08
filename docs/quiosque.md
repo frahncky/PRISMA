@@ -50,6 +50,18 @@ python -m prisma --quiosque --port COM3 --ligacao mono  # experimento monofásic
 3. Tela sempre ligada: `sudo raspi-config` → Display Options → Screen Blanking → No.
 4. Rotação e toque: em Preferências → Screen Configuration. Para o PRISMA, a tela é só uma janela em tela cheia.
 
+## Bateria do ANALYZER
+
+Com o firmware 0.16 e a placa 01 (`ANALYZER_CHARGER=1`), o painel mostra a bateria no cabeçalho: `🔋 72 %` na bateria (amarelo até 15 %, vermelho até 5 %), `⚡ 72 %` na fonte e "sem bateria" com o pack ausente. A carga é estimada pela tensão.
+
+No Raspberry dentro do aparelho, acrescente `--desligar-bateria`:
+
+```bash
+.venv/bin/python -m prisma --quiosque --port /dev/ttyACM0 --desligar-bateria
+```
+
+Com a bateria em 5 % ou menos e sem fonte por 3 linhas de estado seguidas (15 s), uma faixa avisa: "o sistema desliga em 60 s". Ligar a fonte cancela. No fim da contagem o app fecha o registro CSV/SQLite e chama `systemctl poweroff`, que o usuário da sessão gráfica pode rodar no Raspberry Pi OS. Se as linhas de estado pararem durante a contagem, ela continua: o ESP pode ter caído junto com a bateria. Não use a opção numa tela que não é alimentada pela bateria do aparelho.
+
 ## Ligação recomendada
 
 ```text

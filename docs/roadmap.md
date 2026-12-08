@@ -89,6 +89,7 @@
 - [x] Protocolo `pq_*` e app: o app exibe o que o aparelho mede, com marcas, perdas e eventos
 - [x] Calibração guardada no aparelho (flash com CRC, só pela USB) e assistente no app; relógio UTC pelo NTP ou pelo PC
 - [ ] RTC com bateria
+- [x] Carregador e bateria (firmware 0.16, `ANALYZER_CHARGER=1`): BQ25798 com ICHG, IINDPM por entrada e watchdog do chip; bateria na linha de estado; no app, indicador no painel, avisos e desligamento controlado do Raspberry no quiosque (`--desligar-bateria`). Testado no PC com o chip simulado; falta a bancada da placa 01
 - [x] Autodiagnóstico: calibração (validade, ganho), relógio, aquisição e ligação (fase ausente, sequência, TC invertido ou em outra fase, neutro, PE–N)
 - [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
 - [ ] Rev B da placa 02. Esquema proposto ([REV_B.md](../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md)): ADS131M08 com referência e temperatura contínuas, isolação reforçada, sensores TC e Rogowski identificados por EEPROM. PCB gerada (DRC limpo) e firmware pronto (0.10–0.13); falta a revisão manual, o protótipo e a bancada

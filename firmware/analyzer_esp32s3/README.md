@@ -90,6 +90,8 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_PIN_SCLK_V` / `_MOSI_V` | 12 / 11 | rev B: SCLK e MOSI do SPI3 (ADC de tensão); o SPI2 usa `ANALYZER_PIN_SCLK`/`_MOSI` (provisório) |
 | `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
 | `ANALYZER_RTC` | 0 | 1 = lê e acerta o RTC DS3231 da placa 01 rev B (I2C 0x68, bateria CR2032) |
+| `ANALYZER_CHARGER` | 0 | 1 = carregador BQ25798 da placa 01 (I2C 0x6B): ICHG, IINDPM por entrada, watchdog do chip e bateria na linha de estado (firmware 0.16) |
+| `ANALYZER_ICHG_MA` | 2500 | corrente de carga com `ANALYZER_CHARGER=1` (1S2P de 18650: 0,36 C) |
 | `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B (provisório: o mapa de pinos do ESP na rev B ainda não existe) |
 | `ANALYZER_WDT_MS` | 8000 | watchdog (firmware 0.15): aquisição, processamento e o laço principal; um deles parado por esse tempo reinicia o aparelho. 0 = desligado (nada vigiado); mínimo de 100 ms |
 
@@ -209,6 +211,35 @@ O bit OSF (oscilador parou: bateria fraca ou ausente) marca a hora como perdida.
 
 Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arquivo, o firmware fala só pela USB.
 
+## Carregador e bateria (`lib/analyzer_acq/bq25798`, firmware 0.16)
+
+Com `ANALYZER_CHARGER=1`, o ESP cuida do BQ25798 da [placa 01](../../hardware/PRISMA%20ANALYZER/01_alimentação/LEIAME.md) pelo I2C do J5 (0x6B), o mesmo barramento do RTC:
+
+- **Partida:** confere o número de peça (REG48) e programa ICHG (`ANALYZER_ICHG_MA`, 2,5 A), o watchdog do chip em 40 s, a leitura de IBAT na descarga (EN_IBAT) e o ADC contínuo. Sem resposta, tenta de novo a cada 60 s.
+- **A cada 2 s:** renova o watchdog do chip (WD_RST) e lê o estado e o ADC. Se o ESP travar, o watchdog expira e o chip volta aos padrões seguros (1 A). Se os registradores voltaram ao padrão, o ESP reprograma e conta (`chg_restore`).
+- **Entrada:** IINDPM de 3,3 A no jack (VAC1, prioritário) e 3 A no USB-C (VAC2). A detecção BC1.2 do chip troca o IINDPM ao plugar; o passo seguinte corrige.
+- **Carga estimada:** pela tensão de circuito aberto (curva típica de 18650 NMC), com a queda no pack descontada (IBAT × 60 mΩ) e um filtro de 30 s, para os picos do Raspberry não fazerem o valor pular. Carga completa (CHG_STAT 7) = 100 %. É estimativa: não há contador de coulombs. A curva e os 60 mΩ são **[conferir]** com o pack montado.
+
+Campos na linha de estado:
+
+| Campo | Significado |
+|---|---|
+| `chg` | 0 = BQ25798 não responde; 1 = ok (os campos abaixo só vêm com 1) |
+| `bat` | 1 = pack ligado (VBAT_PRESENT); 0 = ausente ou desligado pelo BMS |
+| `bat_mv`, `bat_ma` | tensão e corrente da bateria (mA > 0 carregando, < 0 descarregando) |
+| `bat_pct` | carga estimada (%), só com `bat` = 1 |
+| `bat_in` | entrada ativa: 0 nenhuma (na bateria), 1 jack de 12 V, 2 USB-C |
+| `bat_chg` | CHG_STAT: 0 sem carga, 1 trickle, 2 pré-carga, 3 corrente constante, 4 tensão constante, 6 top-off, 7 completa |
+| `bat_ts` | NTC do pack: 0 normal, 1 frio, 2 fresco, 3 morno, 4 quente (janela JEITA de 0–60 °C) |
+| `bat_fault` | FAULT0 << 8 \| FAULT1 do BQ25798 (o app traduz os bits) |
+| `sys_mv`, `vbus_mv` | tensão do SYS (entrada dos boosts) e da entrada |
+| `chg_temp` | temperatura do BQ25798 (°C) |
+| `chg_restore` | vezes que o chip voltou aos padrões e foi reprogramado |
+
+O app mostra a bateria no painel, avisa no diagnóstico (abaixo de 15 % e de 5 % sem fonte, falhas, NTC, descarga acima de 5,5 A) e, no quiosque com `--desligar-bateria`, desliga o Raspberry com a bateria no fim ([quiosque](../../docs/quiosque.md#bateria-do-analyzer)).
+
+Os registradores de 16 bits são lidos com o byte mais significativo primeiro, e o PN do REG48 é 011: os dois **[conferir]** no datasheet (SLUSE22) na bancada. Teste no PC: `acq_check charger` (BQ25798 simulado).
+
 ## Publicação MQTT (`lib/iot`, firmware 0.14)
 
 Com `PRISMA_MQTT_URI` no `secrets.h`, o aparelho liga o cliente `esp-mqtt` do ESP-IDF quando o Wi-Fi conecta e publica as mesmas linhas da USB em `<prefixo>/<série>/<tópico>`. A tabela de tópicos está no [protocolo](../../docs/analyzer/protocolo.md#publicação-mqtt).
@@ -255,6 +286,7 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 - `reset`, `wdt` (firmware 0.15): motivo da última partida (1 ligado, 2 pino EN, 3 software, 4 pânico, 5 watchdog, 6 sono, 7 queda de tensão, 8 USB, 0 outro) e watchdog ligado (1) ou não (0). O app avisa quando a partida foi por pânico, watchdog ou queda de tensão.
 - `mqtt`, `mqtt_sent`, `mqtt_drop` (só com `PRISMA_MQTT_URI`): cliente parado (0), desconectado (1) ou conectado (2); mensagens postas na fila; mensagens descartadas (rede caída ou fila cheia).
 - `rtc`, `rtc_offset_ms`, `rtc_temp` (só com `ANALYZER_RTC=1`): RTC ausente (0), sem hora (1, troque a bateria) ou ok (2); diferença para o NTP/PC na última leitura; temperatura do DS3231 (°C).
+- `chg` e `bat_*` (só com `ANALYZER_CHARGER=1`, firmware 0.16): ver [Carregador e bateria](#carregador-e-bateria-libanalyzer_acqbq25798-firmware-016).
 
 ## Primeira ligação em bancada
 
@@ -268,6 +300,7 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
    Saem `pq_window` marcadas com flag 1 (sem tensão), com RMS perto de zero, e um evento de interrupção aberto.
 3. Aplique um sinal de **baixa tensão** de gerador (ex.: 0,5 V de pico, 60 Hz) num canal de corrente. Confira RMS, `hz` e as harmônicas em `pq_agg`.
 4. Só depois de revisar a isolação (ver LEIAME da placa 02), teste as tensões, com transformador isolador e fonte limitada.
+5. Placa 01 (com `ANALYZER_CHARGER=1`): sem pack, `chg` = 1 e `bat` = 0. Com o pack e o jack, `bat_in` = 1, `bat_chg` 3 ou 4 e `bat_ma` perto de 2500 (se a entrada sobrar). Tire o jack: `bat_in` = 0 e `bat_ma` negativo. Compare `bat_mv` com um multímetro nos terminais do pack. Pare o laço do ESP (ex.: segure o reset) por mais de 40 s e solte: `chg_restore` sobe 1.
 
 Rev B: siga o [roteiro da bancada](../../docs/analyzer/bancada-rev-b.md). O `scripts/bancada_analyzer.py` confere sozinho a partida, a aquisição, o autoteste e os sensores.
 
@@ -280,6 +313,7 @@ pio run -e analyzer_psram -t upload                 # grava (escolha o ambiente 
 ```
 
 - `test_analyzer_firmware.py` compila no PC `lib/ads131m`, `lib/analyzer_acq`, `lib/pq_core` e `tests/analyzer/acq_check.cpp`. Confere o driver (comandos, registradores, CRC), a fila, a conversão com o PGA e a cadeia completa com quadros de 24 bits: medições, marcas de CRC e de saturação, e as linhas JSON.
+- `test_analyzer_firmware.py` também passa o driver do BQ25798 (`acq_check charger`) por um chip simulado: partida, ICHG, IINDPM por entrada, watchdog expirado, leitura e estimativa da carga. `tests/test_battery.py` confere o diagnóstico, o indicador no painel e o desligamento no quiosque.
 - `test_analyzer_mqtt.py` passa as linhas do `acq_check` pelo roteador de `lib/iot` (`tests/analyzer/mqtt_check.cpp`) e confere tópicos, QoS, retenção, o limite do estado e do autoteste e o payload sem CR LF.
 - `test_pq_core.py` mede a exatidão do núcleo com sinais conhecidos que passam pelo modelo do filtro do ADC.
 - `test_analyzer_firmware.py` também passa a saída do firmware pelo decodificador do app (`prisma.core.analyzer`) e confere os comandos nos dois sentidos. `test_ui_analyzer.py` confere a tela do app com janelas, agregações, eventos e forma de onda do aparelho.

@@ -180,7 +180,7 @@ A calibração v3 usa `t[0]` como temperatura do divisor (`div_tc`), e o `save` 
 
 ### `status`: diagnóstico (a cada 5 s)
 
-Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s).
+Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s). Com o carregador da placa 01 (firmware 0.16, `ANALYZER_CHARGER=1`), o grupo `adc` traz também `chg` e `bat_*`: tensão, corrente e carga estimada da bateria, entrada ativa, estado da carga, NTC e falhas ([tabela](../../firmware/analyzer_esp32s3/README.md#carregador-e-bateria-libanalyzer_acqbq25798-firmware-016)).
 
 ### Marcas (`flags`)
 

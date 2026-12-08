@@ -53,6 +53,8 @@ Sem host, a placa funciona com os padrões do chip: carga de 1 A, 4,2 V e entrad
 
 D+/D− ficam abertos. A detecção BC1.2 cai em "adaptador desconhecido" (3 A), o que está ok.
 
+**Feito no firmware 0.16** (`ANALYZER_CHARGER=1`, `lib/analyzer_acq/bq25798`): itens 1 a 3, com o watchdog do chip renovado a cada 2 s e os registradores reprogramados se voltarem ao padrão. O item 4 é aviso do app (diagnóstico acima de 5,5 A); o firmware não mexe no brilho. Testado no PC com o chip simulado; falta a bancada.
+
 ## Rev B: RTC com bateria
 
 **Estado:** esquema proposto, 2026-12-06. ERC sem erros nem avisos (`kicad-cli`). O esquema do projeto (rev A) **não** foi tocado. A rev B é gerada por [ferramentas/esquema_01b.py](../ferramentas/esquema_01b.py): os blocos 1 a 7 são os da rev A, e o bloco 8 é o RTC.

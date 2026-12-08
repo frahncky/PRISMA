@@ -619,6 +619,92 @@ def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] |
         current_phasors=current_phasors)
 
 
+# ---------- bateria (carregador BQ25798 da placa 01, linha de estado, firmware ≥ 0.16) ----------
+
+BATTERY_SOURCES = ("", "jack", "usb")
+BATTERY_TS = ("normal", "frio", "fresco", "morno", "quente")
+BATTERY_CHARGING = {1, 2, 3, 4, 6}  # trickle, pré-carga, CC, CV, top-off (7 = completa)
+# FAULT0 << 8 | FAULT1 do BQ25798. OTG não é usado na placa 01.
+BATTERY_FAULTS = {
+    0x8000: "descarga no limite do carregador (IBAT_REG)",
+    0x4000: "sobretensão na entrada (VBUS)",
+    0x2000: "sobretensão na bateria",
+    0x1000: "sobrecorrente na entrada",
+    0x0800: "sobrecorrente na bateria",
+    0x0400: "sobrecorrente no conversor",
+    0x0200: "sobretensão no USB-C (VAC2)",
+    0x0100: "sobretensão no jack (VAC1)",
+    0x0080: "curto no SYS",
+    0x0040: "sobretensão no SYS",
+    0x0004: "carregador desligado por temperatura (TSHUT)",
+}
+
+
+@dataclass(frozen=True)
+class BatteryState:
+    """Bateria e carregador pelos campos ``chg`` e ``bat_*`` da linha de estado."""
+    present: bool                 # o BQ25798 responde no I2C
+    battery: bool = False         # pack ligado (VBAT_PRESENT)
+    percent: float | None = None  # estimativa pela tensão (sem contador de coulombs)
+    voltage_v: float = 0.0
+    current_a: float = 0.0        # > 0 carregando, < 0 descarregando
+    source: str = ""              # "", "jack" ou "usb"
+    charge: int = 0               # CHG_STAT
+    temperature: str = "normal"   # NTC do pack (JEITA)
+    fault: int = 0
+    system_v: float = 0.0
+    input_v: float = 0.0
+    chip_c: float | None = None
+    restores: int = 0             # o carregador voltou aos padrões e foi reprogramado
+
+    @property
+    def on_battery(self) -> bool:
+        return self.present and self.battery and not self.source
+
+    @property
+    def charging(self) -> bool:
+        return self.charge in BATTERY_CHARGING
+
+    def faults(self) -> list[str]:
+        return [text for bit, text in BATTERY_FAULTS.items() if self.fault & bit]
+
+    def label(self) -> str:
+        """Texto curto para o painel: "72 %", "⚡ 72 %" (na fonte), "sem bateria" ou ""."""
+        if not self.present:
+            return ""
+        if not self.battery or self.percent is None:
+            return "sem bateria"
+        return ("" if self.on_battery else "⚡ ") + f"{self.percent:.0f} %"
+
+
+def battery_from_status(adc: dict) -> BatteryState | None:
+    """``None`` se o firmware não tem carregador (sem o campo ``chg``)."""
+    if "chg" not in adc:
+        return None
+    if adc.get("chg") != 1:
+        return BatteryState(present=False)
+
+    def num(key: str, default: float = 0.0) -> float:
+        value = adc.get(key)
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        return float(value) if ok else default
+
+    def index(key: str, names: tuple[str, ...]) -> str:
+        value = int(num(key))
+        return names[value] if 0 <= value < len(names) else names[0]
+
+    battery = num("bat") == 1
+    percent = num("bat_pct", -1.0)
+    return BatteryState(present=True, battery=battery,
+                        percent=min(100.0, percent) if battery and percent >= 0 else None,
+                        voltage_v=num("bat_mv") / 1000, current_a=num("bat_ma") / 1000,
+                        source=index("bat_in", BATTERY_SOURCES), charge=int(num("bat_chg")),
+                        temperature=index("bat_ts", BATTERY_TS), fault=int(num("bat_fault")),
+                        system_v=num("sys_mv") / 1000, input_v=num("vbus_mv") / 1000,
+                        chip_c=num("chg_temp") if "chg_temp" in adc else None, restores=int(num("chg_restore")))
+
+
 __all__ = ["ANALYZER_TYPES", "AnalyzerAck", "AnalyzerAggregate", "AnalyzerConfig", "AnalyzerEvent",
-           "AnalyzerFrequency", "AnalyzerInfo", "AnalyzerSensor", "AnalyzerWave", "AnalyzerWindow", "CHANNELS", "CalibrationProposal",
-           "PROTOCOL", "analyzer_measurement", "command", "flag_text", "parse_analyzer", "propose_calibration"]
+           "AnalyzerFrequency", "AnalyzerInfo", "AnalyzerSensor", "AnalyzerWave", "AnalyzerWindow", "BatteryState",
+           "CHANNELS", "CalibrationProposal", "PROTOCOL", "analyzer_measurement", "battery_from_status", "command",
+           "flag_text", "parse_analyzer", "propose_calibration"]
