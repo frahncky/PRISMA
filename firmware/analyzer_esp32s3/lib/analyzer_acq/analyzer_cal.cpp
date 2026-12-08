@@ -14,7 +14,7 @@ bool validGain(uint8_t g) { return g && g <= 128 && (g & (g - 1)) == 0; }
 Settings defaults(float fNominal, float uDin, uint8_t wiring, float vScale, float iScale, float iDelayUs,
                   uint8_t pgaV, uint8_t pgaI) {
   Settings s;
-  memset(static_cast<void *>(&s), 0, sizeof s);  // padding zerado: o CRC não muda com a cópia
+  memset(static_cast<void *>(&s), 0, sizeof s);  // campos reserved* em 0
   s.version = kVersion;
   s.wiring = wiring;
   s.fNominal = fNominal;

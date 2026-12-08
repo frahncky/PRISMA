@@ -48,16 +48,25 @@ struct Settings {
   pq::ChannelCal ch[pq::kCh];
   uint8_t pga[pq::kCh];     // ganho do PGA em uso (1, 2, 4 ... 128)
   uint8_t calPga[pq::kCh];  // ganho com que a escala de cada canal foi medida
+  uint8_t reserved0[4];     // sempre 0
   int64_t whenMs;   // hora UTC da gravação (0 = relógio desconhecido)
   char id[kIdLen];  // certificado ou padrão usado, ASCII imprimível
   // v3
   uint8_t fromSensor;      // bits 0-3: I1..IN pela EEPROM do sensor (ch[].scale = ganho da entrada, V/V)
+  uint8_t reserved1[3];    // sempre 0
   float divTcPpm;          // variação da escala das tensões por °C (ppm/°C), pela temperatura do lado da tensão
   float tCal[2];           // °C dos NTCs (0 = tensão, 1 = corrente) na gravação; NAN = sem medida
   float rCal[2];           // referência lida (V no pino) na gravação, por ADC; 0 = sem medida
   uint64_t calRom[kPorts]; // ROM do sensor de cada conector na gravação; 0 = nenhum identificado
   uint32_t crc;     // CRC-32 de tudo o que vem antes
+  uint32_t reserved2;      // sempre 0, fora do CRC
 };
+// Sem padding implícito: o CRC cobre os bytes da struct, e a cópia por atribuição (s = t)
+// não é obrigada a copiar padding. Os campos reserved* ocupam esses bytes, com o mesmo
+// leiaute de antes (224 bytes; whenMs em 128, crc em 216).
+static_assert(sizeof(Settings) == 224 && offsetof(Settings, whenMs) == 128 && offsetof(Settings, divTcPpm) == 164 &&
+                  offsetof(Settings, crc) == 216,
+              "leiaute da calibração v3 gravada na flash");
 
 // O que o aparelho mede agora e muda a calibração aplicada.
 struct Live {
