@@ -134,7 +134,7 @@ def test_painel_mostra_bateria_e_aviso(app):
         assert "na bateria" in panel.battery_label.toolTip()
         state["notice"] = "Bateria no fim: o sistema desliga em 42 s"
         panel.refresh()
-        assert not panel.link_banner.isHidden() and "42 s" in panel.link_banner.text()
+        assert not panel.banner.isHidden() and "42 s" in panel.link_text and "42 s" in panel.banner.text()
         state["bat"] = None
         panel.refresh()
         assert panel.battery_label.isHidden()
@@ -174,7 +174,7 @@ def test_quiosque_desliga_o_sistema_com_a_bateria_no_fim(app, monkeypatch):
         assert "desliga em 30 s" in window.console.toPlainText() and "25 s" in window.battery_notice()
         window.touch_panel.refresh()
         assert window.touch_panel.battery_label.text() == "🔋 3 %"
-        assert "desliga em" in window.touch_panel.link_banner.text()
+        assert "desliga em" in window.touch_panel.link_text
         clock["t"] += 24
         window._check_shutdown()
         assert calls == []

@@ -87,7 +87,7 @@ def test_painel_mostra_so_as_fases_ligadas(app):
         assert panel.tiles["vA"].value.text() == "127,0 V"
         assert panel.tiles["vB"].value.text() == "—" and panel.tiles["iC"].value.text() == "—"
         assert panel.tiles["unb"].value.text() == "—"
-        assert panel.alert_label.isHidden()  # o desequilíbrio da fase C não vale no monofásico
+        assert not panel.alert_texts  # o desequilíbrio da fase C não vale no monofásico
         assert panel.wiring_label.text() == "Monofásico"
         assert panel.ov_total_head.text() == "Total"
         assert panel.tiles["mmB"].value.text() == "—"

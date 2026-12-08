@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from html import escape
 from typing import Callable
 
 import numpy as np
@@ -64,10 +65,7 @@ QLabel#tileHint {{ color: {theme.MUTED}; font-size: 16px; }}
 QLabel#touchTitle {{ font-size: 24px; font-weight: 800; letter-spacing: 4px; color: #ffffff; }}
 QLabel#pill {{ font-size: 15px; padding: 6px 16px; border-radius: 15px; }}
 QLabel#touchClock {{ color: {theme.TEXT}; font-size: 20px; font-weight: 600; }}
-QLabel#touchAlert {{ background: #3a1e22; color: #ffd0d3; border: 1px solid {theme.DANGER}; border-radius: 14px;
-    padding: 12px 18px; font-size: 18px; font-weight: 600; }}
-QLabel#touchLink {{ background: #3a3018; color: #ffe2a8; border: 1px solid {theme.WARNING}; border-radius: 14px;
-    padding: 12px 18px; font-size: 20px; font-weight: 700; }}
+QLabel#touchBanner {{ border-radius: 12px; padding: 7px 16px; font-size: 18px; font-weight: 700; }}
 QLabel#touchWiring {{ color: {theme.MUTED}; font-size: 18px; font-weight: 700; }}
 QLabel#plotLegend {{ font-size: 17px; font-weight: 700; }}
 QLabel#plotTitle {{ color: {theme.MUTED}; font-size: 17px; font-weight: 700; }}
@@ -334,16 +332,15 @@ class TouchPanel(QWidget):
         root.setContentsMargins(24, 16, 24, 16)
         root.setSpacing(12)
         root.addLayout(self._build_header())
-        self.link_banner = QLabel("")
-        self.link_banner.setObjectName("touchLink")
-        self.link_banner.setWordWrap(True)
-        self.link_banner.hide()
-        root.addWidget(self.link_banner)
-        self.alert_label = QLabel("")
-        self.alert_label.setObjectName("touchAlert")
-        self.alert_label.setWordWrap(True)
-        self.alert_label.hide()
-        root.addWidget(self.alert_label)
+        # Conexão e alertas numa faixa só: duas faixas empilhadas não cabiam na tela de 7" (720 px).
+        self.banner = QLabel("")
+        self.banner.setObjectName("touchBanner")
+        self.banner.setTextFormat(Qt.TextFormat.RichText)
+        self.banner.setWordWrap(True)
+        self.banner.hide()
+        root.addWidget(self.banner)
+        self.link_text = ""                 # o que a faixa diz da conexão ("" = tudo bem)
+        self.alert_texts: list[str] = []    # alertas da medição
 
         self.pages = QStackedWidget()
         builders = {ALL: self._build_all, SUMMARY: self._build_summary, WAVES: self._build_waves,
@@ -632,16 +629,12 @@ class TouchPanel(QWidget):
         self.mode_label.setStyleSheet(theme.pill_style(kind))
         self._refresh_battery(data.battery)
         problem = data.notice or link_problem(data.mode, data.age_s)
-        self.link_banner.setText("⚠  " + problem)
-        self.link_banner.setVisible(bool(problem))
         result = data.result
         if result is not None and tuple(result.phases) != self._phases:
             self._phases = tuple(result.phases)
             self._update_legends()
         self.wiring_label.setText(WIRING_LABELS[_wiring_key(self._phases)])
-        found = alerts(result) if result is not None else []
-        self.alert_label.setText("⚠  " + "   ·   ".join(found))
-        self.alert_label.setVisible(bool(found))
+        self._show_banner(problem, alerts(result) if result is not None else [])
         self._refresh_summary(result, data.stats)
         self._refresh_energy(data.stats)
         page = self.pages.currentIndex()
@@ -653,6 +646,20 @@ class TouchPanel(QWidget):
             self._refresh_phasors(result)
         elif page == TRENDS:
             self._refresh_trends(data.stats)
+
+    def _show_banner(self, problem: str, found: list[str]) -> None:
+        """Conexão (amarelo) e alertas (vermelho) na mesma faixa; borda vermelha se houver alerta."""
+        self.link_text, self.alert_texts = problem, list(found)
+        parts = []
+        if problem:
+            parts.append(f'<span style="color: #ffe2a8">⚠&nbsp;&nbsp;{escape(problem)}</span>')
+        if found:
+            joined = "&nbsp;&nbsp;·&nbsp;&nbsp;".join(escape(text) for text in found)
+            parts.append(f'<span style="color: #ffd0d3">⚠&nbsp;&nbsp;{joined}</span>')
+        self.banner.setText('<span style="color: #8a93a6">&nbsp;&nbsp;│&nbsp;&nbsp;</span>'.join(parts))
+        background, border = ("#3a1e22", theme.DANGER) if found else ("#3a3018", theme.WARNING)
+        self.banner.setStyleSheet(f"background: {background}; border: 1px solid {border};")
+        self.banner.setVisible(bool(parts))
 
     def _refresh_battery(self, bat: BatteryState | None) -> None:
         text, color = battery_view(bat)
