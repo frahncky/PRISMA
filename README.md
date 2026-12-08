@@ -154,7 +154,7 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Histórico CSV / SQLite e relatórios | ✅ Pronto |
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
 | Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP |
-| Placas 01 (alimentação) e 02 (medição) rev A | 🧪 Esquemas e PCBs; rev B depende do sensor de corrente e do padrão de calibração |
+| Placas 01 (alimentação) e 02 (medição) rev A | 🧪 Esquemas e PCBs; rev B (TC e Rogowski, CAT III 300 V) com esquema e PCB gerados, falta a revisão manual |
 | Calibração rastreável e homologação física | ⏳ Pendente |
 | DEMOEM / ColdFire e gateway antigo | 📦 [Arquivados](arquivo/demoem/README.md) |
 
