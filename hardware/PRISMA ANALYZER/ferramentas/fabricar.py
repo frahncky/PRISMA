@@ -3,8 +3,9 @@
     python fabricar.py 01|01b|02|02b|03|04
 
 Lê a PCB de ferramentas/saida/<placa>/ e grava em ferramentas/saida/<placa>/fabricacao/:
-  - <nome>_gerber.zip: Gerber (4 camadas de cobre, máscara, pasta, serigrafia, contorno)
-    e furação Excellon em mm, PTH e NPTH separados;
+  - <nome>_gerber.zip: Gerber (cobre, máscara, pasta, serigrafia, contorno) e furação Excellon
+    em mm, PTH e NPTH separados. Placas 01 e 02: 4 camadas de cobre; 03 e 04: 2 camadas
+    (a 03 sem pasta, a 04 com pasta só na face F);
   - bom.csv: lista de material agrupada por valor e footprint (do esquema);
   - posicao.csv: posição e rotação de cada peça, em mm (montagem automática);
   - montagem.pdf: contorno, F.Fab e serigrafia, com todas as referências

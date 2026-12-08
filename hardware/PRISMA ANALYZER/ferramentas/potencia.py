@@ -1,6 +1,6 @@
-"""Revisão de potência (placa 01) e vias de costura (placas 01 e 02).
+"""Revisão de potência (placa 01) e vias de costura (placas 01 e 02); nas 03 e 04 não faz nada.
 
-    python.exe potencia.py <pcb> 01|02|02b
+    python.exe potencia.py <pcb> 01|02|02b|03|04
 """
 # Placa 01:
 #  1) zonas de cobre ao longo das rotas de potência (trilhas + pads infladas), por rede

@@ -8,7 +8,7 @@ O Raspberry Pi 5 não tem saída de áudio analógica, e a frente da caixa não 
 
 ## O que é
 
-- **U1 MAX98357A:** amplificador classe D mono de 3 W com entrada I2S, sem MCLK. Liga direto no alto-falante de 28 mm e 8 Ω (J2).
+- **U1 MAX98357A:** amplificador classe D mono de 3 W com entrada I2S, sem MCLK. Liga direto no alto-falante de 28 mm e 8 Ω (J2), que precisa aguentar ≈ 1,8 W (ver as pendências).
   - Ganho de 6 dB (GAIN_SLOT no VDD). O volume fica no Pi.
   - ~SD_MODE vem do GPIO 16 por 680 kΩ. Com o pull-down interno de 100 kΩ, 3,3 V viram 0,42 V, na faixa que soma os dois canais ((L+R)/2). Com o GPIO em 0, ou solto durante a partida, o amplificador fica desligado. **[conferir]** a faixa e o pull-down no datasheet (19-7267).
 - **U2 ICS-43434:** microfone MEMS I2S de 24 bits com a porta embaixo. O furo de 0,5 mm do footprint atravessa a placa. LR no GND = canal esquerdo, com 100 kΩ no SD como pede o datasheet.
@@ -72,6 +72,6 @@ Estado em 2026-12-08:
 
 - [ ] Conferir no datasheet do MAX98357A a faixa do ~SD_MODE para (L+R)/2 e o pull-down interno.
 - [ ] Conferir no Pi 5 o overlay `googlevoicehat-soundcard` (som, microfone e GPIO 16).
-- [ ] Escolher o alto-falante de 28 mm, 8 Ω e ≥ 1 W, e ajustar o anel no `caixa.scad` à peça.
+- [ ] Escolher o alto-falante de 28 mm e 8 Ω, para **2 W ou mais**: o MAX98357A entrega ≈ 1,8 W em 8 Ω a 5 V, com o volume do Pi no máximo. Com um alto-falante de 1 W, limite o volume no Pi (ALSA `softvol` com `max_dB`). Ajustar o anel no `caixa.scad` à peça.
 - [ ] Gravar uma frase e ouvir: o caminho do microfone (furo, tubo e junta, ≈ 8 mm) não pode ressoar na faixa de voz.
 - [ ] Ver de que lado do conector a tela tira o 5 V e o GND, e escolher o pino de +5V (2 ou 4).

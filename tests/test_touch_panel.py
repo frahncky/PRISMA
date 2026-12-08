@@ -168,7 +168,7 @@ def test_eixos_mostram_mv_e_nao_fator_de_escala(app):
 
 def test_bloco_baixo_diminui_o_numero_sem_cortar(app):
     """Tela de 7" (1280×720): o número grande cabe com a legenda e a dica, igual na grade."""
-    from PySide6.QtGui import QFont, QFontMetrics
+    from PySide6.QtGui import QFontMetrics
     from prisma.ui import theme
     from prisma.ui.touch_panel import TILE_VALUE_MIN_PX, TILE_VALUE_PX, TOUCH_STYLE, Tile
 
@@ -185,8 +185,10 @@ def test_bloco_baixo_diminui_o_numero_sem_cortar(app):
         tile.resize(400, 100)
     px = hinted.value_px
     assert TILE_VALUE_MIN_PX <= px < TILE_VALUE_PX and plain.value_px == px  # a grade inteira junto
-    font = QFont(hinted.value.font())
-    font.setPixelSize(px)
+    for tile in group:  # o rótulo usa mesmo o tamanho calculado, não só o registra
+        tile.value.ensurePolished()
+        assert tile.value.font().pixelSize() == px
+    font = hinted.value.font()
     margins = hinted.layout().contentsMargins()
     used = (margins.top() + margins.bottom() + hinted.caption.sizeHint().height() + QFontMetrics(font).height()
             + hinted.hint.sizeHint().height() + 2 * hinted.layout().spacing())

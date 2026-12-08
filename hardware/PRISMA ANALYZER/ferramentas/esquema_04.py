@@ -33,7 +33,7 @@ JST2 = "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical"
 text("Placa 04 — áudio do Raspberry Pi 5 (I2S). J1: cabo de 8 vias até o conector de 40 pinos do Pi:\n"
      "1 = +5V (pino 2 ou 4: o que o cabo da tela deixar livre), 2 = GND (pino 39), 3 = +3V3 (pino 1), 4 = BCLK (GPIO18, pino 12), 5 = LRCLK (GPIO19, pino 35),\n"
      "6 = DIN do amplificador (GPIO21, pino 40), 7 = SD do microfone (GPIO20, pino 38), 8 = AMP_SD (GPIO16, pino 36).\n"
-     "No Pi: dtoverlay=googlevoicehat-soundcard [conferir no Pi 5]. Alto-falante de 28 mm, 8 Ω, ≥ 1 W, em J2.",
+     "No Pi: dtoverlay=googlevoicehat-soundcard [conferir no Pi 5]. Alto-falante de 28 mm, 8 Ω, ≥ 2 W, em J2 (o U1 dá ≈ 1,8 W em 8 Ω a 5 V).",
      15.24, 17.78)
 
 place("Connector_Generic", "Conn_01x08", nref("J"), "Pi 5 (I2S) JST PH 8", 25.4, 60.96,
