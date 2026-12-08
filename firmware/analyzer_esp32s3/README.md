@@ -91,6 +91,7 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
 | `ANALYZER_RTC` | 0 | 1 = lê e acerta o RTC DS3231 da placa 01 rev B (I2C 0x68, bateria CR2032) |
 | `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B (provisório: o mapa de pinos do ESP na rev B ainda não existe) |
+| `ANALYZER_WDT_MS` | 8000 | watchdog (firmware 0.15): aquisição, processamento e o laço principal; um deles parado por esse tempo reinicia o aparelho. 0 = desligado |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
 
@@ -251,12 +252,13 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 - `proc_max_us`: maior tempo de `pq::Engine::push` nos últimos 5 s, ou seja, o processamento de uma janela. Tem de ficar bem abaixo da duração de uma fila cheia.
 - `windows`, `flagged_windows`, `synced`: janelas, janelas marcadas e sincronismo com a rede.
 - `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída.
+- `reset`, `wdt` (firmware 0.15): motivo da última partida (1 ligado, 2 pino EN, 3 software, 4 pânico, 5 watchdog, 6 sono, 7 queda de tensão, 8 USB, 0 outro) e watchdog ligado (1) ou não (0). O app avisa quando a partida foi por pânico, watchdog ou queda de tensão.
 - `mqtt`, `mqtt_sent`, `mqtt_drop` (só com `PRISMA_MQTT_URI`): cliente parado (0), desconectado (1) ou conectado (2); mensagens postas na fila; mensagens descartadas (rede caída ou fila cheia).
 - `rtc`, `rtc_offset_ms`, `rtc_temp` (só com `ANALYZER_RTC=1`): RTC ausente (0), sem hora (1, troque a bateria) ou ok (2); diferença para o NTP/PC na última leitura; temperatura do DS3231 (°C).
 
 ## Primeira ligação em bancada
 
-1. Grave o ESP **sem a placa 02** (`pio run -t upload`, monitor a 115200). Chega a linha de estado com "ADC NAO RESPONDE" a cada 5 s.
+1. Grave o ESP **sem a placa 02** (`pio run -t upload`, monitor a 115200). Chega a linha de estado com "ADC NAO RESPONDE" a cada 5 s, com `wdt` = 1 e `reset` = 1 (ou 8, se a gravação reiniciou pela USB). Ele não pode reiniciar sozinho: `uptime_s` só cresce.
 2. Ligue a placa 02 pelo J10, **sem nada nas entradas**. Confira:
    - `adc_id_*` = 0x24xx;
    - `crc_err_*` = 0 e `drdy_timeouts` parado;
