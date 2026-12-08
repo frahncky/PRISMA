@@ -42,7 +42,7 @@ def test_resumo_mostra_valores_de_medidor(app):
     assert panel.tiles["power"].value.text().endswith("kW")
     assert panel.tiles["energy"].value.text() == "---"  # sem contadores
     assert panel.mode_label.text() == "Demonstração"
-    assert panel.alert_label.isHidden()
+    assert not panel.alert_texts and panel.banner.isHidden()
     panel.close()
 
 
@@ -112,7 +112,7 @@ def test_visao_geral_mostra_valores_e_graficos(app):
 
 def test_alerta_e_sem_correntes(app):
     panel = _panel(app, _measurement(currents=False, unbalanced=True), currents=False)
-    assert not panel.alert_label.isHidden() and "Desequilíbrio" in panel.alert_label.text()
+    assert not panel.banner.isHidden() and any("Desequilíbrio" in text for text in panel.alert_texts)
     assert panel.tiles["iA"].value.text() == "---" and panel.tiles["iA"].hint.text() == "sem correntes"
     assert "PRODIST" in panel.tiles["unb"].hint.text()
     panel.show_page(WAVES)
@@ -196,3 +196,21 @@ def test_bloco_baixo_diminui_o_numero_sem_cortar(app):
     assert plain.hint.isHidden() and not hinted.hint.isHidden()  # dica vazia fora do layout
     hinted.set_value("1,71 kW")  # a dica sumiu: há lugar de novo
     assert hinted.value_px > px and hinted.hint.isHidden()
+
+
+def test_conexao_e_alertas_numa_faixa_so(app):
+    """Tela de 7": conexão e alertas dividem uma faixa (duas empilhadas tiravam ≈ 43 px da página)."""
+    from prisma.ui import theme
+
+    panel = _panel(app, _measurement())
+    panel._show_banner("Conexão perdida: reconectando a COM3…  (valores congelados)",
+                       ["Desequilíbrio de tensão 3,2 %", "Sequência <inversa>"])
+    text = panel.banner.text()
+    assert not panel.banner.isHidden()
+    assert "reconectando a COM3" in text and "Desequilíbrio" in text and "&lt;inversa&gt;" in text  # escapado
+    assert theme.DANGER in panel.banner.styleSheet()  # com alerta, borda vermelha
+    panel._show_banner("Aguardando dados da placa…", [])
+    assert theme.WARNING in panel.banner.styleSheet() and "Desequilíbrio" not in panel.banner.text()
+    panel._show_banner("", [])
+    assert panel.banner.isHidden() and not panel.link_text and not panel.alert_texts
+    panel.close()

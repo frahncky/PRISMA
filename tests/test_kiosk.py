@@ -29,10 +29,10 @@ def test_aviso_de_conexao(mode, age, expected):
 def test_painel_mostra_faixa_quando_os_dados_param(app):
     state = {"age": 0.5}
     panel = TouchPanel(lambda: PanelData(_measurement(), "AQUISIÇÃO SERIAL REAL — COM3", age_s=state["age"]))
-    assert panel.link_banner.isHidden()
+    assert not panel.link_text and panel.banner.isHidden()
     state["age"] = 7.0
     panel.refresh()
-    assert not panel.link_banner.isHidden() and "7 s" in panel.link_banner.text()
+    assert not panel.banner.isHidden() and "7 s" in panel.link_text
     panel.close()
 
 
@@ -66,7 +66,7 @@ def test_quiosque_esconde_a_janela_e_nao_mostra_demonstracao(app, monkeypatch):
         assert window.mode.startswith("DESCONECTADO") and window.data_age() is None
         window._tick()  # sem demonstração: o buffer continua vazio
         assert window.buffer.arrays(duration_s=1.0)[0].size == 0
-        assert not panel.link_banner.isHidden()
+        assert not panel.banner.isHidden() and panel.link_text
         assert calls == [True]
         panel.close()  # saída (toque longo) leva à manutenção
         app.processEvents()
