@@ -8,7 +8,7 @@ Uso:
 No app PRISMA (neste PC ou em outro da rede), escolha "Gateway na rede…" e
 informe IP:porta (ex.: 192.168.0.20:3333). Só os comandos de identificar,
 rajadas e autocalibração passam da rede para a placa. A atualização de
-firmware continua pela serial local (scripts/atualizar_demoem.py).
+firmware continua pela serial local (arquivo/demoem/scripts/atualizar_demoem.py).
 Sem autenticação nem criptografia: use só em rede local confiável.
 """
 import argparse

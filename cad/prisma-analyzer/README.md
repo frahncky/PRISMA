@@ -1,5 +1,8 @@
 # PRISMA ANALYZER — Especificação de arquitetura de hardware
 
+> [!WARNING]
+> **Proposta substituída (2026-12-07).** Esta arquitetura (STM32H753 + ADE9430) não é a que está em desenvolvimento. O PRISMA ANALYZER usa ESP32-S3 com 2× ADS131M04: ver o [firmware](../../firmware/analyzer_esp32s3/README.md), as [placas](../../hardware/PRISMA%20ANALYZER/) e a [especificação metrológica](../../docs/analyzer/especificacao-metrologica.md). Este documento fica só como registro.
+
 **Estado:** arquitetura de referência para revisão de engenharia; não liberada para fabricação.  
 **Plataforma:** ADE9430 + STM32H753IIT6 + SDRAM externa + eMMC.  
 **NILM:** inferência local e processamento complementar no servidor.

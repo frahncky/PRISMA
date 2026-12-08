@@ -19,7 +19,7 @@ O seletor na barra de cima da janela principal (ou `--ligacao mono|bi|tri`, que 
 - Os canais das fases fora da ligação continuam sendo lidos (aba Hardware/ADC), mas ficam fora do quadro de medições, dos totais, da energia, da demanda, das tendências, dos fasores, do osciloscópio, dos alertas, das respostas e do relatório. Na tela aparecem como "—".
 - No bifásico, a tensão de linha é `Va − Vb` dos fasores. Ela serve tanto para duas fases de uma rede trifásica (127/220 V, 120°) quanto para fase dividida (180°).
 - A ligação não descarta dados nem zera contadores. Ao trocar de experimento, zere energia e demanda (botão Zerar).
-- A DEMOEM entrega as fases nos mesmos canais em qualquer ligação (fase A = `AD4` + `DADP0`, e assim por diante); os jumpers do J38 de cada caso estão em [ligações da DEMOEM](ligacoes-hardware-demoem.md#45-módulos-de-sensor-sugeridos).
+- A DEMOEM entrega as fases nos mesmos canais em qualquer ligação (fase A = `AD4` + `DADP0`, e assim por diante); os jumpers do J38 de cada caso estão em [ligações da DEMOEM](../arquivo/demoem/docs/ligacoes-hardware-demoem.md#45-módulos-de-sensor-sugeridos).
 
 ## Método
 

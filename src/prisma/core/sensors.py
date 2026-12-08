@@ -1,6 +1,6 @@
 """Perfis de sensor: escala nominal de cada canal a partir do módulo ligado na DEMOEM.
 
-Com os módulos de saída polarizada em VCC/2 (docs/ligacoes-hardware-demoem.md, 4.5),
+Com os módulos de saída polarizada em VCC/2 (arquivo/demoem/docs/ligacoes-hardware-demoem.md, 4.5),
 o valor físico de um canal é
 
     valor = relação × (tensão no pino − polarização)

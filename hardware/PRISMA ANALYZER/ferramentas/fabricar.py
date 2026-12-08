@@ -1,0 +1,80 @@
+"""Arquivos de fabricação de uma placa já gerada por gerar_pcb.py.
+
+    python fabricar.py 01|01b|02|02b|03
+
+Lê a PCB de ferramentas/saida/<placa>/ e grava em ferramentas/saida/<placa>/fabricacao/:
+  - <nome>_gerber.zip: Gerber (4 camadas de cobre, máscara, pasta, serigrafia, contorno)
+    e furação Excellon em mm, PTH e NPTH separados;
+  - bom.csv: lista de material agrupada por valor e footprint (do esquema);
+  - posicao.csv: posição e rotação de cada peça, em mm (montagem automática);
+  - montagem.pdf: contorno, F.Fab e serigrafia, com todas as referências
+    (as que serigrafia.py mandou para a F.Fab aparecem aqui).
+
+Recusa se o DRC final (drc_final.json) não estiver limpo ou for mais velho que a PCB:
+rode gerar_pcb.py antes. Os arquivos são de rascunho enquanto houver itens [conferir]
+na documentação da placa.
+"""
+import json, os, sys, zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from gerar_pcb import PROJETOS, REVISOES, run  # noqa: E402
+from kicad_env import CLI  # noqa: E402
+
+CAMADAS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts")
+CAMADAS_2 = "F.Cu,B.Cu,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"   # placa 03: 2 camadas, sem SMD
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in PROJETOS:
+        sys.exit(__doc__)
+    placa = sys.argv[1]
+    nome = PROJETOS[placa]
+    work = os.path.join(HERE, "saida", REVISOES[placa][1] if placa in REVISOES else nome)
+    pcb, sch = (os.path.join(work, f"{nome}.{ext}") for ext in ("kicad_pcb", "kicad_sch"))
+    rel = os.path.join(work, "drc_final.json")
+    if not os.path.exists(pcb) or not os.path.exists(rel):
+        sys.exit(f"sem PCB ou DRC em {work}: rode gerar_pcb.py {placa}")
+    if os.path.getmtime(rel) < os.path.getmtime(pcb):
+        sys.exit("o DRC final é mais velho que a PCB: rode gerar_pcb.py de novo")
+    d = json.load(open(rel, encoding="utf-8"))
+    erros = [v for v in d["violations"] if v["severity"] == "error"]
+    if erros or d["unconnected_items"] or d["schematic_parity"]:
+        sys.exit(f"DRC não está limpo ({len(erros)} erros, {len(d['unconnected_items'])} sem conexão, "
+                 f"{len(d['schematic_parity'])} de paridade): nada foi gerado")
+
+    out = os.path.join(work, "fabricacao")
+    gerb = os.path.join(out, "gerber")
+    if os.path.isdir(gerb):
+        for f in os.listdir(gerb):
+            os.remove(os.path.join(gerb, f))
+    os.makedirs(gerb, exist_ok=True)
+
+    run([CLI, "pcb", "export", "gerbers", "-o", gerb, "-l", CAMADAS_2 if placa == "03" else CAMADAS, "--subtract-soldermask", pcb])
+    run([CLI, "pcb", "export", "drill", "-o", gerb, "--format", "excellon", "-u", "mm",
+         "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2", pcb])
+    arquivos = sorted(os.listdir(gerb))
+    zipado = os.path.join(out, f"{nome}_gerber.zip")
+    with zipfile.ZipFile(zipado, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in arquivos:
+            z.write(os.path.join(gerb, f), f)
+
+    run([CLI, "sch", "export", "bom", "-o", os.path.join(out, "bom.csv"),
+         "--fields", "Reference,Value,Footprint,${QUANTITY}", "--labels", "Referências,Valor,Footprint,Qtd",
+         "--group-by", "Value,Footprint", "--ref-range-delimiter", "", sch])
+    run([CLI, "pcb", "export", "pos", "-o", os.path.join(out, "posicao.csv"), "--format", "csv",
+         "--units", "mm", "--side", "both", pcb])
+    run([CLI, "pcb", "export", "pdf", "-o", os.path.join(out, "montagem.pdf"), "--mode-single",
+         "-l", "Edge.Cuts,F.Fab,F.SilkS", "--black-and-white", "--drill-shape-opt", "0", pcb])
+
+    with open(os.path.join(out, "bom.csv"), encoding="utf-8") as f:
+        linhas = sum(1 for _ in f) - 1
+    with open(os.path.join(out, "posicao.csv"), encoding="utf-8") as f:
+        pecas = sum(1 for _ in f) - 1
+    print(f"{out}\n  {os.path.basename(zipado)}: {len(arquivos)} arquivos\n"
+          f"  bom.csv: {linhas} linhas\n  posicao.csv: {pecas} peças\n  montagem.pdf")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

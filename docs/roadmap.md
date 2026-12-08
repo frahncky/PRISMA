@@ -2,7 +2,7 @@
 
 ## Critério de conclusão
 
-`[x]` significa entrega implementada e testada no ambiente indicado. A comunicação, gravação e leitura ADC bruta foram validadas na DEMOEM real; isso ainda não substitui calibração metrológica nem aquisição sincronizada.
+`[x]` significa entrega implementada e testada no ambiente indicado. As fases 1 a 5 foram feitas com a placa de bancada DEMOEM, hoje [arquivada](../arquivo/demoem/README.md); seus itens físicos pendentes não serão mais feitos. O aparelho do projeto é o PRISMA ANALYZER (fase 6).
 
 | Fase | Software | Encerramento da fase |
 | --- | --- | --- |
@@ -10,7 +10,8 @@
 | 2 · Aquisição | CSV/SQLite, diagnóstico e telemetria de estados disponíveis; encoder C testado no host | Pendente de port e validação de hardware |
 | 3 · Programação e depuração | Executor de toolchain e cliente GDB/MI testados com processos de teste; build C host real validado | Pendente de compatibilidade CodeWarrior/PEmicro e testes físicos |
 | 4 · Instrumentação avançada | Cálculos, calibração, janelas, fasores, relatórios, perfis e API de plugins disponíveis | Software entregue para JSON/CSV; validação metrológica e drivers de hardware específicos pendentes |
-| 5 · Gateway, touch, bateria e IoT | Firmware ESP32-S3 (protocolo v2, ponte, resumos, OTA da DEMOEM) compilado e com núcleo testado no PC; web HMI; projeto power-path documentado | Build ESP32-S3, UART/USB, tela física, MQTT/TLS e bateria devem ser testados em bancada |
+| 5 · Gateway, touch, bateria e IoT | Firmware ESP32-S3 (protocolo v2, ponte, resumos, OTA da DEMOEM) compilado e com núcleo testado no PC; web HMI | Arquivada com a DEMOEM |
+| 6 · PRISMA ANALYZER | Núcleo classe S testado no PC; firmware ESP32-S3 compila; protocolo `pq_*` e app integrados | Gravar no ESP32-S3, medir tempos, calibrar e validar contra referência |
 
 ## Fase 1 — protótipo
 
@@ -80,15 +81,28 @@
 - [ ] Validação de segurança da rede HTTP e de MQTT/TLS com broker real
 - [ ] Integração com aquisição física e firmware ColdFire autenticado/calibrado
 
+## Fase 6 — PRISMA ANALYZER (IEC 61000-4-30 classe S)
+
+- [x] Especificação metrológica: requisitos da classe S, orçamento de incerteza, calibração e itens da rev B
+- [x] Núcleo de medição: janelas de cruzamento a cruzamento, harmônicas por subgrupos (h1–h50), P/Q/S, desequilíbrio, eventos, frequência de 10 s e agregações alinhadas ao relógio; testado no PC com sinais simulados
+- [x] Firmware ESP32-S3: 2× ADS131M04 em 24 bits a 16 kSPS, CRC, marcas de falha e saturação, aquisição e processamento em núcleos separados; compila no PlatformIO
+- [x] Protocolo `pq_*` e app: o app exibe o que o aparelho mede, com marcas, perdas e eventos
+- [x] Calibração guardada no aparelho (flash com CRC, só pela USB) e assistente no app; relógio UTC pelo NTP ou pelo PC
+- [ ] RTC com bateria
+- [x] Autodiagnóstico: calibração (validade, ganho), relógio, aquisição e ligação (fase ausente, sequência, TC invertido ou em outra fase, neutro, PE–N)
+- [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
+- [ ] Rev B da placa 02. Esquema proposto ([REV_B.md](../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md)): ADS131M08 com referência e temperatura contínuas, isolação reforçada, sensores TC e Rogowski identificados por EEPROM. PCB gerada (DRC limpo) e firmware pronto (0.10–0.13); falta a revisão manual, o protótipo e a bancada
+- [x] Publicação MQTT/TLS (firmware 0.14): só publica, tópicos por série, QoS e retenção por mensagem, presença por LWT; roteamento testado no PC, cliente compila. Falta testar com broker real
+- [ ] Rotas de calibração comparadas ([calibracao.md](analyzer/calibracao.md)); falta escolher o padrão
+- [ ] Gravação no ESP32-S3 e medição dos tempos de aquisição e processamento
+- [ ] Calibração contra padrão rastreável e ensaios da IEC 62586-2
+
 ## Evidências e documentação
 
-- [Gateway ESP32-S3](../gateway/esp32s3/README.md): firmware compilado, núcleo testado no PC; sem validação física.
-- [Ligações DEMOEM](ligacoes-hardware-demoem.md): alimentação, sensores, touch, bateria e IoT.
-- [Bancada DEMOEM](bancada-demoem.md): informações a coletar, orçamento serial e checklist de aceitação física.
-- [Toolchain](toolchain.md): formato do projeto, execução, confirmação de gravação e limites do cliente GDB/MI.
+- [Especificação metrológica do ANALYZER](analyzer/especificacao-metrologica.md) e [protocolo](analyzer/protocolo.md).
+- [Firmware do ANALYZER](../firmware/analyzer_esp32s3/README.md): compila; núcleo e cadeia testados no PC; sem validação física.
+- [DEMOEM arquivada](../arquivo/demoem/README.md): gateway, ligações, bancada, toolchain, firmware ColdFire e bootloader.
 - [Instrumentação](instrumentacao.md): métodos, semântica das potências, calibração, histórico e relatórios.
-- [Firmware](../firmware/README.md): build host e requisitos do port ColdFire.
-- [Bootloader/OTA](bootloader.md): protocolo e núcleo testados no PC; projeto CodeWarrior e teste na placa pendentes.
 - [Plugins](plugins.md): perfis, protocolos incluídos e API de adaptadores instaláveis.
 
 Para encerrar todas as fases, preencher e executar os critérios físicos. Não marcar os itens pendentes como concluídos somente por existir uma interface, um template ou um simulador.

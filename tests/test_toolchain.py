@@ -99,7 +99,7 @@ def test_projeto_demoem_codewarrior_carrega():
     from prisma.core.toolchain import Project
 
     root = Path(__file__).resolve().parents[1]
-    project = Project.load(root / "examples/projects/demoem-codewarrior.json")
+    project = Project.load(root / "arquivo/demoem/examples/projects/demoem-codewarrior.json")
     # Script em vez de CmdIDE /b /q: o IDE 6.3 trava ao fechar sozinho e abre "CodeWarrior Error".
     assert project.build[-1] == "../../../scripts/compilar_demoem.ps1"
     assert (project.directory / project.build[-1]).resolve().is_file()

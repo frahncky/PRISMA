@@ -19,7 +19,10 @@ O PRISMA é uma família de instrumentos digitais independentes, todos planejado
 
 ## PRISMA ANALYZER
 
-A arquitetura de hardware está documentada em [cad/prisma-analyzer/README.md](../cad/prisma-analyzer/README.md), com [diagrama de blocos](../cad/prisma-analyzer/architecture.svg).
+> [!WARNING]
+> **Proposta substituída (2026-12-07).** O ANALYZER em desenvolvimento usa ESP32-S3 com 2× ADS131M04: ver o [firmware](../firmware/analyzer_esp32s3/README.md), as [placas](../hardware/PRISMA%20ANALYZER/) e a [especificação metrológica](analyzer/especificacao-metrologica.md). O texto abaixo, com STM32H753 e ADE9430, fica só como registro.
+
+A arquitetura de hardware desta proposta está documentada em [cad/prisma-analyzer/README.md](../cad/prisma-analyzer/README.md), com [diagrama de blocos](../cad/prisma-analyzer/architecture.svg).
 
 Características planejadas:
 - ADE9430 para metrologia polifásica e aquisição de indicadores de qualidade de energia.

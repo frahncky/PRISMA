@@ -2,7 +2,7 @@
 
 Exemplos:
     python -m prisma
-    python -m prisma --port COM4 --profile examples/profiles/demoem-ch340.json --connect
+    python -m prisma --port COM4 --profile arquivo/demoem/examples/profiles/demoem-ch340.json --connect
     python -m prisma --last --screen 2
     python -m prisma --port prisma.local --connect --painel   # pelo gateway Wi-Fi
     python -m prisma --painel            # painel touch em tela cheia

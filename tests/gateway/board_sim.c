@@ -1,6 +1,6 @@
 /* DEMOEM simulada para os testes do gateway (tests/test_gateway.py).
  *
- * Usa o núcleo real do bootloader (firmware/include/prisma_boot.h) com uma flash
+ * Usa o núcleo real do bootloader (arquivo/demoem/firmware/include/prisma_boot.h) com uma flash
  * em memória. Modos:
  *   boot  - a placa já está no bootloader;
  *   app   - a aplicação roda: responde "código desconhecido" a tudo, menos ao

@@ -1,6 +1,6 @@
 # Protocolo de telemetria PRISMA v1
 
-A comunicação serial usa uma mensagem JSON UTF-8 por linha, padrão genérico 115200 baud, 8N1. O perfil `examples/profiles/demoem-ch340.json`, validado na DEMOEM, usa 115200 baud, 8N1 (firmware em rajada; até 14/11/2026 era 19200).
+A comunicação serial usa uma mensagem JSON UTF-8 por linha, padrão genérico 115200 baud, 8N1. O perfil `arquivo/demoem/examples/profiles/demoem-ch340.json`, validado na DEMOEM, usa 115200 baud, 8N1 (firmware em rajada; até 14/11/2026 era 19200).
 
 Exemplo de mensagem:
 {"type":"sample","t":0.001,"va":110.2,"vb":-92.1,"vc":-18.3}
@@ -40,7 +40,7 @@ O leitor aceita linhas fragmentadas entre leituras e limita cada linha a 16384 b
 
 A análise aceita referência de 50 Hz, 60 Hz ou estimação automática entre 40 e 70 Hz, selecionada na aba Análise. As harmônicas ficam estritamente abaixo de Nyquist; THD e potências seguem os métodos em [instrumentação](instrumentacao.md).
 
-Dimensionar a capacidade da serial antes de definir a taxa do ADC: em 8N1, a vazão útil máxima aproximada é `baudrate / 10` bytes/s, sem folga. O JSON trifásico, principalmente com correntes, pode exceder 115200 baud em taxas baixas. Para aquisição de alta ordem harmônica, prever transporte mais eficiente e validar perdas/sincronismo; o gerador demo não atravessa a serial. Ver [orçamento da bancada](bancada-demoem.md).
+Dimensionar a capacidade da serial antes de definir a taxa do ADC: em 8N1, a vazão útil máxima aproximada é `baudrate / 10` bytes/s, sem folga. O JSON trifásico, principalmente com correntes, pode exceder 115200 baud em taxas baixas. Para aquisição de alta ordem harmônica, prever transporte mais eficiente e validar perdas/sincronismo; o gerador demo não atravessa a serial. Ver [orçamento da bancada](../arquivo/demoem/docs/bancada-demoem.md).
 
 
 ## Rajada de taxa fixa (DEMOEM)
@@ -127,7 +127,7 @@ O app identifica a placa sozinho no primeiro resumo `0x02` de cada conexão (só
 
 ## Pela rede (TCP)
 
-O gateway ESP32-S3 (`gateway/esp32s3`, porta 3333, anunciado por mDNS como `prisma.local`) e a ponte do PC (`scripts/ponte_tcp.py`) servem **os mesmos bytes da serial** numa conexão TCP: JSON, rajadas `0x01`, resumos `0x02` e respostas `0x11`, sem nenhuma moldura extra. O app usa o mesmo decodificador (`prisma.core.link.TcpLink`).
+O gateway ESP32-S3 (`arquivo/demoem/gateway/esp32s3`, porta 3333, anunciado por mDNS como `prisma.local`) e a ponte do PC (`scripts/ponte_tcp.py`) servem **os mesmos bytes da serial** numa conexão TCP: JSON, rajadas `0x01`, resumos `0x02` e respostas `0x11`, sem nenhuma moldura extra. O app usa o mesmo decodificador (`prisma.core.link.TcpLink`).
 
 - **Endereço no app:** `IP:porta`, `nome.local`, `tcp://host:porta` ou só o IP (porta 3333). Pode ir na lista de portas, em "Gateway na rede…", ou em `--port`.
 - **Um cliente por vez:** um cliente novo derruba o anterior. No ESP, um cliente lento (Wi-Fi ruim) é desconectado para não travar a ponte; o contador fica em `tcp_slow_drops`.

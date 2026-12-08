@@ -62,7 +62,7 @@ def board(tmp_path_factory):
     source.write_text(HARNESS)
     executable = folder / "harness"
     subprocess.run(["gcc", "-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-Wno-long-long", "-Ifirmware/include", str(source), "-o", str(executable)],
+                    "-Wno-long-long", "-Iarquivo/demoem/firmware/include", str(source), "-o", str(executable)],
                    cwd=ROOT, check=True, capture_output=True)
 
     def run(data: bytes) -> tuple[list[CommandReply], int]:

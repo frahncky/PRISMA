@@ -1,4 +1,4 @@
-"""Atualização de firmware pelo bootloader serial PRISMA (firmware/include/prisma_boot.h).
+"""Atualização de firmware pelo bootloader serial PRISMA (arquivo/demoem/firmware/include/prisma_boot.h).
 
 Fluxo: INFO → ERASE das páginas da imagem → WRITE em blocos de até 128 bytes
 → COMMIT (o bootloader recalcula o CRC-32 e só então grava o descritor) → RUN.
