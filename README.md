@@ -125,6 +125,17 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 
 <table>
   <tr>
+    <td align="center" width="50%"><img src="docs/images/painel-1280x720-visao-geral.png" alt="Painel touch em 1280×720: visão geral com valores por fase, indicadores, formas de onda, fasores e harmônicas"><br><sub>Visão geral</sub></td>
+    <td align="center" width="50%"><img src="docs/images/painel-1280x720-valores.png" alt="Painel touch em 1280×720: aba Valores com doze blocos, números do mesmo tamanho e sem corte"><br><sub>Valores: os números diminuem juntos até caber</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub><b>Tela de 7" (1280×720, Touch Display 2 deitada):</b> as seis abas cabem sem rolagem. As outras: <a href="docs/images/painel-1280x720-formas-de-onda.png">Formas de onda</a> · <a href="docs/images/painel-1280x720-fasores-harmonicas.png">Fasores e harmônicas</a> · <a href="docs/images/painel-1280x720-energia-demanda.png">Energia e demanda</a> · <a href="docs/images/painel-1280x720-tendencias.png">Tendências</a></sub>
+</p>
+
+<table>
+  <tr>
     <td align="center" width="50%"><img src="docs/images/prisma-analise.png" alt="Configuração de análise e tabela de potências por fase"><br><sub>Análise, calibração e potências AC</sub></td>
     <td align="center" width="50%"><img src="docs/images/prisma-build.png" alt="Compilação com hash do artefato e mapa de memória"><br><sub>Build com hash e mapa de memória</sub></td>
   </tr>
