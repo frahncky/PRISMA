@@ -144,6 +144,15 @@ flowchart LR
 
 ## 🔌 Hardware
 
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/vitrine_frente.png" alt="PRISMA ANALYZER montado: caixa impressa com tela de 10,1 polegadas, bornes em cima e conectores M8 na lateral"><br><sub>Por fora</sub></td>
+    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/vitrine_tras_aberta.png" alt="PRISMA ANALYZER aberto por trás: placas 01 e 02 rev B, pack de bateria e bornes"><br><sub>Por trás, sem a tampa: placas 01 e 02 rev B</sub></td>
+  </tr>
+</table>
+
+<sub>Placas rev B em 3D na caixa impressa; tela, Raspberry Pi, bornes, M8 e bateria são volumes aproximados. Mais vistas em [como vai ficar](hardware/PRISMA%20ANALYZER/caixa/LEIAME.md#como-vai-ficar).</sub>
+
 | PRISMA ANALYZER | |
 | --- | --- |
 | **Medição** | Placa 02: 2× ADS131M04 (24 bits, 16 kSPS), lado de tensão isolado, V1 V2 V3 VPE e I1 I2 I3 IN |

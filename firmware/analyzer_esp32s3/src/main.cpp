@@ -92,8 +92,8 @@
 #define ANALYZER_REV_B 0
 #endif
 #define ANALYZER_ADC_CHANNELS (ANALYZER_REV_B ? 8 : 4)
-// Rev B: o SPI do ADC de tensão tem SCLK e MOSI próprios (J10 pinos 4 e 6). Provisório:
-// o mapa de pinos do ESP na rev B ainda não existe.
+// Rev B: o SPI do ADC de tensão tem SCLK e MOSI próprios (J10 pinos 4 e 6). Mapa completo
+// da rev B no README (seção Pinos).
 #ifndef ANALYZER_PIN_SCLK_V
 #define ANALYZER_PIN_SCLK_V 12
 #endif
@@ -164,7 +164,7 @@
 #define ANALYZER_SENSOR_ID ANALYZER_REV_B
 #endif
 #ifndef ANALYZER_PIN_SDA
-#define ANALYZER_PIN_SDA 1  // provisório: o mapa de pinos do ESP na rev B ainda não existe
+#define ANALYZER_PIN_SDA 1  // J10-14 e J5-2 (ver o mapa da rev B no README)
 #endif
 #ifndef ANALYZER_PIN_SCL
 #define ANALYZER_PIN_SCL 2
