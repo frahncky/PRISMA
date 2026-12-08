@@ -120,7 +120,7 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 
 <p align="center">
   <img src="docs/images/painel-1280x800-visao-geral.png" alt="Painel touch em 1280×800: quadro de valores por fase, indicadores, tensões, fasores e harmônicas numa tela só" width="70%"><br>
-  <sub><b>Tela de referência: 10,1" com 1280×800, IPS e toque capacitivo.</b> O painel cabe inteiro, sem rolagem (o layout pede no mínimo 1179×636). <a href="docs/images/painel-1280x800-todas.png">Ver as seis abas nesse tamanho</a></sub>
+  <sub><b>Tela de referência: 10,1" com 1280×800, IPS e toque capacitivo.</b> O painel cabe inteiro, sem rolagem: o layout pede no mínimo 1179×636, ou 1179×763 com as faixas de conexão e de alerta visíveis, que ainda cabem em 800 px de altura. <a href="docs/images/painel-1280x800-todas.png">Ver as seis abas nesse tamanho</a></sub>
 </p>
 
 <table>
@@ -131,7 +131,7 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 </table>
 
 <p align="center">
-  <sub><b>Tela de 7" (1280×720, Touch Display 2 deitada):</b> as seis abas cabem sem rolagem. As outras: <a href="docs/images/painel-1280x720-formas-de-onda.png">Formas de onda</a> · <a href="docs/images/painel-1280x720-fasores-harmonicas.png">Fasores e harmônicas</a> · <a href="docs/images/painel-1280x720-energia-demanda.png">Energia e demanda</a> · <a href="docs/images/painel-1280x720-tendencias.png">Tendências</a></sub>
+  <sub><b>Tela de 7" (1280×720, Touch Display 2 deitada):</b> as seis abas cabem sem rolagem. Com as faixas de conexão e de alerta ao mesmo tempo, faltam ≈ 43 px de altura. As outras: <a href="docs/images/painel-1280x720-formas-de-onda.png">Formas de onda</a> · <a href="docs/images/painel-1280x720-fasores-harmonicas.png">Fasores e harmônicas</a> · <a href="docs/images/painel-1280x720-energia-demanda.png">Energia e demanda</a> · <a href="docs/images/painel-1280x720-tendencias.png">Tendências</a></sub>
 </p>
 
 <table>
