@@ -11,6 +11,18 @@ openscad -D 'peca="teste"' -o stl/teste_furos.stl caixa.scad
 openscad caixa.scad                      # montagem com tela, Pi, placas e conectores (só visualização)
 ```
 
+## Como vai ficar
+
+As placas da rev B em 3D (modelos do KiCad) dentro da caixa atual. A tela, o Raspberry Pi, os bornes, os M8 e o pack são volumes aproximados. As imagens saem de [vitrine.scad](vitrine.scad), por `python ferramentas/vitrine.py`.
+
+| Por fora | Pela frente, sem a tela e com a caixa transparente |
+|---|---|
+| ![frente](img/vitrine_frente.png) | ![dentro, pela frente](img/vitrine_dentro_frente.png) |
+| **Por trás, sem a tampa** | **Por trás, fechada** |
+| ![trás, aberta](img/vitrine_tras_aberta.png) | ![trás, fechada](img/vitrine_tras_fechada.png) |
+
+As placas: [01 rev B](../01_alimentação/revB_3d.png), [02 rev B](../02_medição/revB_3d.png) e [03](../03_adaptador_m8/3d.png).
+
 ## Peças
 
 | Peça | Medidas | Como imprimir |

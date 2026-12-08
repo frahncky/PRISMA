@@ -69,6 +69,7 @@ Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/
 | `preencher.py` | Python do KiCad | preenche as zonas de novo numa sessão nova, antes do DRC final (tira o cobre isolado) |
 | `fabricar.py` | Python | Gerber, furação, BOM, posição e PDF de montagem de uma placa já gerada |
 | `lacos_boost.py` | Python do KiCad | mede os laços SW → indutor e VOUT → 100 nF dos boosts (diagnóstico) |
+| `vitrine.py` | Python | imagens de como o aparelho vai ficar: render 3D das placas geradas (rev B e 03) e a caixa montada com elas ([caixa/vitrine.scad](../caixa/vitrine.scad)); pede o KiCad e o OpenSCAD |
 
 ## Decisões que estão no código
 
