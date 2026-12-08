@@ -120,7 +120,7 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 
 <p align="center">
   <img src="docs/images/painel-1280x800-visao-geral.png" alt="Painel touch em 1280×800: quadro de valores por fase, indicadores, tensões, fasores e harmônicas numa tela só" width="70%"><br>
-  <sub><b>Tela de referência: 10,1" com 1280×800, IPS e toque capacitivo.</b> O painel cabe inteiro, sem rolagem (o layout pede no mínimo 1181×674). <a href="docs/images/painel-1280x800-todas.png">Ver as seis abas nesse tamanho</a></sub>
+  <sub><b>Tela de referência: 10,1" com 1280×800, IPS e toque capacitivo.</b> O painel cabe inteiro, sem rolagem (o layout pede no mínimo 1179×636). <a href="docs/images/painel-1280x800-todas.png">Ver as seis abas nesse tamanho</a></sub>
 </p>
 
 <table>
