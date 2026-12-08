@@ -14,7 +14,7 @@ O Raspberry Pi 5 não tem saída de áudio analógica, e a frente da caixa não 
 - **U2 ICS-43434:** microfone MEMS I2S de 24 bits com a porta embaixo. O furo de 0,5 mm do footprint atravessa a placa. LR no GND = canal esquerdo, com 100 kΩ no SD como pede o datasheet.
 - **Placa:** 60 × 22 × 1,6 mm, 2 camadas, todos os componentes na face F. GND preenchido nas duas faces.
   - 2 furos M3 a ±26 mm do centro, com Ø 7 mm sem trilha em volta, para a cabeça do parafuso.
-  - Na face B, Ø 5 mm em volta da porta do microfone sem trilha nem via, só GND, para a junta de espuma assentar lisa e vedar.
+  - Na face B, Ø 5 mm em volta da porta do microfone sem trilha nem via, só GND, para uma junta de espuma assentar lisa e vedar. A caixa não tem mais o tubo que encostava ali (ver abaixo).
 
 É o mesmo arranjo do Google AIY Voice HAT: MAX98357A e microfone I2S no mesmo barramento, com ~SD_MODE no GPIO 16. Por isso o Pi usa o overlay dessa placa.
 
@@ -23,7 +23,7 @@ O Raspberry Pi 5 não tem saída de áudio analógica, e a frente da caixa não 
 Na faixa de baixo da frente, entre a coluna de fechamento do meio e o alto-falante: x 100–160 e y 175–197 mm na vista de frente ([caixa.scad](../caixa/caixa.scad), `p04`).
 
 - A placa fica presa por 2 parafusos M3 × 6 em insertos, em 2 colunas de 6,5 mm que saem da frente. A face B fica para a frente.
-- A porta do microfone fica no centro da placa, alinhada com o furo de Ø 2 mm da frente (`mic_xy`). Entre os dois há um tubo impresso de Ø 5 mm e uma junta de espuma adesiva de cerca de 1,5 mm, apertada para 1 mm entre o tubo e a placa.
+- A frente **não tem furo para o microfone.** O furo de Ø 2 mm e o tubo impresso até a porta foram retirados da caixa em 2026-12-08. Com a placa fechada na caixa, o microfone não tem entrada de som e quase não ouve a voz. A placa continua igual, com a porta no centro e o círculo de Ø 5 mm na face B, para uma entrada que venha depois.
 - J2 fica do lado do alto-falante. Os componentes ficam virados para dentro da caixa, a mais de 25 mm da chapa V-0 da placa 02.
 
 Vista pela face F, ou seja, por dentro da caixa, a posição sai espelhada em x: x de frente = 160 − x da placa.
@@ -73,5 +73,5 @@ Estado em 2026-12-08:
 - [ ] Conferir no datasheet do MAX98357A a faixa do ~SD_MODE para (L+R)/2 e o pull-down interno.
 - [ ] Conferir no Pi 5 o overlay `googlevoicehat-soundcard` (som, microfone e GPIO 16).
 - [ ] Escolher o alto-falante de 28 mm e 8 Ω, para **2 W ou mais**: o MAX98357A entrega ≈ 1,8 W em 8 Ω a 5 V, com o volume do Pi no máximo. Com um alto-falante de 1 W, limite o volume no Pi (ALSA `softvol` com `max_dB`). Ajustar o anel no `caixa.scad` à peça.
-- [ ] Gravar uma frase e ouvir: o caminho do microfone (furo, tubo e junta, ≈ 8 mm) não pode ressoar na faixa de voz.
+- [ ] Decidir por onde o microfone ouve, já que a frente não tem furo: outra entrada na caixa, o microfone fora da placa 04 ou um microfone USB no Pi. Depois, gravar uma frase e ouvir.
 - [ ] Ver de que lado do conector a tela tira o 5 V e o GND, e escolher o pino de +5V (2 ou 4).
