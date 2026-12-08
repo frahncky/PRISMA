@@ -9,9 +9,9 @@ cima (F), para dentro da caixa. As posições abaixo são vistas pela face F, ou
 dentro da caixa: na vista de frente o x fica espelhado. O microfone (U2) e os dois furos
 ficam no eixo de simetria, então não dependem do espelhamento:
 
-- porta do microfone (furo de 0,5 mm do footprint) no centro da placa, alinhada com o furo
-  da frente (mic_xy no caixa.scad) por um tubo impresso com junta de espuma; na face B, Ø 5 mm
-  em volta da porta sem trilha nem via (só o GND), para a junta assentar lisa;
+- porta do microfone (furo de 0,5 mm do footprint) no centro da placa; na face B, Ø 5 mm em
+  volta da porta sem trilha nem via (só o GND), para uma junta de espuma assentar lisa. A
+  caixa não tem mais o furo nem o tubo da frente (2026-12-08): a entrada de som está em aberto;
 - furos M3 a ±26 mm do centro (p04_furos no caixa.scad), com área proibida de Ø 7 mm em volta
   (cabeça do parafuso na face F);
 - J2 (alto-falante) do lado do alto-falante: x pequeno na face F = direita na vista de frente.
@@ -30,7 +30,7 @@ OX, OY = 50.0, 50.0
 MIC = (30.0, 11.0)                    # porta do microfone = centro da placa
 FUROS = [(4.0, 11.0), (56.0, 11.0)]   # M3, a ±26 mm do centro
 FURO_D, PROIBIDO_D = 3.2, 7.0
-JUNTA_D = 5.0                         # junta de espuma do tubo do microfone (= mic_tubo_d no caixa.scad)
+JUNTA_D = 5.0                         # área lisa da face B para uma junta de espuma na porta do microfone
 P = {  # centro dos pads (mm, face F, a partir do canto superior esquerdo)
     "J1": (44.0, 17.0),   # Pi (I2S), 8 vias
     "J2": (11.0, 17.5),   # alto-falante

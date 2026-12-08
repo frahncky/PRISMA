@@ -39,15 +39,12 @@ p02_furos = [[7.5, 38.5], [120.5, 38.5], [7.5, 191.5], [120.5, 191.5]];
 p01 = [129, 14, 120, 90];
 p01_furos = [[132.5, 17.5], [245.5, 17.5], [132.5, 100.5], [245.5, 100.5]];
 // placa 04 (áudio, 60 × 22) na faixa de baixo, presa na FRENTE: face B (sem componentes) para a frente,
-// componentes para dentro. O microfone escuta pela própria placa (porta embaixo) e um tubo impresso.
+// componentes para dentro. A frente não tem furo para o microfone (decisão de 2026-12-08): a entrada de som
+// dele está em aberto (ver o LEIAME da placa 04).
 p04 = [100, 175, 60, 22];                      // x, y, largura, altura na vista de frente
 p04_furos = [[104, 186], [156, 186]];          // = FUROS do placa_04.py (espelhado: vista pela face F)
 p04_hs = 6.5;                                  // colunas na frente: face B da placa em z = tf + p04_hs
 z_p04 = tf + p04_hs;
-mic_xy = [130, 186];                           // porta do ICS-43434 = centro da placa 04 (MIC do placa_04.py)
-mic_d = 2;                                     // furo da frente e do tubo
-mic_tubo_d = 5;                                // tubo = junta (JUNTA_D do placa_04.py)
-mic_junta = 1;                                 // espuma adesiva entre o tubo e a placa (≈ 1,5 mm antes de apertar)
 falante_xy = [190, 190];                       // alto-falante de 28 mm, fio até J2 da placa 04
 
 // --- painel ---
@@ -135,18 +132,16 @@ module bacia() {
             for (p = fecho) coluna_fecho(p);
             // anel do alto-falante de 28 mm (faixa livre embaixo da tela: ≈ 35 mm) [conferir]
             at(falante_xy[0], falante_xy[1], tf) difference() { cylinder(d = 33, h = 3); translate([0, 0, -1]) cylinder(d = 29, h = 5); }
-            // placa 04: colunas com inserto e o tubo do microfone (para antes da placa: espaço da junta)
+            // placa 04: colunas com inserto
             for (p = p04_furos) at(p[0], p[1], tf) cylinder(d = boss_d, h = p04_hs);
-            at(mic_xy[0], mic_xy[1], tf) cylinder(d = mic_tubo_d, h = p04_hs - mic_junta);
             for (x = bornes_x) reforco_parede("cima", x, z_bornes, 18);
             for (y = m8_y) reforco_parede("esq", y, z_m8, 17, reforco_m8);   // Ø 17 < passo de 18
         }
         // janela da área visível
         bloco_v((W - vis_w) / 2, tela_y + (tela_h - vis_h) / 2, vis_w, vis_h, -1, tf + 2);
-        // grade do alto-falante e microfone
+        // grade do alto-falante
         for (i = [-3:3], j = [-3:3]) if (i * i + j * j <= 10)
             at(falante_xy[0] + i * 4, falante_xy[1] + j * 4, -1) cylinder(d = 2, h = tf + 2);
-        at(mic_xy[0], mic_xy[1], -1) cylinder(d = mic_d, h = z_p04 + 1);
         for (p = p04_furos) at(p[0], p[1], z_p04 - ins_h) cylinder(d = ins_d, h = ins_h + 1);
         // insertos das colunas de fechamento
         for (p = fecho) at(p[0], p[1], Dt - ins_h) cylinder(d = ins_d, h = ins_h + 1);

@@ -88,7 +88,7 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
   - furo de 12,2 mm para um botão de painel, ligado por fio ao QON.
 - **Faixa de baixo da frente:** grade para alto-falante de 28 mm (x 190, y 190) e a [placa 04](../04_audio/LEIAME.md), de áudio (x 100–160, y 175–197).
   - A placa 04 fica presa na frente por 2 colunas de 6,5 mm com inserto M3, com a face sem componentes para a frente.
-  - O microfone escuta pelo furo de Ø 2 mm em (130, 186), por um tubo impresso de Ø 5 mm e uma junta de espuma de cerca de 1 mm até a porta, que atravessa a placa.
+  - A frente não tem furo para o microfone. O furo de Ø 2 mm e o tubo impresso até a porta foram retirados em 2026-12-08. Por onde o microfone vai ouvir está em aberto (ver o [LEIAME da placa 04](../04_audio/LEIAME.md)).
 - **Ventilação:** só na metade direita (em cima, embaixo e na tampa), sobre o Pi, a placa 01 e a bateria. Não há rasgos do lado da rede.
 - **Fechamento:** 6 parafusos M3 escareados pela tampa, em insertos térmicos nas colunas da bacia. A tampa tem um degrau que encaixa por dentro das paredes.
   - As colunas de cima começam atrás da tela, com mão-francesa de 45° para imprimir sem suporte.
@@ -129,4 +129,4 @@ Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada.
 - [ ] Imprimir a faixa de teste (abaixo) e passar as medidas que deram certo para o `caixa.scad`.
 - [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Falta decidir como ligar os fios aos pinos do M8 (ver chicotes.md).
 - [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.
-- [ ] Junta de espuma do microfone: espessura e se veda (ver o [LEIAME da placa 04](../04_audio/LEIAME.md)).
+- [ ] Entrada de som do microfone: a frente não tem mais o furo (ver o [LEIAME da placa 04](../04_audio/LEIAME.md)).
