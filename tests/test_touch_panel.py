@@ -164,3 +164,35 @@ def test_eixos_mostram_mv_e_nao_fator_de_escala(app):
     assert "(A)" in panel.wave_i.getAxis("left").labelString()
     assert not panel.trend_p.getAxis("left").autoSIPrefix  # "kW" já é a unidade
     panel.close()
+
+
+def test_bloco_baixo_diminui_o_numero_sem_cortar(app):
+    """Tela de 7" (1280×720): o número grande cabe com a legenda e a dica, igual na grade."""
+    from PySide6.QtGui import QFontMetrics
+    from prisma.ui import theme
+    from prisma.ui.touch_panel import TILE_VALUE_MIN_PX, TILE_VALUE_PX, TOUCH_STYLE, Tile
+
+    group: list = []
+    plain, hinted = Tile("Tensão · fase A", group=group), Tile("Potência ativa total", group=group)
+    plain.set_value("126,9 V")
+    hinted.set_value("1,71 kW", "aparente 1,91 kVA")
+    for tile in group:
+        tile.setStyleSheet(theme.STYLE + TOUCH_STYLE)  # legenda e dica no tamanho do painel
+        tile.show()
+        tile.resize(400, 200)
+    assert plain.value_px == hinted.value_px == TILE_VALUE_PX
+    for tile in group:
+        tile.resize(400, 100)
+    px = hinted.value_px
+    assert TILE_VALUE_MIN_PX <= px < TILE_VALUE_PX and plain.value_px == px  # a grade inteira junto
+    for tile in group:  # o rótulo usa mesmo o tamanho calculado, não só o registra
+        tile.value.ensurePolished()
+        assert tile.value.font().pixelSize() == px
+    font = hinted.value.font()
+    margins = hinted.layout().contentsMargins()
+    used = (margins.top() + margins.bottom() + hinted.caption.sizeHint().height() + QFontMetrics(font).height()
+            + hinted.hint.sizeHint().height() + 2 * hinted.layout().spacing())
+    assert used <= 100 and margins.top() == 8
+    assert plain.hint.isHidden() and not hinted.hint.isHidden()  # dica vazia fora do layout
+    hinted.set_value("1,71 kW")  # a dica sumiu: há lugar de novo
+    assert hinted.value_px > px and hinted.hint.isHidden()

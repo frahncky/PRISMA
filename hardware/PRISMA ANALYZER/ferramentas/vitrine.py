@@ -3,11 +3,12 @@
     python vitrine.py            # tudo: STL, renders das placas e vistas da caixa
     python vitrine.py --placas   # só os renders das placas (KiCad)
 
-Usa as placas da rev B geradas por gerar_pcb.py (saida/01_alimentação_revB, saida/02_medição_revB e
-saida/03_adaptador_m8) e o caixa.scad atual. Os STL intermediários ficam em saida/vitrine/ (fora do Git).
+Usa as placas da rev B geradas por gerar_pcb.py (saida/01_alimentação_revB, saida/02_medição_revB,
+saida/03_adaptador_m8 e saida/04_audio) e o caixa.scad atual. Os STL intermediários ficam em saida/vitrine/
+(fora do Git).
 
 Saída:
-    01_alimentação/revB_3d.png, 02_medição/revB_3d.png, 03_adaptador_m8/3d.png   render do KiCad
+    01_alimentação/revB_3d.png, 02_medição/revB_3d.png, 03_adaptador_m8/3d.png, 04_audio/3d.png   render do KiCad
     caixa/img/vitrine_*.png                                                       caixa/vitrine.scad
 
 Requisitos: KiCad 10 (kicad-cli, ver kicad_env.py) e OpenSCAD 2021.01 (OPENSCAD, padrão
@@ -32,6 +33,7 @@ PLACAS = {
     "p01": ("01_alimentação_revB/01_alimentação.kicad_pcb", "01_alimentação/revB_3d.png"),
     "p02": ("02_medição_revB/02_medição.kicad_pcb", "02_medição/revB_3d.png"),
     "p03": ("03_adaptador_m8/03_adaptador_m8.kicad_pcb", "03_adaptador_m8/3d.png"),
+    "p04": ("04_audio/04_audio.kicad_pcb", "04_audio/3d.png"),
 }
 
 # vistas da caixa: (arquivo, câmera eye x,y,z,centro x,y,z, variáveis do vitrine.scad)

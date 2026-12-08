@@ -19,7 +19,7 @@ from typing import Callable
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import (QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -133,14 +133,26 @@ def _ago(seconds: float) -> str:
     return f"{seconds / 3600:.1f} h".replace(".", ",")
 
 
-class Tile(QPushButton):
-    """Bloco tocável com legenda, valor grande e dica."""
+TILE_VALUE_PX = 50       # tamanho do número grande (QLabel#tileValue)
+TILE_VALUE_MIN_PX = 28   # menor que isso não diminui: melhor cortar que ficar ilegível
+TILE_ROOMY_PX = 140      # bloco mais baixo que isso usa margens de 8 px em cima e embaixo
 
-    def __init__(self, caption: str, color: str = theme.TEXT) -> None:
+
+class Tile(QPushButton):
+    """Bloco tocável com legenda, valor grande e dica.
+
+    Em tela baixa (ex.: 7" com 1280×720) o bloco fica menor que legenda + número +
+    dica: o número diminui até caber, em vez de ser cortado embaixo (a vírgula
+    perdia a cauda e "126,9" virava "126.9")."""
+
+    def __init__(self, caption: str, color: str = theme.TEXT, group: list[Tile] | None = None) -> None:
         super().__init__()
         self.setObjectName("tile")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setMinimumHeight(110)
+        self.setMinimumHeight(100)
+        self.group = group if group is not None else []
+        self.group.append(self)
+        self.fit_px = TILE_VALUE_PX  # o que caberia neste bloco sozinho
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 14, 22, 14)
         layout.setSpacing(2)
@@ -148,18 +160,55 @@ class Tile(QPushButton):
         self.caption.setObjectName("tileCaption")
         self.value = QLabel("---")
         self.value.setObjectName("tileValue")
+        self._color = color
+        self.value_px = TILE_VALUE_PX
         self.value.setStyleSheet(f"color: {color}")
         self.hint = QLabel("")
         self.hint.setObjectName("tileHint")
         for label in (self.caption, self.value, self.hint):
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(label)
+        self.hint.hide()  # vazia, não ocupa altura nem espaçamento no layout (_fit conta assim)
         layout.addStretch(1)
 
     def set_value(self, value: str, hint: str = "", warn: bool = False) -> None:
         self.value.setText(value)
+        had_hint = bool(self.hint.text())
         self.hint.setText(hint)
+        self.hint.setVisible(bool(hint))
         self.hint.setStyleSheet(f"color: {theme.WARNING}" if warn else "")
+        if had_hint != bool(hint):
+            self._fit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        """Maior número (até TILE_VALUE_PX) que cabe com a legenda e a dica, igual na grade toda."""
+        layout = self.layout()
+        vertical = 14 if self.height() >= TILE_ROOMY_PX else 8  # bloco baixo: margens menores
+        layout.setContentsMargins(22, vertical, 22, vertical)
+        room = (self.height() - 2 * vertical - self.caption.sizeHint().height()
+                - (self.hint.sizeHint().height() + layout.spacing() if self.hint.text() else 0) - layout.spacing())
+        font = QFont(self.value.font())
+        px = TILE_VALUE_PX
+        while px > TILE_VALUE_MIN_PX:
+            font.setPixelSize(px)
+            if QFontMetrics(font).height() <= room:
+                break
+            px -= 2
+        self.fit_px = px
+        shared = min(tile.fit_px for tile in self.group)
+        for tile in self.group:
+            tile._apply(shared)
+
+    def _apply(self, px: int) -> None:
+        if px == self.value_px:
+            return
+        self.value_px = px
+        style = f"color: {self._color}"
+        self.value.setStyleSheet(style if px == TILE_VALUE_PX else f"{style}; font-size: {px}px")
 
 
 SI_UNITS = {"V": "Tensão", "A": "Corrente"}
@@ -370,8 +419,9 @@ class TouchPanel(QWidget):
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(12)
+        group: list[Tile] = []  # o número grande tem o mesmo tamanho em todos os blocos da grade
         for index, (key, caption, color, target) in enumerate(spec):
-            tile = Tile(caption, color)
+            tile = Tile(caption, color, group)
             if target is not None:
                 tile.clicked.connect(lambda _=False, page=target: self.show_page(page))
             grid.addWidget(tile, index // columns, index % columns)

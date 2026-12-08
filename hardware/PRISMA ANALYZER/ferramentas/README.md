@@ -1,6 +1,6 @@
 # Ferramentas do PRISMA ANALYZER (KiCad 10)
 
-Scripts que geraram os esquemas e as PCBs das placas [01_alimentação](../01_alimentação/LEIAME.md) e [02_medição](../02_medição/LEIAME.md). Servem para regenerar a PCB quando o esquema mudar e para documentar cada decisão de posicionamento e de regra.
+Scripts que geraram os esquemas e as PCBs das placas [01_alimentação](../01_alimentação/LEIAME.md), [02_medição](../02_medição/LEIAME.md), [03_adaptador_m8](../03_adaptador_m8/LEIAME.md) e [04_audio](../04_audio/LEIAME.md). Servem para regenerar a PCB quando o esquema mudar e para documentar cada decisão de posicionamento e de regra.
 
 **Atenção:** os scripts geram tudo do zero. Edição feita à mão no KiCad, no esquema ou na PCB, se perde se o arquivo do projeto for sobrescrito. Por isso:
 
@@ -32,6 +32,7 @@ python esquema_01.py saida/01_alimentação.kicad_sch   # esquema da placa 01, d
 python esquema_01b.py saida/01_alimentação_revB/01_alimentação.kicad_sch   # rev B da placa 01 (com o RTC)
 python esquema_02b.py saida/02_medição_revB/02_medição.kicad_sch   # proposta da rev B da placa 02
 python gerar_pcb.py 03                                              # placa 03: adaptador dos M8
+python gerar_pcb.py 04                                              # placa 04: áudio do Pi (I2S)
 ```
 
 `gerar_pcb.py` leva ~2 min (placa 02) ou ~5 min (placa 01), quase tudo no Freerouting. As etapas são:
@@ -60,8 +61,9 @@ Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/
 | `esquema_01b.py` | Python | rev B proposta da placa 01: a rev A (`esquema_01.desenhar`) mais o RTC DS3231SN + CR2032 ([LEIAME](../01_alimentação/LEIAME.md#rev-b-rtc-com-bateria)); PCB com `gerar_pcb.py 01b` (posições em `placa_01.py`) |
 | `esquema_02b.py` | Python | rev B proposta da placa 02 ([REV_B.md](../02_medição/REV_B.md)); PCB com `gerar_pcb.py 02b` (posições em `placa_02b.py`) |
 | `esquema_03.py` | Python | placa 03, adaptador dos M8 ([LEIAME](../03_adaptador_m8/LEIAME.md)), e o footprint do M8 em `PRISMA.pretty`; PCB com `gerar_pcb.py 03` (posições em `placa_03.py`) |
+| `esquema_04.py` | Python | placa 04, áudio do Raspberry Pi 5 ([LEIAME](../04_audio/LEIAME.md)): MAX98357A e ICS-43434 no I2S; PCB com `gerar_pcb.py 04` (posições em `placa_04.py`) |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
-| `placa_01.py`, `placa_02.py`, `placa_02b.py`, `placa_03.py` | Python do KiCad | montagem e posicionamento de cada placa (a 01b usa `placa_01.py`) |
+| `placa_01.py`, `placa_02.py`, `placa_02b.py`, `placa_03.py`, `placa_04.py` | Python do KiCad | montagem e posicionamento de cada placa (a 01b usa `placa_01.py`) |
 | `rota.py` | Python do KiCad | importa a rota e enche o GND externo |
 | `alargar.py`, `ajustes.py` | Python do KiCad | largura das trilhas de potência (placa 01) |
 | `potencia.py` | Python do KiCad | áreas de cobre de potência e vias de costura |
@@ -69,7 +71,7 @@ Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/
 | `preencher.py` | Python do KiCad | preenche as zonas de novo numa sessão nova, antes do DRC final (tira o cobre isolado) |
 | `fabricar.py` | Python | Gerber, furação, BOM, posição e PDF de montagem de uma placa já gerada |
 | `lacos_boost.py` | Python do KiCad | mede os laços SW → indutor e VOUT → 100 nF dos boosts (diagnóstico) |
-| `vitrine.py` | Python | imagens de como o aparelho vai ficar: render 3D das placas geradas (rev B e 03) e a caixa montada com elas ([caixa/vitrine.scad](../caixa/vitrine.scad)); pede o KiCad e o OpenSCAD |
+| `vitrine.py` | Python | imagens de como o aparelho vai ficar: render 3D das placas geradas (rev B, 03 e 04) e a caixa montada com elas ([caixa/vitrine.scad](../caixa/vitrine.scad)); pede o KiCad e o OpenSCAD |
 
 ## Decisões que estão no código
 
