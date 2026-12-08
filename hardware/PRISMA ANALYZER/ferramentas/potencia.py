@@ -22,7 +22,7 @@ POUR = {  # rede: quanto inflar (mm) de cada lado da trilha/pad
     "/VIN_USB": 0.8, "/SRC1": 0.8, "/SRC2": 0.8, "/SYS": 1.0,
 }
 STITCH = {"GND": pcbnew.In1_Cu, "/SYS": pcbnew.In2_Cu}  # redes com plano interno
-if PLACA == "03":  # adaptador dos M8: 2 camadas, só pinos passantes
+if PLACA in ("03", "04"):  # adaptador dos M8 e áudio: 2 camadas, sem plano interno
     POUR, STITCH = {}, {}
 if PLACA.startswith("02"):
     POUR = {}

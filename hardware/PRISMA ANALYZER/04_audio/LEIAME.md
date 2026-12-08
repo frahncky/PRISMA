@@ -1,0 +1,77 @@
+# Placa 04: áudio
+
+O Raspberry Pi 5 não tem saída de áudio analógica, e a frente da caixa não tinha por onde sair som. Esta placa dá ao Pi um alto-falante e um microfone pelo I2S, para a voz (pergunta e resposta) do medidor.
+
+![placa 04 em 3D, face dos componentes](3d.png)
+
+<sub>Face F, a dos componentes, que fica virada para dentro da caixa. A face B, lisa, encosta nas colunas da frente.</sub>
+
+## O que é
+
+- **U1 MAX98357A:** amplificador classe D mono de 3 W com entrada I2S, sem MCLK. Liga direto no alto-falante de 28 mm e 8 Ω (J2).
+  - Ganho de 6 dB (GAIN_SLOT no VDD). O volume fica no Pi.
+  - ~SD_MODE vem do GPIO 16 por 680 kΩ. Com o pull-down interno de 100 kΩ, 3,3 V viram 0,42 V, na faixa que soma os dois canais ((L+R)/2). Com o GPIO em 0, ou solto durante a partida, o amplificador fica desligado. **[conferir]** a faixa e o pull-down no datasheet (19-7267).
+- **U2 ICS-43434:** microfone MEMS I2S de 24 bits com a porta embaixo. O furo de 0,5 mm do footprint atravessa a placa. LR no GND = canal esquerdo, com 100 kΩ no SD como pede o datasheet.
+- **Placa:** 60 × 22 × 1,6 mm, 2 camadas, todos os componentes na face F. GND preenchido nas duas faces.
+  - 2 furos M3 a ±26 mm do centro, com Ø 7 mm sem trilha em volta, para a cabeça do parafuso.
+  - Na face B, Ø 5 mm em volta da porta do microfone sem trilha nem via, só GND, para a junta de espuma assentar lisa e vedar.
+
+É o mesmo arranjo do Google AIY Voice HAT: MAX98357A e microfone I2S no mesmo barramento, com ~SD_MODE no GPIO 16. Por isso o Pi usa o overlay dessa placa.
+
+## Onde fica na caixa
+
+Na faixa de baixo da frente, entre a coluna de fechamento do meio e o alto-falante: x 100–160 e y 175–197 mm na vista de frente ([caixa.scad](../caixa/caixa.scad), `p04`).
+
+- A placa fica presa por 2 parafusos M3 × 6 em insertos, em 2 colunas de 6,5 mm que saem da frente. A face B fica para a frente.
+- A porta do microfone fica no centro da placa, alinhada com o furo de Ø 2 mm da frente (`mic_xy`). Entre os dois há um tubo impresso de Ø 5 mm e uma junta de espuma adesiva de cerca de 1,5 mm, apertada para 1 mm entre o tubo e a placa.
+- J2 fica do lado do alto-falante. Os componentes ficam virados para dentro da caixa, a mais de 25 mm da chapa V-0 da placa 02.
+
+Vista pela face F, ou seja, por dentro da caixa, a posição sai espelhada em x: x de frente = 160 − x da placa.
+
+## Ligação ao Raspberry Pi 5
+
+Cabo de 8 vias, de JST PH (J1) até fios Dupont avulsos no conector de 40 pinos do Pi. Ver [chicotes.md](../caixa/chicotes.md#placa-04-áudio--raspberry-pi-5).
+
+| J1 | Sinal | Pino do Pi | |
+|---|---|---|---|
+| 1 | +5V | 2 ou 4 | o que o cabo de alimentação da tela deixar livre |
+| 2 | GND | 39 | |
+| 3 | +3V3 | 1 | só o microfone |
+| 4 | BCLK | 12 | GPIO 18 |
+| 5 | LRCLK | 35 | GPIO 19 |
+| 6 | DIN do amplificador | 40 | GPIO 21 (saída do Pi) |
+| 7 | SD do microfone | 38 | GPIO 20 (entrada do Pi) |
+| 8 | AMP_SD | 36 | GPIO 16 |
+
+No `/boot/firmware/config.txt` do Pi:
+
+```ini
+dtoverlay=googlevoicehat-soundcard
+```
+
+**[conferir no Pi 5]** que o overlay carrega e controla o GPIO 16. Depois, `aplay -l` e `arecord -l` devem listar a placa. Teste com `speaker-test -c 2 -t wav` e `arecord -f S32_LE -r 48000 -c 2 -d 5 teste.wav` (o microfone fica no canal esquerdo).
+
+## Como gerar
+
+```sh
+python gerar_pcb.py 04     # esquema_04.py -> placa_04.py -> Freerouting -> DRC (em ferramentas/saida/04_audio/)
+python fabricar.py 04      # Gerber (com pasta na face F), furação, BOM, posição e PDF de montagem
+```
+
+Estado em 2026-12-08:
+- ERC: 0 violações.
+- DRC: 0 erros, 0 avisos, nada sem conexão e paridade 0.
+- 9 peças, 113 trilhas e 11 vias.
+
+## Montagem
+
+- O MAX98357A (TQFN-16 de 3 × 3 mm, passo de 0,5 mm, pad térmico) e o ICS-43434 (LGA de 3,5 × 2,65 mm) precisam de pasta e de forno ou ar quente. A montagem SMD do fabricante resolve.
+- **Não lave a placa depois de montar o microfone,** nem deixe fluxo entrar na porta. Proteja o furo na face B com fita Kapton durante a solda das outras peças, se a solda for à mão.
+
+## Pendências
+
+- [ ] Conferir no datasheet do MAX98357A a faixa do ~SD_MODE para (L+R)/2 e o pull-down interno.
+- [ ] Conferir no Pi 5 o overlay `googlevoicehat-soundcard` (som, microfone e GPIO 16).
+- [ ] Escolher o alto-falante de 28 mm, 8 Ω e ≥ 1 W, e ajustar o anel no `caixa.scad` à peça.
+- [ ] Gravar uma frase e ouvir: o caminho do microfone (furo, tubo e junta, ≈ 8 mm) não pode ressoar na faixa de voz.
+- [ ] Ver de que lado do conector a tela tira o 5 V e o GND, e escolher o pino de +5V (2 ou 4).

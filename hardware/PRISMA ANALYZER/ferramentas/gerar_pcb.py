@@ -1,6 +1,6 @@
 """Gera a PCB de uma placa do PRISMA ANALYZER a partir do esquema do projeto.
 
-    python gerar_pcb.py 01|01b|02|02b|03 [--passadas N] [--instalar]
+    python gerar_pcb.py 01|01b|02|02b|03|04 [--passadas N] [--instalar]
 
 01b, 02b: rev B das placas 01 (com o RTC) e 02 (ADS131M08, barreira reforçada, sensores
 identificados). O esquema sai de esquema_0Xb.py, e não do projeto; o resultado fica em
@@ -30,10 +30,11 @@ sys.path.insert(0, HERE)
 from kicad_env import CLI, FREEROUTING_JAR, PYTHON  # noqa: E402
 
 PROJETOS = {"01": "01_alimentação", "01b": "01_alimentação", "02": "02_medição", "02b": "02_medição",
-            "03": "03_adaptador_m8"}
+            "03": "03_adaptador_m8", "04": "04_audio"}
 REVISOES = {"01b": ("esquema_01b.py", "01_alimentação_revB"),   # esquema gerado, pasta de trabalho
             "02b": ("esquema_02b.py", "02_medição_revB"),
-            "03": ("esquema_03.py", "03_adaptador_m8")}
+            "03": ("esquema_03.py", "03_adaptador_m8"),
+            "04": ("esquema_04.py", "04_audio")}
 BASE = {"01b": "01"}                                              # mesma placa, mesmas regras e scripts
 
 # Net classes: todas roteiam a 0,2 mm (passo de 0,4 mm no BQ25798); a corrente alta vai
@@ -45,6 +46,7 @@ CLASSES = {
 }
 CLASSES["02b"] = CLASSES["02"]
 CLASSES["03"] = []                       # adaptador dos M8: só sinal e GND, tudo na classe padrão
+CLASSES["04"] = [("Power", 0.3, 0.15, 0.6, 0.3)]  # áudio: 0,3 mm entra de ponta nos pads de 0,25 mm do TQFN
 PADROES = {
     "01": [("HighCurrent", n) for n in ("/SYS", "/BAT", "/BAT_PACK", "/SW1", "/SW2", "/SW_H", "/SW_A", "/+5V_HMI")]
     + [("Power", n) for n in ("/VBUS", "/PMID", "/VIN_DC", "/VIN_DC_J", "/VIN_USB", "/SRC1", "/SRC2", "/+5V_AUX",
@@ -56,6 +58,7 @@ PADROES = {
 PADROES["02b"] = ([("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3")]
                   + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO", "/GNDP_ISO")])
 PADROES["03"] = []
+PADROES["04"] = [("Power", n) for n in ("/+5V", "/SPK_P", "/SPK_N", "GND")]  # ~0,9 A de pico no alto-falante
 # Folga mínima global de 0,1 mm: os pads S/G do footprint VSON NexFET (placa 01) ficam a
 # 0,14 mm; placa_01.py dá a esses footprints folga local de 0,12 mm.
 REGRAS = dict(min_track_width=0.15, min_clearance=0.1, min_via_diameter=0.5, min_hole_clearance=0.25,

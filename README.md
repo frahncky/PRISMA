@@ -159,6 +159,7 @@ flowchart LR
 | **Processamento** | ESP32-S3: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
 | **Alimentação** | Placa 01: BQ25798, bateria 1S, USB-C e 12 V |
 | **Saída** | Linhas JSON `pq_*` pela USB ou pelo Wi-Fi ([protocolo](docs/analyzer/protocolo.md)) |
+| **Áudio** | Placa 04: alto-falante (MAX98357A) e microfone (ICS-43434) no I2S do Raspberry Pi 5, na frente da caixa |
 
 > [!WARNING]
 > Nunca ligue tensão de rede direto ao ADC ou aos pinos do microcontrolador. Medições reais exigem transdutores **isolados** e condicionamento. Sem calibração rastreável, os valores exibidos são estimativas.
@@ -175,6 +176,7 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
 | Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP |
 | Placas 01 (alimentação) e 02 (medição) rev A | 🧪 Esquemas e PCBs; rev B (TC e Rogowski, CAT III 300 V) com esquema e PCB gerados, falta a revisão manual |
+| Placas 03 (adaptador dos M8) e 04 (áudio) | 🧪 Esquema e PCB gerados (DRC limpo); falta conferir peças e datasheets |
 | Calibração rastreável e homologação física | ⏳ Pendente |
 | DEMOEM / ColdFire e gateway antigo | 📦 [Arquivados](arquivo/demoem/README.md) |
 
