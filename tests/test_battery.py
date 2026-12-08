@@ -134,7 +134,7 @@ def test_painel_mostra_bateria_e_aviso(app):
         assert "na bateria" in panel.battery_label.toolTip()
         state["notice"] = "Bateria no fim: o sistema desliga em 42 s"
         panel.refresh()
-        assert not panel.banner.isHidden() and "42 s" in panel.link_text and "42 s" in panel.banner.text()
+        assert not panel.banner.isHidden() and "42 s" in panel.link_text and "42 s" in panel.banner.text()
         state["bat"] = None
         panel.refresh()
         assert panel.battery_label.isHidden()

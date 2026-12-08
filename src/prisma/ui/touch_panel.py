@@ -14,6 +14,7 @@ longo, para ninguém fechar o medidor sem querer.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from html import escape
@@ -270,6 +271,14 @@ def _plot_card(title: str, plot: pg.PlotWidget, legend: str = "", phase_symbol: 
 
 
 STALE_S = 3.0  # a placa manda um resumo por segundo
+
+# Espaço entre número e unidade ("10 %", "4,6 A", "12 s"): a faixa de duas linhas não pode quebrar ali.
+_NUMBER_UNIT = re.compile(r"(?<=\d) (?=(?:%|[kM]?(?:Wh|VA|var|Hz|V|A|W)|s|min|h)(?!\w))")
+
+
+def _banner_text(text: str) -> str:
+    """Texto da faixa em HTML: escapado e com número e unidade sempre na mesma linha."""
+    return escape(_NUMBER_UNIT.sub(" ", text))
 HOLD_TO_EXIT_MS = 2000
 
 
@@ -654,9 +663,9 @@ class TouchPanel(QWidget):
         self.link_text, self.alert_texts = problem, list(found)
         parts = []
         if problem:
-            parts.append(f'<span style="color: #ffe2a8">⚠&nbsp;&nbsp;{escape(problem)}</span>')
+            parts.append(f'<span style="color: #ffe2a8">⚠&nbsp;&nbsp;{_banner_text(problem)}</span>')
         if found:
-            joined = "&nbsp;&nbsp;·&nbsp;&nbsp;".join(escape(text) for text in found)
+            joined = "&nbsp;&nbsp;·&nbsp;&nbsp;".join(_banner_text(text) for text in found)
             parts.append(f'<span style="color: #ffd0d3">⚠&nbsp;&nbsp;{joined}</span>')
         self.banner.setText('<span style="color: #8a93a6">&nbsp;&nbsp;│&nbsp;&nbsp;</span>'.join(parts))
         background, border = ("#3a1e22", theme.DANGER) if found else ("#3a3018", theme.WARNING)
