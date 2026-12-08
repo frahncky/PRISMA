@@ -77,6 +77,32 @@ Recursos no ESP32-S3:
 
 Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM. O SPI passa pela matriz de GPIO, porque o MISO do periférico é trocado entre MISO_I e MISO_V a cada leitura.
 
+### Rev B (J10 2×8 da placa 02 e J5 da placa 01)
+
+Mapa definido em 2026-12-08. Os pinos do lado das correntes são os da rev A, e o chicote só ganha fios. Também ficam fora de 33–37 (PSRAM octal do N8R8), de 43–44 (UART0, útil para log) e de 47–48 (LED RGB do DevKitC).
+
+| Conector | Sinal | GPIO | `build_flags` |
+|---|---|---|---|
+| J10-1 / 2, 16 | +3V3 (placa 01) / GND | 3V3 / GND | — |
+| J10-3 | SCLK_I (SPI2) | 4 | `ANALYZER_PIN_SCLK` |
+| J10-5 | MOSI_I | 5 | `ANALYZER_PIN_MOSI` |
+| J10-7 | MISO_I | 6 | `ANALYZER_PIN_MISO_I` |
+| J10-9 | ~CS_I | 15 | `ANALYZER_PIN_CS_I` |
+| J10-11 | ~DRDY_I | 17 | `ANALYZER_PIN_DRDY_I` |
+| J10-4 | SCLK_V (SPI3) | 12 | `ANALYZER_PIN_SCLK_V` |
+| J10-6 | MOSI_V | 11 | `ANALYZER_PIN_MOSI_V` |
+| J10-8 | MISO_V | 7 | `ANALYZER_PIN_MISO_V` |
+| J10-10 | ~CS_V | 16 | `ANALYZER_PIN_CS_V` |
+| J10-12 | ~DRDY_V | 18 | reservado: o firmware lê os dois ADCs no ~DRDY_I |
+| J10-13 | ~SYNC/~RESET | 8 | `ANALYZER_PIN_SYNC` |
+| J10-14 e J5-2 | SDA | 1 | `ANALYZER_PIN_SDA` |
+| J10-15 e J5-3 | SCL | 2 | `ANALYZER_PIN_SCL` |
+| J5-4 | ~INT do BQ25798 | 21 | reservado para o driver do BQ25798 |
+| J5-5 | ~CE do BQ25798 | 14 | reservado; o 10 kΩ para GND da placa 01 deixa a carga ligada |
+| J5-6 | ~QON | — | só o botão da placa 01 |
+
+O I2C é um barramento só, com DS2484 (0x18) e PCA9536 (0x41) da placa 02 e BQ25798 (0x6B) e DS3231 (0x68) da placa 01. As duas placas têm pull-ups (10 kΩ na 01, 2,2 kΩ na 02): em paralelo dão 1,8 kΩ, ou 1,8 mA em nível baixo, dentro dos 3 mA do modo padrão do I2C.
+
 ## Configuração (`platformio.ini` / `build_flags`)
 
 | Flag | Padrão | Uso |
@@ -87,10 +113,10 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 | `ANALYZER_ISO_DELAY_NS` | 150 | atraso de ida e volta pelos isoladores, compensado na leitura do MISO_V |
 | `PRISMA_NTP_SERVER` | `pool.ntp.org` | servidor de hora (só com Wi-Fi) |
 | `ANALYZER_REV_B` | 0 | 1 = placa 02 rev B: 2 × ADS131M08 (quadro de 10 palavras), um SPI por ADC lidos ao mesmo tempo, autoteste (`pq_selftest`) e identificação dos sensores |
-| `ANALYZER_PIN_SCLK_V` / `_MOSI_V` | 12 / 11 | rev B: SCLK e MOSI do SPI3 (ADC de tensão); o SPI2 usa `ANALYZER_PIN_SCLK`/`_MOSI` (provisório) |
+| `ANALYZER_PIN_SCLK_V` / `_MOSI_V` | 12 / 11 | rev B: SCLK e MOSI do SPI3 (ADC de tensão); o SPI2 usa `ANALYZER_PIN_SCLK`/`_MOSI` |
 | `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
 | `ANALYZER_RTC` | 0 | 1 = lê e acerta o RTC DS3231 da placa 01 rev B (I2C 0x68, bateria CR2032) |
-| `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B (provisório: o mapa de pinos do ESP na rev B ainda não existe) |
+| `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B, compartilhado com a placa 01 (J5) |
 | `ANALYZER_WDT_MS` | 8000 | watchdog (firmware 0.15): aquisição, processamento e o laço principal; um deles parado por esse tempo reinicia o aparelho. 0 = desligado (nada vigiado); mínimo de 100 ms |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
