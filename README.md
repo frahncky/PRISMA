@@ -120,7 +120,7 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 
 <p align="center">
   <img src="docs/images/painel-1280x800-visao-geral.png" alt="Painel touch em 1280×800: quadro de valores por fase, indicadores, tensões, fasores e harmônicas numa tela só" width="70%"><br>
-  <sub><b>Tela de referência: 10,1" com 1280×800, IPS e toque capacitivo.</b> O painel cabe inteiro, sem rolagem: o layout pede no mínimo 1179×636, ou 1179×688 com a faixa de avisos, que junta conexão e alertas numa linha só. <a href="docs/images/painel-1280x800-todas.png">Ver as seis abas nesse tamanho</a></sub>
+  <sub><b>Tela de referência: 10,1" com 1280×800, IPS e toque capacitivo.</b> O painel cabe inteiro, sem rolagem: o layout pede no mínimo 1179×636, ou 1179×688 com a faixa de avisos, que junta conexão e alertas numa faixa só. <a href="docs/images/painel-1280x800-todas.png">Ver as seis abas nesse tamanho</a> · <a href="docs/images/painel-1280x800-faixa-visao-geral.png">com a faixa de avisos</a></sub>
 </p>
 
 <table>
@@ -132,6 +132,17 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 
 <p align="center">
   <sub><b>Tela de 7" (1280×720, Touch Display 2 deitada):</b> as seis abas cabem sem rolagem, também com a faixa de avisos. As outras: <a href="docs/images/painel-1280x720-formas-de-onda.png">Formas de onda</a> · <a href="docs/images/painel-1280x720-fasores-harmonicas.png">Fasores e harmônicas</a> · <a href="docs/images/painel-1280x720-energia-demanda.png">Energia e demanda</a> · <a href="docs/images/painel-1280x720-tendencias.png">Tendências</a></sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/painel-1280x720-faixa-visao-geral.png" alt="Painel touch em 1280×720 com a faixa de avisos: conexão perdida, THD da fase A em 11,8 % e desequilíbrio de 4,07 %"><br><sub>Visão geral com a faixa de avisos</sub></td>
+    <td align="center" width="50%"><img src="docs/images/painel-1280x720-faixa-valores.png" alt="Aba Valores em 1280×720 com a faixa de avisos: THD e desequilíbrio acima do limite do PRODIST"><br><sub>Valores com a faixa de avisos</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub><b>Faixa de avisos na tela de 7":</b> conexão perdida (amarelo) e alertas de medição (vermelho) dividem uma faixa só, acima das abas. Com alerta, a moldura fica vermelha. Um texto longo quebra em duas linhas, sem separar número e unidade, e as abas continuam sem rolagem. Situação simulada: sinais sintéticos com THD alto e tensões desequilibradas, e a placa de rede caída.</sub>
 </p>
 
 <table>

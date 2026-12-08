@@ -208,6 +208,7 @@ def test_conexao_e_alertas_numa_faixa_so(app):
     text = panel.banner.text()
     assert not panel.banner.isHidden()
     assert "reconectando a COM3" in text and "Desequilíbrio" in text and "&lt;inversa&gt;" in text  # escapado
+    assert "3,2 %" in text  # número e unidade não se separam na quebra de linha
     assert theme.DANGER in panel.banner.styleSheet()  # com alerta, borda vermelha
     panel._show_banner("Aguardando dados da placa…", [])
     assert theme.WARNING in panel.banner.styleSheet() and "Desequilíbrio" not in panel.banner.text()
