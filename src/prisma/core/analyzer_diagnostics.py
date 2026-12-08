@@ -39,6 +39,12 @@ NEUTRAL_EARTH_V = 10.0           # tensão PE–N acima disso é suspeita
 NEUTRAL_MISMATCH = 0.10          # |I1+I2+I3 ∓ IN| acima de 10 % da maior corrente
 ACQ_LIMIT = 0.8                  # leitura acima de 80 % do período de amostragem
 RTC_OFFSET_MS = 1000.0           # o firmware regrava o RTC acima de 50 ms; 1 s fora indica falha
+# Campo "reset" da linha de estado (firmware 0.15): partidas que indicam problema.
+RESET_ABNORMAL = {
+    4: "a última partida foi por erro do firmware (pânico): veja o log da USB",
+    5: "a última partida foi pelo watchdog: uma tarefa do aparelho travou",
+    7: "a última partida foi por queda de tensão: bateria fraca ou fonte instável",
+}
 DAY_MS = 86_400_000
 REF_WARN = 5e-4                  # |g − 1| acima de 0,05 %: aviso (REV_B.md, autoteste)
 REF_ERROR = 2e-3                 # acima de 0,2 %: a referência ou o ADC está fora
@@ -134,6 +140,12 @@ class AnalyzerDiagnostics:
                 "ou a regravação não está acontecendo")
         if adc.get("synced") == 0:
             found["status.nosync"] = Finding(WARNING, "status.nosync", "sem sincronismo com a tensão de referência (V1)")
+        reset = adc.get("reset")  # firmware 0.15: motivo da última partida
+        if reset in RESET_ABNORMAL:
+            found["status.reset"] = Finding(WARNING, "status.reset", RESET_ABNORMAL[reset])
+        if adc.get("wdt") == 0:
+            found["status.wdt"] = Finding(INFO, "status.wdt", "watchdog desligado: um travamento não reinicia o "
+                                                              "aparelho")
         self._status = found
 
     def update_selftest(self, st: AnalyzerSelfTest) -> None:

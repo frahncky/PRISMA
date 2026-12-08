@@ -39,6 +39,8 @@
 #include "esp_mac.h"
 #include "esp_sntp.h"
 #include "esp_rom_gpio.h"
+#include "esp_system.h"
+#include "esp_task_wdt.h"
 #include "freertos/stream_buffer.h"
 #include "soc/spi_periph.h"
 
@@ -144,7 +146,15 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.14.0"
+#define ANALYZER_FIRMWARE "0.15.0"
+#endif
+
+// ---------- watchdog ----------
+// Aquisição, processamento e o laço principal se apresentam ao watchdog de tarefas do
+// ESP-IDF. Se um deles ficar parado mais que isso, o aparelho reinicia, e a linha de
+// estado traz "reset":5 até a próxima partida. 0 = sem watchdog.
+#ifndef ANALYZER_WDT_MS
+#define ANALYZER_WDT_MS 8000
 #endif
 
 // ---------- identificação dos sensores de corrente (placa 02 rev B) ----------
@@ -404,6 +414,76 @@ bool initAdcs() {
 
 // ---------- tarefas ----------
 
+// Tarefas que não conseguiram se inscrever no watchdog: com alguma, "wdt" sai 0.
+std::atomic<uint32_t> wdtJoinFailures{0};
+
+// Inscreve a tarefa que chama no watchdog e o alimenta no máximo uma vez por segundo
+// (ou a cada ¼ do tempo, se ele for menor): esp_task_wdt_reset() a cada amostra
+// (16 kSPS) gastaria o tempo da leitura.
+class WatchdogFeed {
+ public:
+  void join() {
+#if ANALYZER_WDT_MS
+    const esp_err_t err = esp_task_wdt_add(nullptr);
+    joined_ = err == ESP_OK || err == ESP_ERR_INVALID_ARG;  // INVALID_ARG: já inscrita
+    if (!joined_) wdtJoinFailures.fetch_add(1);
+#endif
+  }
+  void feed() {
+#if ANALYZER_WDT_MS
+    constexpr uint32_t kEveryMs = ANALYZER_WDT_MS / 4 < 1000 ? ANALYZER_WDT_MS / 4 : 1000;
+    const uint32_t now = millis();
+    if (joined_ && now - last_ >= kEveryMs) {
+      last_ = now;
+      esp_task_wdt_reset();
+    }
+#endif
+  }
+
+ private:
+  bool joined_ = false;
+  uint32_t last_ = 0;
+};
+
+WatchdogFeed loopWdt;
+bool watchdogOk = false;
+
+// O Arduino-ESP32 já inicia o watchdog de tarefas (5 s, com reinício) vigiando só a
+// tarefa ociosa do núcleo 0. Aqui o tempo passa a ser ANALYZER_WDT_MS e a ociosa sai
+// da lista (idle_core_mask 0): o processamento ocupa o núcleo 0 por muito tempo sem
+// que isso seja travamento. Quem é vigiado são as três tarefas do aparelho. Com
+// ANALYZER_WDT_MS 0, a ociosa também sai e nada fica vigiado.
+bool startWatchdog() {
+  static_assert(ANALYZER_WDT_MS == 0 || ANALYZER_WDT_MS >= 100, "ANALYZER_WDT_MS: 0 ou pelo menos 100 ms");
+  const esp_task_wdt_config_t c = {ANALYZER_WDT_MS ? ANALYZER_WDT_MS : 5000, 0, ANALYZER_WDT_MS != 0};
+  esp_err_t err = esp_task_wdt_reconfigure(&c);
+#if ANALYZER_WDT_MS
+  if (err == ESP_ERR_INVALID_STATE) err = esp_task_wdt_init(&c);  // ainda não iniciado
+  return err == ESP_OK;
+#else
+  (void)err;  // não iniciado (INVALID_STATE) também serve: nada vigiado
+  return false;
+#endif
+}
+
+// Motivo da última partida, para a linha de estado (número: o grupo "adc" só leva números).
+// 1 ligado, 2 pino EN, 3 software, 4 pânico, 5 watchdog, 6 sono, 7 queda de tensão, 8 USB, 0 outro.
+int resetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return 1;
+    case ESP_RST_EXT: return 2;
+    case ESP_RST_SW: return 3;
+    case ESP_RST_PANIC: return 4;
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return 5;
+    case ESP_RST_DEEPSLEEP: return 6;
+    case ESP_RST_BROWNOUT: return 7;
+    case ESP_RST_USB: return 8;
+    default: return 0;
+  }
+}
+
 void IRAM_ATTR onDrdy() {
   BaseType_t woken = pdFALSE;
   vTaskNotifyGiveFromISR(acqTask, &woken);
@@ -412,7 +492,10 @@ void IRAM_ATTR onDrdy() {
 
 void acquisition(void *) {
   static uint8_t txI[kFrame24], txV[kFrame24], rxI[kFrame24], rxV[kFrame24];
+  WatchdogFeed wdt;
+  wdt.join();
   for (;;) {
+    wdt.feed();  // também sem ~DRDY: o ADC parado aparece em drdy_timeouts, não em reinícios
     const uint32_t pending = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));
     if (!pending) {  // sem ~DRDY: clock, alimentação ou cabo
       ++drdyTimeouts;
@@ -497,11 +580,15 @@ void processing(void *) {
   acq::Raw raw;
   float volts[pq::kCh];
   uint32_t lostSeen = 0;
+  WatchdogFeed wdt;
+  wdt.join();
   for (;;) {
+    wdt.feed();
     takeHandoff();
     bool any = false;
     while (ring.pop(raw)) {
       any = true;
+      wdt.feed();  // fila sempre cheia é atraso (ring_overflow), não travamento
       // Amostras perdidas na fila: a janela em curso sai marcada.
       const uint32_t lost = ringOverflow.load(std::memory_order_relaxed);
       if (lost != lostSeen) {
@@ -1070,7 +1157,7 @@ const char *mqttText() {
 }
 
 void sendStatus() {
-  char line[640];
+  char line[1024];  // pior caso (todos os contadores no máximo, RTC e MQTT): ~810
   const uint32_t acqMax = acqMaxUs.exchange(0), procMax = procMaxUs.exchange(0);
   const int n = snprintf(
       line, sizeof line,
@@ -1079,7 +1166,7 @@ void sendStatus() {
       "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"gain_err\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
       "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
-      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu%s%s}}\r\n",
+      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu,\"reset\":%d,\"wdt\":%d%s%s}}\r\n",
       !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
       static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
       adcIdI, adcIdV, static_cast<unsigned long>(spiHzI), static_cast<unsigned long>(spiHzV),
@@ -1093,7 +1180,9 @@ void sendStatus() {
       static_cast<unsigned long>(flaggedWindows.load()), engine.synced() ? 1 : 0, psram ? 1 : 0,
       static_cast<unsigned long>(outDropLines.load()),
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
-      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), rtcText(), mqttText());
+      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), resetReason(),
+      watchdogOk && !wdtJoinFailures.load() ? 1 : 0,
+      rtcText(), mqttText());
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
@@ -1137,6 +1226,8 @@ void setup() {
   memoryOk = ready && outStream && diagRing.begin(diagMem, sizeof diagMem / sizeof diagMem[0]);
 
   adcOk = memoryOk && initAdcs();
+  watchdogOk = startWatchdog();
+  loopWdt.join();  // setup() roda na tarefa do loop()
   if (memoryOk) {
     xTaskCreatePinnedToCore(processing, "processamento", 16384, nullptr, 5, &procTask, 0);
     xTaskCreatePinnedToCore(acquisition, "aquisicao", 4096, nullptr, configMAX_PRIORITIES - 1, &acqTask, 1);
@@ -1160,6 +1251,7 @@ void setup() {
 }
 
 void loop() {
+  loopWdt.feed();
   for (int budget = 256; budget-- && Serial.available();) usbIn.feed(Serial.read());
   serviceNetwork();
   serviceSensors();

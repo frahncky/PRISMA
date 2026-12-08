@@ -163,6 +163,29 @@ def test_contadores_da_linha_de_estado(diag):
     assert codes(diag) == {"status.crc"}
 
 
+def test_motivo_da_partida_e_watchdog(diag):
+    status = {"synced": 1, "reset": 1, "wdt": 1}
+    diag.update_status(status, 16000)
+    assert diag.findings() == []                       # ligado normalmente, com watchdog
+    diag.update_status(dict(status, reset=5), 16000)
+    assert codes(diag) == {"status.reset"} and "watchdog" in diag.findings()[0].text
+    assert diag.worst() == "aviso"
+    diag.update_status(dict(status, reset=7), 16000)
+    assert "queda de tensão" in diag.findings()[0].text
+    diag.update_status(dict(status, wdt=0), 16000)
+    assert codes(diag) == {"status.wdt"}
+    diag.update_status({"synced": 1}, 16000)
+    assert diag.findings() == []                       # firmware antigo, sem os campos
+
+
+def test_status_com_reset_e_wdt_e_aceito_pelo_protocolo():
+    from prisma.core.protocol import parse_message
+    line = ('{"type":"status","source":"PRISMA-ANALYZER","message":"ADC OK","uptime_s":12,"fs":16000,'
+            '"adc":{"synced":1,"heap_free":120000,"reset":5,"wdt":1}}')
+    status = parse_message(line)
+    assert status.adc["reset"] == 5 and status.adc["wdt"] == 1
+
+
 def test_rtc_com_bateria(diag):
     status = {"synced": 1}
     diag.update_status(status, 16000)
