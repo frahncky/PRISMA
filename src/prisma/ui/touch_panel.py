@@ -3,9 +3,11 @@
 Abas grandes na parte de baixo: Visão geral (tela inicial, tudo numa tela),
 Valores, Formas de onda, Fasores e harmônicas, Energia e demanda e Tendências.
 Tocar num bloco dos Valores ou num gráfico da Visão geral abre a aba com o
-detalhe. Alertas (THD, desequilíbrio, sequência inversa) aparecem em todas as abas.
-Sem dados novos da placa (conexão caída ou placa calada), uma faixa amarela avisa
-que os valores na tela são os últimos recebidos.
+detalhe. Uma faixa só, acima das abas, junta os avisos de conexão e os alertas
+(THD, desequilíbrio, sequência inversa) e aparece em todas as abas. Sem dados
+novos da placa (conexão caída ou placa calada), ela avisa que os valores na tela
+são os últimos recebidos. O fundo é amarelo quando há só aviso de conexão e
+vermelho quando há algum alerta de medição, com ou sem o aviso de conexão.
 
 No modo quiosque (tela dedicada, ``kiosk=True``) o botão Sair só age com toque
 longo, para ninguém fechar o medidor sem querer.
