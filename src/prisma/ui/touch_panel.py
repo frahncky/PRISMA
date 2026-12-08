@@ -168,12 +168,14 @@ class Tile(QPushButton):
         for label in (self.caption, self.value, self.hint):
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(label)
+        self.hint.hide()  # vazia, não ocupa altura nem espaçamento no layout (_fit conta assim)
         layout.addStretch(1)
 
     def set_value(self, value: str, hint: str = "", warn: bool = False) -> None:
         self.value.setText(value)
         had_hint = bool(self.hint.text())
         self.hint.setText(hint)
+        self.hint.setVisible(bool(hint))
         self.hint.setStyleSheet(f"color: {theme.WARNING}" if warn else "")
         if had_hint != bool(hint):
             self._fit()

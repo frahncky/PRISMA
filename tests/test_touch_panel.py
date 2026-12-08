@@ -193,5 +193,6 @@ def test_bloco_baixo_diminui_o_numero_sem_cortar(app):
     used = (margins.top() + margins.bottom() + hinted.caption.sizeHint().height() + QFontMetrics(font).height()
             + hinted.hint.sizeHint().height() + 2 * hinted.layout().spacing())
     assert used <= 100 and margins.top() == 8
+    assert plain.hint.isHidden() and not hinted.hint.isHidden()  # dica vazia fora do layout
     hinted.set_value("1,71 kW")  # a dica sumiu: há lugar de novo
-    assert hinted.value_px > px
+    assert hinted.value_px > px and hinted.hint.isHidden()
