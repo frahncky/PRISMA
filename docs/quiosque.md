@@ -60,7 +60,12 @@ No Raspberry dentro do aparelho, acrescente `--desligar-bateria`:
 .venv/bin/python -m prisma --quiosque --port /dev/ttyACM0 --desligar-bateria
 ```
 
-Com a bateria em 5 % ou menos e sem fonte por 3 linhas de estado seguidas (15 s), uma faixa avisa: "o sistema desliga em 60 s". Ligar a fonte cancela. No fim da contagem o app fecha o registro CSV/SQLite e chama `systemctl poweroff`, que o usuário da sessão gráfica pode rodar no Raspberry Pi OS. Se as linhas de estado pararem durante a contagem, ela continua: o ESP pode ter caído junto com a bateria. Não use a opção numa tela que não é alimentada pela bateria do aparelho.
+Com a bateria em 5 % ou menos e descarregando por 3 linhas de estado seguidas (15 s), uma faixa avisa: "o sistema desliga em 60 s". Descarregando quer dizer sem fonte, ou com uma fonte que não dá conta da carga (o USB-C de 15 W com o Raspberry em pico). Uma fonte que dá conta cancela a contagem.
+
+- No fim da contagem, o app fecha o registro CSV/SQLite e chama `systemctl poweroff`. O usuário da sessão gráfica pode rodar esse comando no Raspberry Pi OS. Se o comando falhar (por exemplo, sem permissão), o app registra o erro e conta de novo.
+- Sem leitura da bateria (linhas de estado paradas, carregador sem resposta, pack fora), a contagem armada continua: o ESP pode ter caído junto com a bateria.
+- Só vale com o aparelho na USB. Pela rede, o app ignora a bateria para desligar: linhas de estado de outro computador na rede poderiam desligar a tela.
+- Não use a opção numa tela que não é alimentada pela bateria do aparelho.
 
 ## Ligação recomendada
 

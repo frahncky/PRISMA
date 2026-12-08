@@ -7,9 +7,10 @@
 //   - renova o watchdog do BQ25798 (40 s) a cada passo. Se o ESP travar, o watchdog
 //     expira e o chip volta aos padrões seguros; se os registradores voltaram ao
 //     padrão (watchdog expirado ou chip reiniciado), o Charger reprograma e conta;
-//   - ajusta IINDPM conforme a entrada ativa: 3,3 A no jack (VAC1, prioritário),
-//     3 A no USB-C sem PD (VAC2). A detecção BC1.2 do chip troca o IINDPM ao plugar:
-//     o passo seguinte o corrige;
+//   - ajusta IINDPM conforme a entrada presente: 3,3 A no jack (VAC1, prioritário),
+//     3 A no USB-C sem PD (VAC2), e o menor dos dois com as duas presentes (o chip
+//     pode trocar de caminho numa falha). A detecção BC1.2 do chip troca o IINDPM ao
+//     plugar: o passo seguinte o corrige;
 //   - lê VBAT, IBAT, VSYS, VBUS, TS e a temperatura do chip, e estima a carga.
 //
 // Registradores de 16 bits: byte mais significativo no endereço menor [conferir no
@@ -53,7 +54,8 @@ struct Setup {
 };
 
 struct Reading {
-  Input input = Input::None;
+  Input input = Input::None;     // com as duas presentes, Jack (porta 1, prioritária na partida)
+  bool bothInputs = false;       // jack e USB-C presentes: o chip pode estar em qualquer um
   bool powerGood = false;
   bool battery = false;          // VBAT_PRESENT
   bool watchdogExpired = false;  // WD_STAT

@@ -169,12 +169,13 @@ class AnalyzerDiagnostics:
             return out
         if not bat.battery:
             add(WARNING, "bat.absent", "bateria ausente ou desligada pelo BMS: uma queda da fonte desliga o aparelho")
-        elif bat.on_battery and bat.percent is not None:
+        elif bat.discharging and bat.percent is not None:
+            # Com fonte ligada e a bateria descarregando, a fonte não dá conta da carga.
+            fix = "ligue a fonte" if bat.on_battery else "a fonte não dá conta da carga: use o jack de 12 V"
             if bat.percent <= BATTERY_CRITICAL:
-                add(ERROR, "bat.level", f"bateria em {bat.percent:.0f} %: ligue a fonte agora (o aparelho vai "
-                                        "desligar)")
+                add(ERROR, "bat.level", f"bateria em {bat.percent:.0f} %: {fix} agora (o aparelho vai desligar)")
             elif bat.percent <= BATTERY_LOW:
-                add(WARNING, "bat.level", f"bateria em {bat.percent:.0f} %: ligue a fonte")
+                add(WARNING, "bat.level", f"bateria em {bat.percent:.0f} %: {fix}")
         if bat.faults():
             add(ERROR, "bat.fault", "carregador em falha: " + ", ".join(bat.faults()))
         if bat.temperature in ("frio", "quente"):

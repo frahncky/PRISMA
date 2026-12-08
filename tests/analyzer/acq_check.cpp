@@ -1229,7 +1229,7 @@ int rtcMode() {
 // menor), WD_RST, watchdog que devolve os padrões e falha do barramento.
 class SimBq25798 : public i2c::Bus {
  public:
-  bool present = true;
+  bool present = true, failIchg = false;  // failIchg: só a escrita do ICHG falha
   uint8_t reg[0x50] = {};
   uint8_t pointer = 0;
   int kicks = 0, ichgWrites = 0, iindpmWrites = 0;
@@ -1252,7 +1252,7 @@ class SimBq25798 : public i2c::Bus {
   }
   int get16(uint8_t r) const { return (int16_t)((reg[r] << 8) | reg[r + 1]); }
   bool write(uint8_t addr, const uint8_t *data, size_t n) override {
-    if (!present || addr != bq::kAddr || !n) return false;
+    if (!present || addr != bq::kAddr || !n || (failIchg && n > 1 && data[0] == 0x03)) return false;
     pointer = data[0];
     for (size_t i = 1; i < n; ++i, ++pointer) {
       if (pointer == 0x10 && (data[i] & 0x08)) {  // WD_RST: renova e limpa WD_STAT; o bit volta a 0
@@ -1375,6 +1375,24 @@ int chargerMode() {
          "watchdog expirado: reprogramado");
   c.service(now += bq::kStepMs);
   expect(c.restores() == 1, "uma vez só");
+
+  // Jack e USB-C presentes: o chip pode estar em qualquer um, vale o menor limite.
+  sim.reg[0x1B] = 0x0F;  // VBUS, AC1, AC2, PG
+  sim.set16(0x06, 330);
+  c.service(now += bq::kStepMs);
+  expect(c.reading().input == bq::Input::Jack && c.reading().bothInputs && sim.get16(0x06) == 300,
+         "duas entradas: IINDPM 3 A");
+  sim.reg[0x1B] = 0x0D;
+
+  // Voltou ao padrão e a escrita falha: chg 0 (o app avisa) e nova tentativa.
+  sim.expire();
+  sim.reg[0x1B] |= 0x0D;
+  sim.failIchg = true;
+  c.service(now += bq::kStepMs);
+  expect(!c.present() && c.restores() == 1, "não reprogramou: chg 0");
+  sim.failIchg = false;
+  c.service(now += bq::kRetryMs);
+  expect(c.present() && sim.get16(0x03) == 250 && c.restores() == 1, "reprogramado na nova tentativa");
 
   // Carga completa: 100 % (filtrado a partir do valor anterior).
   sim.reg[0x1C] = (uint8_t)(7 << 5);

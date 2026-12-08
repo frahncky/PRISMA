@@ -75,6 +75,7 @@ bool Bq25798::read(Reading &r) {
   if (!readRegs(kRegStat0, st, sizeof st) || !readRegs(kRegIbusAdc, adc, sizeof adc)) return false;
   // STATUS0: AC2 (bit 2, USB-C), AC1 (bit 1, jack: porta 1, prioritária), PG (bit 3), WD (bit 5).
   r.input = (st[0] & 0x02) ? Input::Jack : (st[0] & 0x04) ? Input::Usb : Input::None;
+  r.bothInputs = (st[0] & 0x06) == 0x06;
   r.powerGood = st[0] & 0x08;
   r.watchdogExpired = st[0] & 0x20;
   r.charge = (uint8_t)(st[1] >> 5);
@@ -137,9 +138,19 @@ void Charger::service(uint32_t nowMs) {
     return;
   }
   if (!same || r.watchdogExpired) {  // voltou aos padrões: o watchdog do chip expirou ou ele reiniciou
-    if (chip_.configure(setup_)) ++restores_;
+    if (!chip_.configure(setup_)) {  // não reprogramou: chg 0 (o app avisa) e nova tentativa em kRetryMs
+      present_ = false;
+      lastTry_ = nowMs;
+      pct_ = -1;
+      return;
+    }
+    ++restores_;
   }
-  const uint16_t target = r.input == Input::Jack ? setup_.iindpmJackMa
+  // Com as duas entradas presentes, AC1/AC2 não dizem qual o chip escolheu (ele troca de
+  // caminho numa falha): vale o menor limite, que serve às duas.
+  const uint16_t target = r.bothInputs ? (setup_.iindpmJackMa < setup_.iindpmUsbMa ? setup_.iindpmJackMa
+                                                                                    : setup_.iindpmUsbMa)
+                        : r.input == Input::Jack ? setup_.iindpmJackMa
                         : r.input == Input::Usb  ? setup_.iindpmUsbMa
                                                  : 0;
   uint16_t limit;

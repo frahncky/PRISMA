@@ -247,9 +247,9 @@ def battery_view(bat: BatteryState | None) -> tuple[str, str]:
     label = "🔋 " + bat.label() if bat.on_battery else bat.label()
     if not bat.battery or bat.percent is None:
         return label, theme.WARNING
-    if bat.on_battery and bat.percent <= BATTERY_CRITICAL:
+    if bat.discharging and bat.percent <= BATTERY_CRITICAL:
         return label, theme.DANGER
-    if bat.on_battery and bat.percent <= BATTERY_LOW:
+    if bat.discharging and bat.percent <= BATTERY_LOW:
         return label, theme.WARNING
     return label, theme.SUCCESS if not bat.on_battery else theme.TEXT
 

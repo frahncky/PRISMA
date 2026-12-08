@@ -9,8 +9,15 @@ Com ``--desligar-bateria``, o quiosque desliga o sistema quando a bateria fica e
   leitura ruim ou um pico de corrente não desligam nada);
 - arma uma contagem de ``countdown_s`` segundos, mostrada no painel;
 - a fonte ligada (ou a carga acima do limiar) durante a contagem cancela;
-- se as linhas de estado param durante a contagem, ela continua: o ESP pode ter
-  caído junto com a bateria.
+- a bateria descarregando com a fonte ligada (fonte fraca demais para a carga) conta
+  como na bateria;
+- sem leitura (linhas de estado paradas, carregador sem resposta, ``chg`` 0) a
+  contagem armada continua: o ESP pode ter caído junto com a bateria. Só uma leitura
+  boa (fonte dando conta, ou carga acima do limiar) cancela;
+- se o comando de desligar falha, uma nova contagem começa.
+
+Só vale com o aparelho na USB: pela rede, linhas de estado de outro computador
+poderiam desligar a tela (ver ``MainWindow._on_status``).
 """
 from __future__ import annotations
 
@@ -41,11 +48,21 @@ class ShutdownGuard:
         self._fired = False
 
     def critical(self, bat: BatteryState | None) -> bool:
-        return bool(bat and bat.on_battery and bat.percent is not None and bat.percent <= self.threshold)
+        return bool(bat and bat.discharging and bat.percent is not None and bat.percent <= self.threshold)
+
+    @staticmethod
+    def known(bat: BatteryState | None) -> bool:
+        """Há leitura da bateria (carregador respondendo, pack presente, carga estimada)."""
+        return bool(bat and bat.present and bat.battery and bat.percent is not None)
 
     def update(self, bat: BatteryState | None, now_s: float) -> str:
         """Uma linha de estado. Devolve "armed", "cancelled" ou ""."""
         if self._fired:
+            return ""
+        if not self.known(bat):
+            # Sem leitura (carregador calado, pack fora, conexão caída): não confirma nada.
+            # Zera a confirmação, mas uma contagem armada continua: só uma leitura boa cancela.
+            self._streak = 0
             return ""
         if not self.critical(bat):
             self._streak = 0
@@ -72,6 +89,11 @@ class ShutdownGuard:
         self._fired = True
         return True
 
+    def retry(self, now_s: float) -> None:
+        """O comando de desligar falhou: nova contagem, para tentar de novo."""
+        self._fired = False
+        self._deadline = now_s + self.countdown_s
+
     def notice(self, now_s: float) -> str:
         left = self.remaining(now_s)
         if left is None:
@@ -80,13 +102,20 @@ class ShutdownGuard:
                 "Ligue a fonte para cancelar.")
 
 
-def power_off(runner=subprocess.Popen) -> str:
-    """Pede ao sistema para desligar. Devolve "" ou o erro."""
+def power_off(runner=subprocess.run, timeout_s: float = 30.0) -> str:
+    """Pede ao sistema para desligar e espera o comando responder. Devolve "" ou o erro.
+
+    ``systemctl poweroff`` e ``shutdown /s`` voltam logo depois de aceitar o pedido; um
+    código de saída diferente de 0 (ex.: sem permissão) vira erro."""
     command = poweroff_command()
+    name = " ".join(command)
     try:
-        runner(command)
-    except OSError as exc:
-        return f"{' '.join(command)}: {exc}"
+        result = runner(command, capture_output=True, text=True, timeout=timeout_s)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"{name}: {exc}"
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip().splitlines()
+        return f"{name} saiu com {result.returncode}" + (f": {detail[-1]}" if detail else "")
     return ""
 
 

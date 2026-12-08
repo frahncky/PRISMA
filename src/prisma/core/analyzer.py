@@ -623,6 +623,7 @@ def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] |
 
 BATTERY_SOURCES = ("", "jack", "usb")
 BATTERY_TS = ("normal", "frio", "fresco", "morno", "quente")
+DISCHARGE_FLOOR_A = 0.1  # abaixo disso, com fonte, é ruído do ADC e não descarga
 BATTERY_CHARGING = {1, 2, 3, 4, 6}  # trickle, pré-carga, CC, CV, top-off (7 = completa)
 # FAULT0 << 8 | FAULT1 do BQ25798. OTG não é usado na placa 01.
 BATTERY_FAULTS = {
@@ -660,6 +661,12 @@ class BatteryState:
     @property
     def on_battery(self) -> bool:
         return self.present and self.battery and not self.source
+
+    @property
+    def discharging(self) -> bool:
+        """A bateria está alimentando o aparelho: sem fonte, ou com uma fonte que não dá conta da carga
+        (ex.: USB-C de 15 W com o Raspberry em pico)."""
+        return self.present and self.battery and (not self.source or self.current_a < -DISCHARGE_FLOOR_A)
 
     @property
     def charging(self) -> bool:

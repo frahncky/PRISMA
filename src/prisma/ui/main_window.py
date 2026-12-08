@@ -1092,7 +1092,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self.analyzer_diag.update_status(status.adc, fs)
             self._report_diagnosis()
             self.analyzer_battery = battery_from_status(status.adc)
-            if self.shutdown_guard is not None and self.kiosk:
+            # Só pela USB: pela rede, linhas de estado forjadas poderiam desligar a tela.
+            if self.shutdown_guard is not None and self.kiosk and not getattr(self.reader, "network", False):
                 action = self.shutdown_guard.update(self.analyzer_battery, self._clock())
                 if action == "armed":
                     self._log(f"Bateria em {self.analyzer_battery.percent:.0f} % sem fonte: o sistema desliga em "
@@ -1116,7 +1117,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self.stop_recording()  # fecha o CSV/SQLite antes de cair
         error = self._power_off()
         if error:
-            self._log(f"Não foi possível desligar o sistema ({error}): desligue-o à mão.")
+            guard.retry(self._clock())
+            self._log(f"Não foi possível desligar o sistema ({error}): nova tentativa em "
+                      f"{guard.countdown_s:.0f} s; desligue-o à mão se puder.")
 
     def battery_notice(self) -> str:
         guard = self.shutdown_guard
@@ -1287,12 +1290,14 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
     def _on_reconnecting(self, port: str) -> None:
         """Gateway na rede caiu: a thread tenta de novo; os dados já recebidos ficam."""
+        self.analyzer_battery = None  # a bateria não fica congelada no painel
         self._set_link_status(f"{link_label(port)} — reconectando…", theme.WARNING)
         self._set_mode(f"RECONECTANDO A {link_label(port)} — DADOS RETIDOS")
         self._board_info_asked = False
 
     def _on_disconnected(self) -> None:
         self.stop_recording()
+        self.analyzer_battery = None  # sem dados novos, a bateria some do painel
         self._serial_open_clock = None
         self._last_data_clock = None
         self._telemetry_warning_shown = False
