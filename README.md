@@ -15,6 +15,7 @@ medição pelo método da IEC 61000-4-30 classe S.
 ![Plataforma](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)
 ![Hardware](https://img.shields.io/badge/ESP32--S3-2%C3%97%20ADS131M04-e35d6a)
 
+**[Linha de produtos](#-linha-de-produtos-prisma)** ·
 **[Começar](#-começar-em-1-minuto)** ·
 **[Recursos](#-recursos)** ·
 **[Hardware](#-hardware)** ·
@@ -33,6 +34,16 @@ medição pelo método da IEC 61000-4-30 classe S.
 
 > [!NOTE]
 > **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem aparelho. O firmware do PRISMA ANALYZER compila e o núcleo de medição foi testado no PC com sinais simulados; ainda não foi gravado num ESP32-S3 nem calibrado. A placa de bancada anterior (DEMOEM / ColdFire) está [arquivada](arquivo/demoem/README.md).
+
+## 🧭 Linha de produtos PRISMA
+
+O PRISMA é planejado como uma família de instrumentos com tela touch e identidade visual comum: **VOLT, AMP, POWER, ENERGY, MULTI e ANALYZER**. O ANALYZER é o modelo topo de linha e o único em desenvolvimento.
+
+<p align="center">
+  <img src="docs/images/linha-produtos.svg" alt="Família PRISMA de instrumentos de medição elétrica com touchscreen" width="100%">
+</p>
+
+Catálogo em [linha de produtos](docs/linha-produtos.md). O ANALYZER deste repositório é o descrito em [Hardware](#-hardware): ESP32-S3 com 2× ADS131M04. A proposta anterior, com STM32H753 e ADE9430 ([cad/prisma-analyzer](cad/prisma-analyzer/README.md)), foi substituída e fica só como registro.
 
 ## ⚡ Começar em 1 minuto
 
