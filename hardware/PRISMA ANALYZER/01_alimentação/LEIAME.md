@@ -55,6 +55,10 @@ D+/D− ficam abertos. A detecção BC1.2 cai em "adaptador desconhecido" (3 A),
 
 ## Rev B: RTC com bateria
 
+![placa 01 rev B em 3D](revB_3d.png)
+
+<sub>Render do KiCad (`ferramentas/vitrine.py`). Na caixa: [como vai ficar](../caixa/LEIAME.md#como-vai-ficar).</sub>
+
 **Estado:** esquema proposto, 2026-12-06. ERC sem erros nem avisos (`kicad-cli`). O esquema do projeto (rev A) **não** foi tocado. A rev B é gerada por [ferramentas/esquema_01b.py](../ferramentas/esquema_01b.py): os blocos 1 a 7 são os da rev A, e o bloco 8 é o RTC.
 
 ```powershell

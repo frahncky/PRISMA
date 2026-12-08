@@ -2,6 +2,10 @@
 
 **Decisão do usuário (2026-12-06):** os M8 de painel ficam soldados numa placa adaptadora. O conector escolhido, Phoenix SACC-DSI-M8FS-4CON-L180 (1694376), não tem copo para fio: ele tem 4 pinos de Ø 0,6 mm para solda em placa.
 
+![placa 03 em 3D, face dos M8](3d.png)
+
+<sub>Face dos M8. A biblioteca do KiCad não tem o modelo 3D do M8: aparecem só os furos.</sub>
+
 ## O que é
 
 - **Placa:** uma tira de 2 camadas, 70 × 22 × 1,6 mm.

@@ -212,6 +212,10 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 ## PCB (rascunho gerado)
 
+![placa 02 rev B em 3D](revB_3d.png)
+
+<sub>Render do KiCad (`ferramentas/vitrine.py`). O lado da rede fica à esquerda, com a ranhura da barreira no meio. Na caixa: [como vai ficar](../caixa/LEIAME.md#como-vai-ficar).</sub>
+
 `python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
 
 Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 149 peças (com as redes LT5400 no lugar de 6 resistores soltos, e o C46 do isoPower). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 9 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
