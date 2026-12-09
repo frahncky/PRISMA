@@ -70,7 +70,7 @@ python esquema_01b.py "saida/01_alimentação_revB/01_alimentação.kicad_sch"
 
 O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`).
 
-**PCB da rev B** (2026-12-06): `python gerar_pcb.py 01b` gera esquema e placa em `ferramentas/saida/01_alimentação_revB/`. DRC sem erros, tudo conectado, paridade com o esquema. Com a serigrafia arrumada por `serigrafia.py`, sobram 27 avisos: 23 de cobre isolado (ilhas no enchimento das áreas de cobre, já presentes antes) e 4 de contorno de J2/J3 na borda. A rev A do projeto não muda: `--instalar` é recusado para a `01b`.
+**PCB da rev B** (2026-12-06, refeita em 2026-12-09): `python gerar_pcb.py 01b` gera esquema e placa em `ferramentas/saida/01_alimentação_revB/`. DRC sem erros, tudo conectado, paridade com o esquema; sobram 4 avisos de contorno de J2/J3 na borda. O Freerouting faz 20 passadas nesta placa (com 12, às vezes deixava o INT, do lado direito do U1, sem rota); o resultado varia de uma rodada para outra, então confira a linha "sem conexão" do DRC final. A rev A do projeto não muda: `--instalar` é recusado para a `01b`.
 
 | Peça | Posição (mm, canto superior esquerdo) | Por quê |
 |---|---|---|
@@ -130,10 +130,11 @@ Para revisar à mão no KiCad antes de fabricar:
 - **Carregador.** L1 logo acima do BQ25798, com SW1/SW2 curtos. Capacitores de PMID à esquerda; SYS e BAT à direita, colados nos pinos.
 - **Vias de costura.** 18 vias de GND e SYS ao lado de capacitores que estavam sem via próxima, ligando-os direto aos planos internos. Todas testadas contra colisão e conferidas no DRC.
 
-**Ainda a revisar à mão no KiCad antes de fabricar:**
+**Revisão de 2026-12-09** ([REVISAO_PCB.md](../REVISAO_PCB.md)): a rev B tinha seis caminhos de potência críticos (VIN_USB com 0,23 mm; SW1, SW2, SYS e PMID no BQ25798; a entrada do L2 com uma via só). Corrigido no mesmo dia: o cobre de potência agora é desenhado antes do Freerouting (`ferramentas/cobre_fixo_01.py`), com o L1, os capacitores do PMID, do BAT e do SYS e os FETs de entrada reposicionados. Medidas e o que ainda limita em [Correções feitas na placa 01](../REVISAO_PCB.md#correções-feitas-na-placa-01-2026-12-09). Ainda a revisar à mão no KiCad antes de fabricar:
 
-- [ ] **Ligação BQ25798 → bateria.** Engrossar BAT/BAT_PACK onde a área de cobre ficou estreita (perto do U1 e do R8). Considerar uma 2ª camada em paralelo, com vias, para 6 A.
-- [ ] **Saída +5V_HMI.** Os ~3,5 A de U2 até J6/J7 correm por trilha + área de cobre. Medir a largura mínima no KiCad e, se precisar, abrir espaço.
+- [x] **Ligação BQ25798 → bateria.** Faixa de BAT de 1,6 mm junto dos pinos a 3,5 mm até o F2; BAT_PACK de 4,2 mm até o J3; R8 junto do J3.
+- [x] **Saída +5V_HMI.** Zona em F.Cu do pino 6 a J6/J7: 0,72 mm junto ao C30, ≥ 1,4 mm no resto.
+- [ ] **Pedido:** 1 oz também nas camadas internas (`fabricacao/pedido.txt`).
 - [ ] **Pads térmicos.** Vias de GND sob o TPS61089 e o BQ25798 (o footprint do TPS61089 já traz vias).
 - [ ] **Conectores.** A orientação está definida na caixa impressa: placa girada 180°, USB-C e jack na lateral direita, XT30 para dentro. Falta medir a altura do centro do USB-C e do jack na peça (`usb_z` e `jack_z` no `caixa.scad`).
-- [x] **Serigrafia.** `serigrafia.py` (etapa 6 do `gerar_pcb.py`) põe cada referência ao lado da peça, sem cobrir pad nem outra serigrafia. Na rev B, 10 sem lugar livre ficam só na F.Fab (C4, C11, C12, C17, C30, C40, R4, R14, R16, R19). Sobram 4 avisos de contorno de J2/J3 na borda, que é de propósito. Falta só conferir a leitura no KiCad.
+- [x] **Serigrafia.** `serigrafia.py` (etapa 6 do `gerar_pcb.py`) põe cada referência ao lado da peça, sem cobrir pad nem outra serigrafia. Na rev B, 5 sem lugar livre ficam só na F.Fab (C11, C17, C21, C30, C40). Sobram 4 avisos de contorno de J2/J3 na borda, que é de propósito. Falta só conferir a leitura no KiCad.

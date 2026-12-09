@@ -26,7 +26,8 @@ def drc_bad(path):
     d = json.load(open(out, encoding="utf-8"))
     bad = set()
     for v in d["violations"]:
-        if v["type"] in ("clearance", "tracks_crossing", "copper_edge_clearance", "shorting_items", "hole_clearance"):
+        if v["type"] in ("clearance", "tracks_crossing", "copper_edge_clearance", "shorting_items", "hole_clearance",
+                         "items_not_allowed"):
             for it in v["items"]:
                 bad.add(it["uuid"])
     return bad, len(d["violations"]), len(d["unconnected_items"])
@@ -34,7 +35,7 @@ def drc_bad(path):
 board = pcbnew.LoadBoard(PCB)
 level = {}
 for t in board.GetTracks():
-    if t.GetClass() == "PCB_TRACK" and t.GetNetname() in TARGET:
+    if t.GetClass() == "PCB_TRACK" and t.GetNetname() in TARGET and not t.IsLocked():  # travada: cobre_fixo_01.py
         w = TARGET[t.GetNetname()]
         level[t.m_Uuid.AsString()] = STEPS.index(w)
         t.SetWidth(pcbnew.FromMM(w))

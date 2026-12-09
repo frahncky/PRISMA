@@ -161,7 +161,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 | ~DRDY_V | ISO7762 E (F reserva) | ← rede |
 
 - **Isolação reforçada.** Os dois isoladores têm certificado TÜV de isolação reforçada pela **EN 61010-1 até 600 V rms de trabalho**: ISOW7741 (DFM) e ISO7762 (DW-16), 5000 V rms. Os dois têm CLR e CPG > 8 mm, CTI > 600 V e grupo de material I. A categoria de sobretensão I–IV vale para rede de 600 V rms. Os mesmos > 8 mm valem para o componente. Na placa, a distância entre os pads é de 7,25 mm, e o datasheet avisa que os pads não podem reduzir o escoamento. Para a categoria decidida, **CAT III 300 V**, as fontes secundárias pedem de 5,5 a 6,5 mm na placa, contra os 7,25 mm atuais; falta confirmar no texto da IEC 61010-1 / 61010-2-030 **[conferir]**. Só se a norma pedir mais de 7,25 mm é preciso trocar de encapsulamento (ver [PCB](#pcb-rascunho-gerado) e [Isolação](#isolação-o-que-a-cat-iii-600-v-pede-2026-12-06)).
-- **PCB.** A faixa sem cobre da rev A (6,8 mm) passa a ser no mínimo igual ao escoamento exigido, com a ranhura fresada no meio. As constantes `XB` e `BAR` de `placa_02.py` e `rota.py` mudam juntas.
+- **PCB.** A faixa sem cobre tem 7,2 mm em todas as camadas (`BAR` = 3,6 mm em `placa_02b.py`; era 6,8 mm na rev A), com a ranhura fresada no meio. Os pads dos isoladores ficam a 7,25 mm entre si. `rota.py` lê a faixa da área de regra da placa.
 - **ISOW7741.** Com o VSEL em curto com o GND2, o VISOOUT é de 3,3 V ± 5 % com VDD de 3,3 V, de 0 a 60 mA. A eficiência é de 43 % a 60 mA. O consumo do lado isolado:
   - ADS131M08 em alta resolução: ≤ 8,6 mA (AVDD ≤ 7,7 mA, DVDD ≤ 0,9 mA);
   - lado 2 do ISO7762: alguns mA, na faixa de 3 a 10 mA perto de 10 Mbps;
@@ -218,20 +218,22 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 `python gerar_pcb.py 02b` gera o esquema e a placa em `ferramentas/saida/02_medição_revB/`. As posições estão em [ferramentas/placa_02b.py](../ferramentas/placa_02b.py). O projeto da rev A não muda: `--instalar` é recusado para a `02b`.
 
-Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 149 peças (com as redes LT5400 no lugar de 6 resistores soltos, e o C46 do isoPower). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 9 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
+Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 149 peças (com as redes LT5400 no lugar de 6 resistores soltos, e o C46 do isoPower). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 10 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
+
+Gerada de novo em 2026-12-09, com as correções da [revisão](../REVISAO_PCB.md): barreira de 7,2 mm, 3 mm entre a alta tensão e as outras redes, furos do lado da rede sem cobre em volta. DRC sem erros nem avisos, tudo conectado, paridade com o esquema. Medido na placa nova: 7,2 mm entre os lados em todas as camadas; 3,0 mm de cada fileira de alta tensão até qualquer outra rede, em todas as camadas.
 
 | Região | O que tem | Por quê |
 |---|---|---|
-| Esquerda (rede, x < 78,6 mm) | bornes na borda; cada fase numa linha com os 4 MELF a 9 mm de passo (3 mm entre pads) e a perna baixa | classe HV com 1,5 mm de folga; pulso dividido por 4 |
+| Esquerda (rede, x < 78,6 mm) | bornes na borda; cada fase numa linha com os 4 MELF a 9 mm de passo (3 mm entre pads) e a perna baixa | sem plano nem área de cobre a 3 mm dos pads de alta tensão, em todas as camadas (áreas de regra "alta tensão L1…PE"); trilhas de outras redes a ≥ 2,75 mm (classe HV); pulso dividido por 4 |
 | Meio dos divisores | TH1 (NTC da tensão) | mede a temperatura dos resistores que derivam |
 | Junto do U1 | filtros dos 6 canais colados nos pinos; ADR4525 (U2), divisor da referência e 47 kΩ logo abaixo | trecho filtrado curto; referência e ADC na mesma temperatura |
-| Barreira (x = 82 mm) | U3 ISOW7741 e U4 ISO7762, lado 1 à direita; faixa sem cobre de 6,8 mm em todas as camadas e ranhura fresada fora dos corpos | ver abaixo |
+| Barreira (x = 82 mm) | U3 ISOW7741 e U4 ISO7762, lado 1 à direita; faixa sem cobre de 7,2 mm em todas as camadas e ranhura fresada fora dos corpos | ver abaixo |
 | Direita, embaixo | U5 girado 90° (entradas para baixo, SPI para cima), filtros nos pinos; conectores na borda de baixo com ESD e polarização junto do pino; TH2 entre os conectores | o trecho sem filtro, de 100 kΩ, fica em 43–56 mm (era ~70 mm com o ADC no alto): importa com o Rogowski passivo, de µV/A |
 | Direita, em cima | J10, pull-ups, DS2484, PCA9536 e TMUX1108 | SPI e I2C longe das entradas analógicas |
 
 Comprimentos medidos depois da rota (filtro → pino do ADC): 7–19 mm por perna, com diferença P/N de até 6 mm (V2). Com τ ≈ 2–7 µs, essa diferença dá um atraso da ordem de ps: não importa. O Freerouting não roteia em par; se a bancada mostrar ruído de modo comum nos canais de corrente, rotear os pares IA–IN à mão, lado a lado, sobre o plano de GND.
 
-**Barreira.** Com SOIC-16W/20W, os pads dos dois lados ficam a 7,25 mm entre si (pad a 3,625 mm do centro). Por isso a faixa sem cobre continua em 2 × 3,4 mm: ela só fica mais larga com isoladores de corpo extra-largo (≈ 14,5 mm). A ranhura sob os corpos não dá para fazer sem cortar a placa em duas. Para CAT III 300 V (decidida em 2026-12-06), as fontes secundárias pedem até 6,5 mm, e a faixa atual basta. Se o texto da IEC 61010-1 pedir mais de 7,25 mm **[conferir]**, ou se a categoria voltar a ser CAT III 600 V, a saída é o encapsulamento extra-largo, e `XB`/`BAR` de `placa_02b.py` mudam. `rota.py` lê a faixa da própria placa (área de regra "barreira de isolação").
+**Barreira.** Com SOIC-16W/20W, os pads dos dois lados ficam a 7,25 mm entre si (pad a 3,625 mm do centro). Por isso a faixa sem cobre fica em 2 × 3,6 mm (7,2 mm entre as áreas de cobre; até 2026-12-09 era 2 × 3,4 = 6,8 mm): ela só fica mais larga com isoladores de corpo extra-largo (≈ 14,5 mm). A ranhura sob os corpos não dá para fazer sem cortar a placa em duas. Para CAT III 300 V (decidida em 2026-12-06), as fontes secundárias pedem até 6,5 mm, e a faixa atual basta. Se o texto da IEC 61010-1 pedir mais de 7,2 mm **[conferir]**, ou se a categoria voltar a ser CAT III 600 V, a saída é o encapsulamento extra-largo, e `XB`/`BAR` de `placa_02b.py` mudam. `rota.py` lê a faixa da própria placa (área de regra "barreira de isolação").
 
 Para revisar à mão no KiCad antes de fabricar:
 
@@ -264,7 +266,7 @@ A norma não é pública. Os números abaixo vêm de fontes secundárias e preci
 
 - **Broadcom AV02-2041EN, "Regulatory Guide to Isolation Circuits", Tabela 4.1.3** (IEC 61010-1 a partir da IEC 60664, grau de poluição 2, placa sem verniz; pela data, da 2ª edição da norma): em CAT III, **300 V: 3 / 3 mm na básica e 6,5 / 6,5 mm na reforçada** (no ar / na superfície); 600 V: 5,5 / 5,5 e 11,5 / 11,5 mm. É a única tabela completa achada em fonte legível (lida em 2026-12-06) e a mais conservadora para 300 V.
 
-Com qualquer desses números, os **7,25 mm** entre os pads do U3/U4 **não bastam para isolação reforçada em CAT III 600 V**. Os 8 mm dos próprios isoladores também não. Com **CAT III 300 V**, a placa atual atende mesmo pelo valor mais conservador: o impulso de 4 kV, com a reforçada a 6 kV, dá ≈ 5,5 mm, e a tabela da Broadcom pede 6,5 mm. A placa tem 7,25 mm. Acima de 2000 m de altitude as distâncias no ar aumentam (fator da IEC 60664-1), e o aparelho é especificado até 2000 m.
+Com qualquer desses números, os **7,25 mm** entre os pads do U3/U4 **não bastam para isolação reforçada em CAT III 600 V**. Os 8 mm dos próprios isoladores também não. Com **CAT III 300 V**, a placa atual atende mesmo pelo valor mais conservador: o impulso de 4 kV, com a reforçada a 6 kV, dá ≈ 5,5 mm, e a tabela da Broadcom pede 6,5 mm. A placa tem 7,2 mm entre as áreas de cobre e 7,25 mm entre os pads. Acima de 2000 m de altitude as distâncias no ar aumentam (fator da IEC 60664-1), e o aparelho é especificado até 2000 m.
 
 O que decide é a tensão **ao terra** nas entradas:
 - 480Y/277 V, 380/220 V ou 220/127 V com neutro aterrado: no máximo 277 V ao terra. CAT III 300 V cobre.
@@ -299,12 +301,12 @@ Caminhos:
 
 - [x] Datasheets do ADS131M08, ISOW7741, ISO7762 e ESD9B5.0 conferidos ([tabela](#conferido-nos-datasheets-2026-12-06)). O esquema ganhou o REFIN com 100 nF e o desacoplamento do isoPower conforme o leiaute de referência (ERC limpo, 152 peças; PCB regenerada com DRC limpo).
 - [ ] Ainda **[conferir]**:
-  - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V: de 5,5 a 6,5 mm nas fontes secundárias, contra 7,25 mm na placa; falta só o texto da norma;
+  - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V: de 5,5 a 6,5 mm nas fontes secundárias, contra 7,2 mm na placa; falta só o texto da norma;
   - deriva da impedância de entrada do ADC (bancada).
 - [x] Conectores (decisão do usuário, 2026-12-06): M8 Phoenix 1694376 e bornes Hirschmann SEB 2610 F4,8 (4 mm, CAT III 1000 V, furo de 12,2 mm, faston de 4,8 mm), os dois no painel da [caixa](../caixa/LEIAME.md). Na placa: JST PH de 4 vias (J6–J9) e ilhas para fio de 0,5 mm² (J1–J5). O M8 de 2012 ainda é vendido (Farnell, Bürklin) e tem pinos para placa: ver a [placa 03](../03_adaptador_m8/LEIAME.md).
 - [x] Rede casada do divisor da referência: **LT5400AIMS8E-1** (4 × 10 kΩ, grau A, −40 a 85 °C; decisão do usuário, 2026-12-06), RN1/RN2. Conferido no datasheet (rev C, cópia do chipsmall; o site da Analog não respondeu): pinagem R1 = 1–8, R2 = 2–7, R3 = 3–6, R4 = 4–5; pad exposto (9) isolado dos resistores, ligado ao GND do lado como blindagem AC, como o datasheet recomenda; pad de 1,88 × 1,68 mm. A biblioteca do KiCad não tem o LT5400: `esquema_02b.py` gera o símbolo `PRISMA:LT5400` (R_Pack04 + pino 9) e a `PRISMA.kicad_sym` ao lado do esquema.
 - [x] PCB (`placa_02b.py`, `gerar_pcb.py 02b`): monitores perto dos ADCs, NTC de tensão junto ao divisor, filtros nos pinos; DRC limpo.
-- [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo).
+- [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo). Revisão feita em 2026-12-09 ([REVISAO_PCB.md](../REVISAO_PCB.md)). Corrigido e gerado de novo no mesmo dia: 3 mm entre a alta tensão e as outras redes (era 1,5 mm); barreira de 7,2 mm (era 6,8 mm entre as áreas de cobre); furos do lado da rede sem cobre em volta. Falta o desacoplamento mais curto (U1 pino 26, U3 pino 14, U6) e a leitura da serigrafia no KiCad.
 - [x] Firmware: itens 1–5 acima (testado no PC, firmware 0.10).
 - [ ] Bancada da primeira placa: [roteiro e critérios](../../../docs/analyzer/bancada-rev-b.md) (`scripts/bancada_analyzer.py`).
 - [x] RTC com bateria: fica na placa 01 rev B (DS3231SN + CR2032, I2C 0x68 no J5; ver o LEIAME da 01). Firmware 0.11 com `ANALYZER_RTC=1`; esquema proposto em `ferramentas/esquema_01b.py` e PCB gerada (`gerar_pcb.py 01b`, DRC limpo). Falta a revisão manual da PCB.

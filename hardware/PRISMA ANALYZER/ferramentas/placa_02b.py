@@ -15,9 +15,17 @@ Lado da rede à esquerda de XB, sistema à direita, como na rev A. O que muda:
   * identificação dos sensores (DS2484, PCA9536, TMUX1108) entre o J10 e os conectores.
 
 Barreira: os pads dos isoladores começam a 3,625 mm do centro, então a faixa sem cobre
-fica em 2 × 3,4 mm, como na rev A. Faixa mais larga pede as versões extra-largas dos
-isoladores (ver 02_medição/REV_B.md). rota.py lê a faixa da área de regra "barreira de
-isolação" desta placa; não há constantes para manter iguais.
+fica em 2 × 3,6 mm (7,2 mm entre as áreas de cobre; era 2 × 3,4 na rev A). Faixa mais
+larga pede as versões extra-largas dos isoladores (ver 02_medição/REV_B.md). rota.py lê
+a faixa da área de regra "barreira de isolação" desta placa; não há constantes para
+manter iguais.
+
+Alta tensão (revisão de 2026-12-09, REVISAO_PCB.md): nenhum plano ou área de cobre a
+menos de HV_FOLGA dos pads de fase e dos nós H1–H3 dos divisores, em camada nenhuma
+(surto de 4 kV da CAT III 300 V: 3,0 mm no ar pela IEC 60664-1, Tabela F.2). O vão
+dentro de cada MELF (2,8 mm, ≈ ¼ do surto) fica como está; a classe HV de gerar_pcb.py
+afasta as trilhas das outras redes. Os furos de fixação do lado da rede ficam sem cobre
+em volta, porque a cabeça do parafuso assenta na placa.
 """
 import re, sys
 import pcbnew
@@ -27,8 +35,10 @@ NET, PCB = sys.argv[1], sys.argv[2]
 W, H = 160.0, 120.0
 OX, OY = 50.0, 50.0
 XB = 82.0              # centro da barreira (isoladores)
-BAR = 3.4              # meia largura da faixa sem cobre (pads dos isoladores começam em 3,625)
+BAR = 3.6              # meia largura da faixa sem cobre (pads dos isoladores começam em 3,625)
 SLOT = 0.75            # meia largura da ranhura fresada
+HV_FOLGA = 3.0         # pads de fase e nós H1–H3 até qualquer plano ou área de cobre
+FURO_LIVRE = 5.0       # meia largura do quadrado sem cobre em volta dos furos do lado da rede
 
 
 def tokens(text):
@@ -307,6 +317,32 @@ regra("barreira de isolação", XB - BAR, 0, XB + BAR, H)
 ISOW_ZONA = (68.9, 31.0, XB - BAR, 38.3)
 regra("ISOW7741 sem plano", *ISOW_ZONA, trilhas=False)
 regra("ISOW7741 sem trilha interna", *ISOW_ZONA, layers=COBRE[1:])
+
+
+def pads_hv(fileira):
+    """Contorno dos pads de alta tensão de uma fase: o borne e os pads L*_IN/L*_H1–H3."""
+    xs, ys = [], []
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            n = pad.GetNetname()
+            if n == f"/{fileira}_IN" or re.fullmatch(rf"/{fileira}_H\d", n):
+                bb = pad.GetBoundingBox()
+                xs += [pcbnew.ToMM(bb.GetLeft()) - OX, pcbnew.ToMM(bb.GetRight()) - OX]
+                ys += [pcbnew.ToMM(bb.GetTop()) - OY, pcbnew.ToMM(bb.GetBottom()) - OY]
+    assert xs, fileira
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+# Divisores: sem plano nem área de cobre a menos de HV_FOLGA dos pads de alta tensão, em
+# todas as camadas. As trilhas da fase passam (trilhas=False); as vias não.
+for fase in ("L1", "L2", "L3", "PE"):
+    x1, y1, x2, y2 = pads_hv(fase)
+    regra(f"alta tensão {fase}", max(0.0, x1 - HV_FOLGA), y1 - HV_FOLGA, x2 + HV_FOLGA, y2 + HV_FOLGA,
+          trilhas=False)
+# Furos de fixação do lado da rede (H1, H3): a cabeça do parafuso fica sobre a placa.
+for x, y in ((3.5, 3.5), (3.5, H - 3.5)):
+    regra("furo do lado da rede", max(0.0, x - FURO_LIVRE), max(0.0, y - FURO_LIVRE),
+          x + FURO_LIVRE, min(H, y + FURO_LIVRE))
 
 txt = pcbnew.PCB_TEXT(board)
 txt.SetText("PERIGO: LADO DA REDE (ISOLADO) — não tocar com a placa energizada")
