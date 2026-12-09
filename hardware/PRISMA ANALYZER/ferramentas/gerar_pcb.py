@@ -44,7 +44,10 @@ CLASSES = {
     "01": [("Power", 0.2, 0.15, 0.8, 0.4), ("HighCurrent", 0.2, 0.15, 0.8, 0.4)],
     "02": [("HV", 0.3, 1.5, 0.6, 0.3), ("Power", 0.3, 0.15, 0.6, 0.3)],
 }
-CLASSES["02b"] = CLASSES["02"]
+# Rev B (revisão de 2026-12-09): a classe HV afasta as trilhas das outras redes 2,75 mm, o
+# máximo abaixo do vão de 2,8 mm dentro de cada MELF; placa_02b.py tira os planos e as áreas
+# de cobre a 3 mm dos pads de alta tensão.
+CLASSES["02b"] = [("HV", 0.3, 2.75, 0.6, 0.3), ("Power", 0.3, 0.15, 0.6, 0.3)]
 CLASSES["03"] = []                       # adaptador dos M8: só sinal e GND, tudo na classe padrão
 CLASSES["04"] = [("Power", 0.3, 0.15, 0.6, 0.3)]  # áudio: 0,3 mm entra de ponta nos pads de 0,25 mm do TQFN
 PADROES = {
@@ -103,7 +106,8 @@ def drc(pcb, out, parity=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("placa", choices=sorted(PROJETOS))
-    ap.add_argument("--passadas", type=int, default=12, help="passadas do Freerouting (padrão 12)")
+    ap.add_argument("--passadas", type=int, default=None,
+                    help="passadas do Freerouting (padrão 12; 20 na placa 01, que com 12 às vezes deixa o INT sem rota)")
     ap.add_argument("--instalar", action="store_true", help="substitui a PCB do projeto pelo resultado")
     a = ap.parse_args()
     if not FREEROUTING_JAR or not os.path.exists(FREEROUTING_JAR):
@@ -111,6 +115,8 @@ def main():
 
     nome = PROJETOS[a.placa]
     placa = BASE.get(a.placa, a.placa)
+    if a.passadas is None:
+        a.passadas = 20 if placa == "01" else 12
     if a.placa in REVISOES and a.instalar:
         sys.exit("esta placa ainda não tem esquema no projeto do KiCad: o resultado fica em ferramentas/saida/")
     proj = os.path.join(os.path.dirname(HERE), nome)

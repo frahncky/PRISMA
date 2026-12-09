@@ -84,6 +84,8 @@ def stitch(board):
     edge = board.GetBoardEdgesBoundingBox()
     for net, plane in STITCH.items():
         netinfo = board.FindNet(net)
+        # zonas fixas de outras redes (cobre_fixo_01.py): a via e a trilha até ela ficam fora
+        fixas = [z for z in board.Zones() if z.GetZoneName().startswith("fixo ") and z.GetNetname() != net]
         vias = [t.GetPosition() for t in board.GetTracks() if t.GetClass() == "PCB_VIA" and t.GetNetname() == net]
         for fp in board.GetFootprints():
             if not fp.GetReference().startswith(("C", "U", "Q", "L", "D", "J")):
@@ -109,6 +111,11 @@ def stitch(board):
                         if any(o.Collide(circle, MM(CLR)) for o in obs):
                             continue
                         if any(o.Collide(seg, MM(CLR)) for o in obs):
+                            continue
+                        if any(z.Outline().Collide(pos, MM(VIA_D / 2 + CLR)) for z in fixas):
+                            continue
+                        if any(z.GetLayer() == pcbnew.F_Cu and z.Outline().Collide(pcbnew.SEG(c, pos), MM(0.2 + CLR))
+                               for z in fixas):
                             continue
                         if any(math.hypot(v.x - pos.x, v.y - pos.y) < MM(VIA_D + 0.3) for v in vias):
                             continue

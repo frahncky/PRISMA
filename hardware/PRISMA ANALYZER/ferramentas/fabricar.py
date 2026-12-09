@@ -9,7 +9,9 @@ Lê a PCB de ferramentas/saida/<placa>/ e grava em ferramentas/saida/<placa>/fab
   - bom.csv: lista de material agrupada por valor e footprint (do esquema);
   - posicao.csv: posição e rotação de cada peça, em mm (montagem automática);
   - montagem.pdf: contorno, F.Fab e serigrafia, com todas as referências
-    (as que serigrafia.py mandou para a F.Fab aparecem aqui).
+    (as que serigrafia.py mandou para a F.Fab aparecem aqui);
+  - pedido.txt (placas 01 e 02, também dentro do zip): o empilhamento a pedir. As PCBs não
+    trazem stackup, e o padrão do fabricante põe 0,5 oz nas camadas internas.
 
 Recusa se o DRC final (drc_final.json) não estiver limpo ou for mais velho que a PCB:
 rode gerar_pcb.py antes. Os arquivos são de rascunho enquanto houver itens [conferir]
@@ -25,6 +27,15 @@ from kicad_env import CLI  # noqa: E402
 CAMADAS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts")
 CAMADAS_2 = "F.Cu,B.Cu,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"   # placa 03: 2 camadas, sem SMD
 CAMADAS_04 = "F.Cu,B.Cu,F.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"   # placa 04: 2 camadas, SMD na face F
+# Revisão de 2026-12-09, item 11 da placa 01: o plano SYS (In2) leva até 5 A.
+PEDIDO = {
+    "01": "4 camadas, FR4 1,6 mm.\nCobre: 1 oz (35 um) nas faces E 1 oz nas camadas internas (In1 = GND, In2 = SYS).\n"
+          "Nao aceitar 0,5 oz nas internas: o plano SYS da In2 conduz ate 5 A.\n"
+          "Ordem: F.Cu, In1.Cu, In2.Cu, B.Cu. Mascara nas duas faces; vias tampadas (tented).\n",
+    "02": "4 camadas, FR4 1,6 mm.\nCobre: 1 oz nas faces, 0,5 ou 1 oz nas internas.\n"
+          "Ordem: F.Cu, In1.Cu, In2.Cu, B.Cu. Mascara nas duas faces; vias tampadas (tented).\n"
+          "Ranhuras da barreira de isolacao: fresar conforme Edge.Cuts.\n",
+}
 
 
 def main():
@@ -55,6 +66,12 @@ def main():
     run([CLI, "pcb", "export", "gerbers", "-o", gerb, "-l", {"03": CAMADAS_2, "04": CAMADAS_04}.get(placa, CAMADAS), "--subtract-soldermask", pcb])
     run([CLI, "pcb", "export", "drill", "-o", gerb, "--format", "excellon", "-u", "mm",
          "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2", pcb])
+    base = placa[:2]
+    if base in PEDIDO:
+        with open(os.path.join(gerb, "pedido.txt"), "w", encoding="utf-8") as f:
+            f.write(PEDIDO[base])
+        with open(os.path.join(out, "pedido.txt"), "w", encoding="utf-8") as f:
+            f.write(PEDIDO[base])
     arquivos = sorted(os.listdir(gerb))
     zipado = os.path.join(out, f"{nome}_gerber.zip")
     with zipfile.ZipFile(zipado, "w", zipfile.ZIP_DEFLATED) as z:

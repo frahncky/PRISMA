@@ -182,6 +182,7 @@ module tampa() {
             for (x = [4, bat[2] / 2 - 3, bat[2] - 10])
                 bloco_v(bat[0] + x, bat[1], 6, bat[3], Dt - bat_trilho, bat_trilho);
         }
+        // p02_furos[1] (em cima à direita) é do lado da rede da placa 02: parafuso de NÁILON no inserto
         for (p = concat([p02_furos[1], p02_furos[3]], p01_furos)) at(p[0], p[1], z_placa - 1) cylinder(d = ins_d, h = ins_h + 1);
         // furos da esquerda da placa 02: passantes, para o parafuso de fechamento
         for (p = p02_fecho) at(p[0], p[1], z_placa - 1) cylinder(d = parafuso_d, h = placa_hs + 2);

@@ -83,7 +83,7 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
   - O vidro apoia por dentro da frente, centrado na caixa, com ≈ 0,5 mm de folga para as 4 paredes, que o seguram; não há batentes. Os cantos de dentro têm raio de 1 mm para os cantos do vidro caberem. A área visível fica com bordas de ≈ 18 mm nos quatro lados (decisão de 2026-12-08).
   - Ele é preso com fita VHB na borda preta (≈ 15 mm em volta da área visível).
 - **Raspberry Pi 5:** nas costas da tela, na furação própria (M2,5, 49 × 58 mm).
-- **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 6,5–166,5 mm), centrada na altura. Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa: as 2 da direita com insertos M3; as 2 da esquerda têm furo passante, porque os parafusos delas também fecham a caixa (ver **Fechamento**).
+- **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 6,5–166,5 mm), centrada na altura. Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa: as 2 da direita com insertos M3; as 2 da esquerda têm furo passante, porque os parafusos delas também fecham a caixa (ver **Fechamento**). Os dois furos de cima ficam do lado da rede da placa, então os dois parafusos de cima são de **náilon**: o de fechamento e também o da direita, que entra no inserto (M3 de náilon, cabeça cilíndrica). A placa não tem cobre em volta desses furos ([revisão das PCBs](../REVISAO_PCB.md), 2026-12-09).
 - **Placa 01 (alimentação, 120 × 90 mm):** girada 180°, em cima à direita (x 129–249, y 14–104 mm). O USB-C (J1) e o jack (J2) ficam junto da lateral direita, e o XT30 para dentro.
 - **Bateria 1S2P (2 × 18650):** decisão de 2026-12-06, ver [AUTONOMIA.md](../01_alimentação/AUTONOMIA.md).
   - Fica num berço da tampa, embaixo da placa 01: vão de 80 × 44 mm, parede de 8 mm, 1,5 mm de folga para as colunas da placa 01.
@@ -140,4 +140,5 @@ Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada.
 - [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Falta decidir como ligar os fios aos pinos do M8 (ver chicotes.md).
 - [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.
 - [ ] Comprar o parafuso M3 × 40 escareado e o espaçador liso de 19,4 mm, os dois de náilon, para o fechamento de cima à esquerda.
+- [ ] Comprar o parafuso M3 de náilon para o furo de cima à direita da placa 02 (lado da rede, no inserto); o comprimento depende dos espaçadores da chapa V-0.
 - [ ] Conferir na montagem se os fios dos bornes passam na fresta de 4 mm entre a placa 02 (com a chapa V-0) e a parede de cima.
