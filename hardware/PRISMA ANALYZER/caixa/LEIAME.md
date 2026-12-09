@@ -21,16 +21,18 @@ As placas da rev B em 3D (modelos do KiCad) dentro da caixa atual. A tela, o Ras
 | **Por trás, sem a tampa** | **Por trás, fechada** |
 | ![trás, aberta](img/vitrine_tras_aberta.png) | ![trás, fechada](img/vitrine_tras_fechada.png) |
 
-As placas: [01 rev B](../01_alimentação/revB_3d.png), [02 rev B](../02_medição/revB_3d.png), [03](../03_adaptador_m8/3d.png) e [04](../04_audio/3d.png).
+As placas: [01 rev B](../01_alimentação/revB_3d.png), [02 rev B](../02_medição/revB_3d.png) e [03](../03_adaptador_m8/3d.png). A [placa 04](../04_audio/LEIAME.md) (áudio) e o alto-falante saíram da caixa em 2026-12-08.
 
 ## Peças
 
 | Peça | Medidas | Como imprimir |
 | --- | --- | --- |
-| **Bacia**: frente, janela da tela e as 4 paredes | 254 × 210 × 82,5 mm | frente na mesa, sem suporte |
-| **Tampa**: traseira, colunas das placas e nervura isolante | 254 × 210 × 32,5 mm | face de fora na mesa, sem suporte |
+| **Bacia**: frente, janela da tela e as 4 paredes | 254 × 207 × 82,5 mm | frente na mesa, sem suporte |
+| **Tampa**: traseira, colunas das placas e nervura isolante | 254 × 207 × 32,5 mm | face de fora na mesa, sem suporte |
 
-A caixa fechada mede 254 × 210 × 85 mm, com paredes de 2,5 mm e cantos de raio 6 mm. A largura de 254 mm é o limite que a mesa de 256 mm permite.
+A caixa fechada mede 254 × 207 × 85 mm, com paredes de 2,5 mm e cantos de raio 6 mm. A largura de 254 mm é o limite que a mesa de 256 mm permite.
+
+A altura de 207 mm é o mínimo com a placa 02 onde está: ela desce até y = 195 mm, e a coluna de fechamento de baixo à esquerda (Ø 8 mm, centro em y = 201) fica logo abaixo, com 2 mm de folga para a borda da placa. Para baixar mais, seria preciso tirar essa coluna (a caixa iria a ≈ 200 mm) ou subir a placa 02, o que mexe nos bornes e na chapa V-0.
 
 **Sugestão de fatiamento:**
 
@@ -66,12 +68,12 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
  I2○ │            217,6 × 136,4 mm)               │  ○ 12 V
  I3○ │                                            │  ○ liga/desliga
  IN○ └───────────────────────────────────────────┘   │
-   │                 [placa 04 · mic]     ◎ alto-falante
+   │                                                   │
    └───────────────────────────────────────────────────┘
 ```
 
 - **Tela:** Raspberry Pi Touch Display 2 de 10,1". Contorno de 248,1 × 166,9 mm e 15,55 mm de espessura, conforme o product brief da Raspberry ("Physical specification").
-  - O vidro apoia por dentro da frente, centrado nas paredes, com um batente embaixo.
+  - O vidro apoia por dentro da frente, centrado na caixa nos dois sentidos, entre um batente embaixo e outro em cima. A área visível fica com bordas de ≈ 35 mm em cima e embaixo e ≈ 18 mm dos lados (decisão de 2026-12-08).
   - Ele é preso com fita VHB na borda preta (≈ 15 mm em volta da área visível).
 - **Raspberry Pi 5:** nas costas da tela, na furação própria (M2,5, 49 × 58 mm).
 - **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 35–195 mm). Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa, com insertos M3.
@@ -86,20 +88,17 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
   - recorte de 10 × 4 mm para o USB-C;
   - furo de 9 mm para o jack de 12 V;
   - furo de 12,2 mm para um botão de painel, ligado por fio ao QON.
-- **Faixa de baixo da frente:** grade para alto-falante de 28 mm (x 190, y 190) e a [placa 04](../04_audio/LEIAME.md), de áudio (x 100–160, y 175–197).
-  - A placa 04 fica presa na frente por 2 colunas de 6,5 mm com inserto M3, com a face sem componentes para a frente.
-  - A frente não tem furo para o microfone. O furo de Ø 2 mm e o tubo impresso até a porta foram retirados em 2026-12-08. Por onde o microfone vai ouvir está em aberto (ver o [LEIAME da placa 04](../04_audio/LEIAME.md)).
+- **Faixa de baixo da frente:** lisa, sem furos. A [placa 04](../04_audio/LEIAME.md) (áudio), o alto-falante, a grade dele e o furo do microfone saíram em 2026-12-08, e a caixa baixou de 210 para 207 mm.
 - **Ventilação:** só na metade direita (em cima, embaixo e na tampa), sobre o Pi, a placa 01 e a bateria. Não há rasgos do lado da rede.
 - **Fechamento:** 6 parafusos M3 escareados pela tampa, em insertos térmicos nas colunas da bacia. A tampa tem um degrau que encaixa por dentro das paredes.
-  - As colunas de cima começam atrás da tela, com mão-francesa de 45° para imprimir sem suporte.
-  - As de baixo descem até a frente.
+  - Com a tela centrada, todas as colunas ficam acima ou abaixo dela e descem até a frente. Uma coluna que caísse atrás da tela começaria em `z_fecho`, com mão-francesa de 45° para imprimir sem suporte.
 
 **Conferência de montagem:** as caixas envolventes da tela, do Pi, das placas, da chapa V-0 e da bateria foram cruzadas com as colunas, a nervura, os berços e o degrau, sem choque. As folgas para as paredes são:
 
 - tela: 0,45 mm;
 - placa 02: 1,5 mm;
 - placa 01: 2,5 mm;
-- placa 04: 3 mm até a coluna de fechamento do meio e 13 mm até o anel do alto-falante.
+- placa 02 até a coluna de fechamento de baixo à esquerda: 2 mm (e 1,6 mm entre essa coluna e a coluna da tampa que segura o canto da placa).
 
 O volume do Pi com o cooler (22 mm) e a altura dos componentes (20 mm na placa 02, 15 mm na placa 01) são estimativas **[conferir]**.
 
@@ -123,10 +122,8 @@ Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada.
 - [ ] Medir na peça e ajustar no `caixa.scad`:
   - altura do centro do USB-C e do jack em relação à placa 01;
   - Pi 5 com o cooler;
-  - alto-falante (anel de Ø 29 mm por dentro);
   - pack 1S2P (cabe em 80 × 44 × 20 mm?);
   - botão de painel.
 - [ ] Imprimir a faixa de teste (abaixo) e passar as medidas que deram certo para o `caixa.scad`.
 - [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Falta decidir como ligar os fios aos pinos do M8 (ver chicotes.md).
 - [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.
-- [ ] Entrada de som do microfone: a frente não tem mais o furo (ver o [LEIAME da placa 04](../04_audio/LEIAME.md)).

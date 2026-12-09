@@ -1,5 +1,7 @@
 # Placa 04: áudio
 
+> **Fora da caixa desde 2026-12-08.** A placa, o alto-falante e o furo do microfone saíram da frente da caixa, que ficou lisa embaixo da tela e baixou de 210 para 207 mm. O projeto da placa continua aqui, pronto para fabricar, mas hoje o PRISMA ANALYZER não tem som nem microfone.
+
 O Raspberry Pi 5 não tem saída de áudio analógica, e a frente da caixa não tinha por onde sair som. Esta placa dá ao Pi um alto-falante e um microfone pelo I2S, para a voz (pergunta e resposta) do medidor.
 
 ![placa 04 em 3D, face dos componentes](3d.png)
@@ -18,19 +20,13 @@ O Raspberry Pi 5 não tem saída de áudio analógica, e a frente da caixa não 
 
 É o mesmo arranjo do Google AIY Voice HAT: MAX98357A e microfone I2S no mesmo barramento, com ~SD_MODE no GPIO 16. Por isso o Pi usa o overlay dessa placa.
 
-## Onde fica na caixa
+## Onde ficava na caixa
 
-Na faixa de baixo da frente, entre a coluna de fechamento do meio e o alto-falante: x 100–160 e y 175–197 mm na vista de frente ([caixa.scad](../caixa/caixa.scad), `p04`).
-
-- A placa fica presa por 2 parafusos M3 × 6 em insertos, em 2 colunas de 6,5 mm que saem da frente. A face B fica para a frente.
-- A frente **não tem furo para o microfone.** O furo de Ø 2 mm e o tubo impresso até a porta foram retirados da caixa em 2026-12-08. Com a placa fechada na caixa, o microfone não tem entrada de som e quase não ouve a voz. A placa continua igual, com a porta no centro e o círculo de Ø 5 mm na face B, para uma entrada que venha depois.
-- J2 fica do lado do alto-falante. Os componentes ficam virados para dentro da caixa, a mais de 25 mm da chapa V-0 da placa 02.
-
-Vista pela face F, ou seja, por dentro da caixa, a posição sai espelhada em x: x de frente = 160 − x da placa.
+Até 2026-12-08, na faixa de baixo da frente (x 100–160, y 175–197 mm na vista de frente), presa por 2 parafusos M3 × 6 em colunas de 6,5 mm, com a face B para a frente. O microfone escutava por um furo de Ø 2 mm e um tubo impresso, e o alto-falante de 28 mm ficava ao lado, atrás de uma grade (x 190, y 190). Tudo isso saiu do `caixa.scad`. A placa foi desenhada para essa posição: os 2 furos no eixo, a porta do microfone no centro e o círculo de Ø 5 mm na face B para a junta.
 
 ## Ligação ao Raspberry Pi 5
 
-Cabo de 8 vias, de JST PH (J1) até fios Dupont avulsos no conector de 40 pinos do Pi. Ver [chicotes.md](../caixa/chicotes.md#placa-04-áudio--raspberry-pi-5).
+Cabo de 8 vias, de JST PH (J1) até fios Dupont avulsos no conector de 40 pinos do Pi.
 
 | J1 | Sinal | Pino do Pi | |
 |---|---|---|---|
@@ -70,8 +66,9 @@ Estado em 2026-12-08:
 
 ## Pendências
 
+- [ ] Se o áudio voltar: onde a placa, o alto-falante e a entrada do microfone ficam na caixa, sem a faixa de baixo da frente.
 - [ ] Conferir no datasheet do MAX98357A a faixa do ~SD_MODE para (L+R)/2 e o pull-down interno.
 - [ ] Conferir no Pi 5 o overlay `googlevoicehat-soundcard` (som, microfone e GPIO 16).
-- [ ] Escolher o alto-falante de 28 mm e 8 Ω, para **2 W ou mais**: o MAX98357A entrega ≈ 1,8 W em 8 Ω a 5 V, com o volume do Pi no máximo. Com um alto-falante de 1 W, limite o volume no Pi (ALSA `softvol` com `max_dB`). Ajustar o anel no `caixa.scad` à peça.
-- [ ] Decidir por onde o microfone ouve, já que a frente não tem furo: outra entrada na caixa, o microfone fora da placa 04 ou um microfone USB no Pi. Depois, gravar uma frase e ouvir.
+- [ ] Escolher o alto-falante de 28 mm e 8 Ω, para **2 W ou mais**: o MAX98357A entrega ≈ 1,8 W em 8 Ω a 5 V, com o volume do Pi no máximo. Com um alto-falante de 1 W, limite o volume no Pi (ALSA `softvol` com `max_dB`).
+- [ ] Gravar uma frase e ouvir, com o microfone na posição nova.
 - [ ] Ver de que lado do conector a tela tira o 5 V e o GND, e escolher o pino de +5V (2 ou 4).
