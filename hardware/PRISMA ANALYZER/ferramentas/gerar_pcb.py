@@ -110,7 +110,21 @@ def run(cmd, **kw):
 # Impressão das fontes: sha256 de cada arquivo de que a placa gerada depende (este script, os
 # scripts de cada etapa e os módulos locais que eles importam, o esquema e o .kicad_pro). Fica
 # em fontes.json, ao lado da PCB; fabricar.py recusa a placa se algum deles mudou depois.
+# Os caminhos ficam relativos à pasta PRISMA ANALYZER: mover o repositório não invalida a placa.
 FONTES = {}
+RAIZ = os.path.dirname(HERE)
+
+
+def _chave(caminho):
+    try:
+        rel = os.path.relpath(caminho, RAIZ)
+    except ValueError:                                 # outro disco (Windows)
+        return caminho
+    return caminho if rel.startswith("..") else rel.replace(os.sep, "/")
+
+
+def _caminho(chave):
+    return os.path.normpath(os.path.join(RAIZ, chave))  # chave absoluta continua absoluta
 
 
 def _sha(caminho):
@@ -134,7 +148,7 @@ def registrar(caminho):
 
 def gravar_fontes(work):
     with open(os.path.join(work, "fontes.json"), "w", encoding="utf-8") as f:
-        json.dump(FONTES, f, indent=1, ensure_ascii=False)
+        json.dump({_chave(c): h for c, h in FONTES.items()}, f, indent=1, ensure_ascii=False)
 
 
 def fontes_mudadas(work):
@@ -144,7 +158,8 @@ def fontes_mudadas(work):
         return None
     with open(arq, encoding="utf-8") as f:
         reg = json.load(f)
-    return sorted(c for c, h in reg.items() if not os.path.exists(c) or _sha(c) != h)
+    caminhos = {_caminho(k): h for k, h in reg.items()}
+    return sorted(c for c, h in caminhos.items() if not os.path.exists(c) or _sha(c) != h)
 
 
 def kpy(script, *args, cwd):
@@ -253,6 +268,7 @@ def main():
 
     print("7. DRC final")
     d = drc(pcb, os.path.join(work, "drc_final.json"), parity=True)
+    registrar(sch)                                     # o esquema de trabalho, de onde sai a BOM
     gravar_fontes(work)
     erros = [v for v in d["violations"] if v["severity"] == "error"]
     avisos = collections.Counter(v["type"] for v in d["violations"] if v["severity"] != "error")
@@ -271,6 +287,9 @@ def main():
         shutil.copy(pcb, alvo)
         shutil.copy(pro, os.path.join(proj, f"{nome}.kicad_pro"))
         print(f"instalada em {alvo} (anterior em {nome}.kicad_pcb.anterior)")
+        # o .kicad_pro do projeto agora é a cópia configurada: o registro passa a valer para ela
+        FONTES[os.path.abspath(os.path.join(proj, f"{nome}.kicad_pro"))] = _sha(pro)
+        gravar_fontes(work)
     return 0 if limpo else 1
 
 

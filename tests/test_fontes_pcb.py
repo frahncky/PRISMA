@@ -1,4 +1,5 @@
 """Registro das fontes de uma PCB gerada (gerar_pcb.py) e a conferência do fabricar.py."""
+import json
 import os
 import sys
 
@@ -48,3 +49,24 @@ def test_segue_os_modulos_locais_importados():
     nomes = {os.path.basename(c) for c in gerar_pcb.FONTES}
     assert {"placa_01.py", "cobre_fixo_01.py", "kicad_env.py"} <= nomes
     assert "placa_02b.py" not in nomes
+
+
+def test_caminho_relativo_a_pasta_do_analyzer(tmp_path):
+    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "placa_01.py"))
+    gerar_pcb.gravar_fontes(str(tmp_path))
+    reg = json.loads((tmp_path / "fontes.json").read_text(encoding="utf-8"))
+    assert "ferramentas/placa_01.py" in reg
+    assert gerar_pcb.fontes_mudadas(str(tmp_path)) == []
+
+
+def test_repositorio_movido_continua_valido(tmp_path, monkeypatch):
+    velho, novo, work = tmp_path / "velho", tmp_path / "novo", tmp_path / "saida"
+    (velho / "ferramentas").mkdir(parents=True)
+    work.mkdir()
+    (velho / "ferramentas" / "placa.kicad_sch").write_text("(kicad_sch)\n", encoding="utf-8")
+    monkeypatch.setattr(gerar_pcb, "RAIZ", str(velho))
+    gerar_pcb.registrar(str(velho / "ferramentas" / "placa.kicad_sch"))
+    gerar_pcb.gravar_fontes(str(work))
+    velho.rename(novo)
+    monkeypatch.setattr(gerar_pcb, "RAIZ", str(novo))
+    assert gerar_pcb.fontes_mudadas(str(work)) == []
