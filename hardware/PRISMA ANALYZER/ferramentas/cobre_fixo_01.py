@@ -281,6 +281,22 @@ def aplicar(board):
         cap = x0 - 3.65                             # pad SYS de C23/C24 (C34/C35)
         c.via("/SYS", cap + 0.57, 52.25)
         c.zona("/SYS", F, [ret(cap, 48.4, x0 + 6.5, 51.53), ret(cap, 49.6, cap + 1.15, 54.9)])
+    # VCC dos TPS61089 (pino 2 = saída do LDO interno): C21 (C32) colado no pino, com o GND
+    # por via ao plano In1. O FSW (pino 1) sobe direto e passa por cima do capacitor até
+    # o R14 (R19); o FB (pino 3) sai por baixo dele.
+    for dx, n in ((0.0, "H"), (38.0, "A")):
+        c.trilha(f"/VCC_{n}", F, [(24.83 + dx, 61.75), (23.5 + dx, 61.75)])
+        c.trilha("GND", F, [(21.925 + dx, 61.45), (20.9 + dx, 61.45)], 0.4)
+        c.via("GND", 20.9 + dx, 61.45)
+        c.trilha(f"/FSW_{n}", F, [(24.83 + dx, 61.25), (24.83 + dx, 60.2), (22.8 + dx, 60.2)])
+    # TLV75733 (U4): C41 (entrada) e C42 (saída) junto dos pinos, GND por via ao plano
+    c.trilha("/+5V_AUX", F, [(83.1, 60.44), (83.7, 61.05), (84.86, 61.05)], 0.4)
+    c.trilha("GND", F, [(81.95, 62.0), (84.86, 62.0)], 0.4)
+    c.via("GND", 81.95, 62.0)
+    c.trilha("/+3V3", F, [(87.14, 61.05), (88.9, 61.05)], 0.4)
+    c.trilha("GND", F, [(88.9, 62.61), (89.95, 62.61)], 0.4)
+    c.via("GND", 89.95, 62.61)
+
     # nó de chaveamento: L2:2 (L3:2) -> pino 11 do TPS61089, com R14/C20 (R19/C31) nas pontas
     for dx, rede in ((0.0, "/SW_H"), (38.0, "/SW_A")):
         c.zona(rede, F, [ret(22.75 + dx, 56.0, 29.67 + dx, 59.1), ret(25.45 + dx, 59.0, 26.55 + dx, 60.9)])

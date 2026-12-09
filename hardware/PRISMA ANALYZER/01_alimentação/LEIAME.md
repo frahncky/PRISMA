@@ -137,4 +137,4 @@ Para revisar à mão no KiCad antes de fabricar:
 - [ ] **Pedido:** 1 oz também nas camadas internas (`fabricacao/pedido.txt`).
 - [ ] **Pads térmicos.** Vias de GND sob o TPS61089 e o BQ25798 (o footprint do TPS61089 já traz vias).
 - [ ] **Conectores.** A orientação está definida na caixa impressa: placa girada 180°, USB-C e jack na lateral direita, XT30 para dentro. Falta medir a altura do centro do USB-C e do jack na peça (`usb_z` e `jack_z` no `caixa.scad`).
-- [x] **Serigrafia.** `serigrafia.py` (etapa 6 do `gerar_pcb.py`) põe cada referência ao lado da peça, sem cobrir pad nem outra serigrafia. Na rev B, 5 sem lugar livre ficam só na F.Fab (C11, C17, C21, C30, C40). Sobram 4 avisos de contorno de J2/J3 na borda, que é de propósito. Falta só conferir a leitura no KiCad.
+- [x] **Serigrafia.** `serigrafia.py` (etapa 6 do `gerar_pcb.py`) põe cada referência ao lado da peça, sem cobrir pad nem outra serigrafia. Na rev B, 5 sem lugar livre ficam só na F.Fab (C11, C21, C40, R16, R19). Sobram 4 avisos de contorno de J2/J3 na borda, que é de propósito. Falta só conferir a leitura no KiCad.
