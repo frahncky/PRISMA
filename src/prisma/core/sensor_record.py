@@ -2,7 +2,7 @@
 
 O mesmo formato que o firmware lê (firmware/analyzer_esp32s3/lib/analyzer_acq/sensor_id):
 128 bytes, little-endian, CRC-32 no fim. Descrição em
-hardware/PRISMA ANALYZER/02_medição/REV_B.md ("Identificação do sensor").
+hardware/PRISMA ANALYZER/02_medição/LEIAME.md ("Identificação do sensor").
 
 Uso típico: montar um :class:`SensorRecord` a partir do certificado do sensor e
 gravar :meth:`SensorRecord.encode` na EEPROM DS28E07 do plugue.

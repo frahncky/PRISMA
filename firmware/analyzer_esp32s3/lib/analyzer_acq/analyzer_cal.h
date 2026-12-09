@@ -15,7 +15,7 @@
 // PGA: por isso cada canal guarda o ganho em que a escala foi medida (calPga), e o
 // aparelho avisa quando o ganho em uso é outro.
 //
-// Versão 3 (placa 02 rev B, ver hardware/PRISMA ANALYZER/02_medição/REV_B.md):
+// Versão 3 (placa 02 rev B, ver hardware/PRISMA ANALYZER/02_medição/LEIAME.md):
 // - Corrente "pelo sensor" (fromSensor): a escala do canal vem da EEPROM do sensor
 //   identificado no conector, e a calibração do aparelho guarda só a entrada: ch[].scale
 //   é o ganho da entrada (V no conector por V no pino, ≈ 1) e ch[].delayUs o atraso da

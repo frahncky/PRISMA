@@ -21,7 +21,7 @@ As placas da rev B em 3D (modelos do KiCad) dentro da caixa atual. A tela, o Ras
 | **Por trás, sem a tampa** | **Por trás, fechada** |
 | ![trás, aberta](img/vitrine_tras_aberta.png) | ![trás, fechada](img/vitrine_tras_fechada.png) |
 
-As placas: [01 rev B](../01_alimentação/revB_3d.png), [02 rev B](../02_medição/revB_3d.png) e [03](../03_adaptador_m8/3d.png). A [placa 04](../04_audio/LEIAME.md) (áudio) e o alto-falante saíram da caixa em 2026-12-08.
+As placas: [01 rev B](../01_alimentação/3d.png), [02 rev B](../02_medição/3d.png) e [03](../03_adaptador_m8/3d.png). A [placa 04](../04_audio/LEIAME.md) (áudio) e o alto-falante saíram da caixa em 2026-12-08.
 
 ## Peças
 
@@ -124,7 +124,7 @@ O PLA comum é **HB** (UL 94) e amolece por volta de 55–60 °C. A IEC 61010-1 
 4. Nenhum metal acessível por fora: os parafusos da tampa ficam rebaixados no escareado, e os insertos ficam por dentro.
 5. Marcar "CAT III 300 V" junto dos bornes, que já são de segurança, com proteção contra toque e furo justo.
 
-Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada. Para CAT III 300 V, isso dá de 5,5 a 6,5 mm nas fontes secundárias ([REV_B.md](../02_medição/REV_B.md#isolação-o-que-a-cat-iii-600-v-pede-2026-12-06)). Use 6,5 mm, o valor maior, até conferir no texto da norma. Hoje:
+Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada. Para CAT III 300 V, isso dá de 5,5 a 6,5 mm nas fontes secundárias ([LEIAME da placa 02](../02_medição/LEIAME.md#isolação-o-que-a-cat-iii-600-v-pede-2026-12-06)). Use 6,5 mm, o valor maior, até conferir no texto da norma. Hoje:
 
 - **Parafuso de aço mais próximo dos bornes:** o de cima no x 185, a ≈ 75 mm do borne PE. O parafuso de cima à esquerda, que passa pelo furo da placa 02 do lado da rede, é de náilon, e o inserto de latão dele fica por dentro.
 - **Placa 03 (M8, lado do sistema) até o cobre da rede na placa 02:** pelo menos 7,9 mm na altura, fora a distância em profundidade.

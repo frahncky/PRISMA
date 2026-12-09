@@ -1,6 +1,6 @@
 """Revisão de potência (placa 01) e vias de costura (placas 01 e 02); nas 03 e 04 não faz nada.
 
-    python.exe potencia.py <pcb> 01|02|02b|03|04
+    python.exe potencia.py <pcb> 01|02|03|04
 """
 # Placa 01:
 #  1) zonas de cobre ao longo das rotas de potência (trilhas + pads infladas), por rede
@@ -148,10 +148,6 @@ def drc(path):
 
 
 board = pcbnew.LoadBoard(PCB)
-if PLACA == "02":  # rev A: jacks P2 e jumpers: a biblioteca os marca fora da BOM; o esquema não
-    for fp in board.GetFootprints():
-        if fp.GetReference() in ("J6", "J7", "J8", "J9") or fp.GetReference().startswith("JP"):
-            fp.SetExcludedFromBOM(False)
 for z in list(board.Zones()):  # refaz as zonas de potência se o script rodar de novo
     if z.GetZoneName().startswith("pot "):
         board.Remove(z)

@@ -1,13 +1,15 @@
 # Revisão das PCBs do PRISMA ANALYZER (2026-12-09)
 
-Revisão das placas geradas em `ferramentas/saida/`, as que vão para fabricação:
+Revisão das placas que vão para fabricação:
 
 | Placa | Arquivo | Gerada em |
 |---|---|---|
-| 01 alimentação rev B | `saida/01_alimentação_revB/01_alimentação.kicad_pcb` | 2026-12-06 |
-| 02 medição rev B | `saida/02_medição_revB/02_medição.kicad_pcb` | 2026-12-06 |
-| 03 adaptador dos M8 | `saida/03_adaptador_m8/03_adaptador_m8.kicad_pcb` | 2026-12-06 |
-| 04 áudio | `saida/04_audio/04_audio.kicad_pcb` | 2026-12-08 |
+| 01 alimentação rev B | [01_alimentação.kicad_pcb](01_alimentação/01_alimentação.kicad_pcb) | 2026-12-06 |
+| 02 medição rev B | [02_medição.kicad_pcb](02_medição/02_medição.kicad_pcb) | 2026-12-06 |
+| 03 adaptador dos M8 | [03_adaptador_m8.kicad_pcb](03_adaptador_m8/03_adaptador_m8.kicad_pcb) | 2026-12-06 |
+| 04 áudio | [04_audio.kicad_pcb](04_audio/04_audio.kicad_pcb) | 2026-12-08 |
+
+Na revisão, a rev B das placas 01 e 02 ainda ficava só em `ferramentas/saida/` (comandos `gerar_pcb.py 01b` e `02b`, script `placa_02b.py`). No fim do mesmo dia, cada placa passou a ter uma pasta só, com a rev B instalada nela, e os comandos viraram `gerar_pcb.py 01` e `02` (script `placa_02.py`). Os nomes abaixo já são os novos. A rev A está no histórico do Git, na tag `placas-rev-a`.
 
 As quatro passam no DRC (0 erros, nada sem conexão, paridade com o esquema), e os Gerbers são mais novos que as PCBs. O DRC não vê corrente, laço de comutação nem distância de isolação pela norma. A revisão foi sobre isso.
 
@@ -66,7 +68,7 @@ Correção proposta, em `placa_01.py`:
 
 ### Correções feitas na placa 01 (2026-12-09)
 
-PCB gerada de novo (`gerar_pcb.py 01b`, com 20 passadas do Freerouting) e arquivos de fabricação refeitos (`fabricar.py 01b`). DRC: 0 erros, nada sem conexão, paridade 0; sobram 4 avisos de serigrafia na borda (J2/J3), de propósito.
+PCB gerada de novo (`gerar_pcb.py 01`, com 20 passadas do Freerouting) e arquivos de fabricação refeitos (`fabricar.py 01`). DRC: 0 erros, nada sem conexão, paridade 0; sobram 4 avisos de serigrafia na borda (J2/J3), de propósito.
 
 **Como:** o cobre de potência agora é desenhado **antes** do Freerouting, em `ferramentas/cobre_fixo_01.py` (chamado por `placa_01.py`). São 20 zonas de cobre (prioridade 20, ligação sólida aos pads) e vias e trilhas travadas. Cada zona é um conjunto de retângulos, menos o cobre das outras redes inflado de 0,2 mm e os corredores de fuga dos sinais. O Freerouting recebe as zonas como planos fixos, mas **não** trata um plano de outra rede numa face como obstáculo: na primeira tentativa, passou trilhas por dentro delas. Por isso cada zona leva por baixo uma área proibida (sem trilha nem via), 0,3 mm para dentro da borda e sem os pads. O Freerouting descarta a área que contém o centro de um pad. `alargar.py` e `ajustes.py` não mexem em trilha travada. As vias de costura de `potencia.py` ficam fora das zonas fixas de outras redes.
 
@@ -105,13 +107,13 @@ Com 1,5 mm, um surto de categoria III pode abrir arco entre a fase e o neutro de
 
 O nó H1 vê ¾ do surto, o H2 ½ e o H3 ¼. Mesmo assim, há lugar de sobra na placa (o lado da rede é quase vazio), então vale usar 3 mm em todos.
 
-**Correção:** classe HV com folga de **3,0 mm** (`CLASSES["02"]`, que a `02b` herda, em `gerar_pcb.py`). Ela vale também para os planos internos. Recomendado também: tirar a In1 e a In2 de baixo da fileira dos divisores, com área de regra em `placa_02b.py`. Hoje há só ≈ 0,2 mm de pré-impregnado entre os pads de alta tensão e o plano.
+**Correção:** classe HV com folga de **3,0 mm** (`CLASSES["02"]` em `gerar_pcb.py`). Ela vale também para os planos internos. Recomendado também: tirar a In1 e a In2 de baixo da fileira dos divisores, com área de regra em `placa_02.py`. Hoje há só ≈ 0,2 mm de pré-impregnado entre os pads de alta tensão e o plano.
 
 ### Médios
 
 | # | Item | O que está na placa | Proposta |
 |---|---|---|---|
-| 1 | Largura da barreira | A menor distância entre o cobre dos dois lados é **6,8 mm**, em todas as camadas: são as bordas das áreas de cobre (`BAR` = 3,4 mm de cada lado). O REV_B.md diz "a placa tem 7,25 mm", mas isso é só entre os pads dos isoladores. Contra os 6,5 mm da tabela mais conservadora sobram 0,3 mm | `BAR` = 3,6 em `placa_02b.py` (os pads começam a 3,625 mm do centro): a faixa vai a 7,2 mm sem mudar nada mais. Corrigir o número no REV_B.md |
+| 1 | Largura da barreira | A menor distância entre o cobre dos dois lados é **6,8 mm**, em todas as camadas: são as bordas das áreas de cobre (`BAR` = 3,4 mm de cada lado). O LEIAME da placa 02 dizia "a placa tem 7,25 mm", mas isso é só entre os pads dos isoladores. Contra os 6,5 mm da tabela mais conservadora sobram 0,3 mm | `BAR` = 3,6 em `placa_02.py` (os pads começam a 3,625 mm do centro): a faixa vai a 7,2 mm sem mudar nada mais. Corrigir o número no LEIAME da placa 02 |
 | 2 | Furos de fixação do lado da rede (H1, H3) | A área de GND_ISO chega a ≈ 0,5 mm do furo, e a cabeça do parafuso assenta sobre ela, só com a máscara no meio. O `caixa.scad` já usa parafuso de náilon no furo de fechamento desse lado, mas o outro furo do lado da rede tem inserto de latão e parafuso de aço, que fica no potencial da rede | parafuso de náilon também nesse furo; e anel sem cobre de Ø 10 mm em volta de H1/H3, em todas as camadas |
 | 3 | Desacoplamento | DVDD do U1 (pino 26, VISO) a 6,3 mm do C8; pino 14 do U3 (VISO) a 5,8 mm do C7; ADR4525 do lado da corrente (U6) a 6,0 / 5,4 mm dos capacitores (o U2 do lado da tensão está a 3,5–3,9 mm) | aproximar |
 
@@ -122,17 +124,17 @@ O nó H1 vê ¾ do surto, o H2 ½ e o H3 ¼. Mesmo assim, há lugar de sobra na 
 
 ### Correções feitas na placa 02 (2026-12-09)
 
-PCB gerada de novo (`gerar_pcb.py 02b`) e Gerbers refeitos (`fabricar.py 02b`). DRC: 0 erros, 0 avisos, nada sem conexão, paridade 0.
+PCB gerada de novo (`gerar_pcb.py 02`) e Gerbers refeitos (`fabricar.py 02`). DRC: 0 erros, 0 avisos, nada sem conexão, paridade 0.
 
 | Item | Mudança | Medido na placa nova |
 |---|---|---|
-| Alta tensão × neutro | `placa_02b.py`: uma área de regra por fase, "alta tensão L1…PE", sem plano, sem área de cobre e sem via a `HV_FOLGA` = 3 mm dos pads de fase e dos nós H1–H3, nas 4 camadas. `gerar_pcb.py`: classe HV da `02b` com 2,75 mm para as trilhas (o vão interno do MELF é 2,8 mm), e um `.kicad_dru` que faz o DRC exigir 3 mm entre a classe HV e as outras. A única exceção é pad contra pad dentro dos quatro MELF que ligam H3 ao DIV (R4, R11, R18, R25), achados pela netlist: esse vão é do próprio componente. Uma rota futura abaixo de 3 mm reprova no DRC | 3,0 mm de cada fileira até qualquer outra rede, em todas as camadas (era 1,46 mm). Os planos In1/In2 saíram de baixo dos divisores |
+| Alta tensão × neutro | `placa_02.py`: uma área de regra por fase, "alta tensão L1…PE", sem plano, sem área de cobre e sem via a `HV_FOLGA` = 3 mm dos pads de fase e dos nós H1–H3, nas 4 camadas. `gerar_pcb.py`: classe HV da `02b` com 2,75 mm para as trilhas (o vão interno do MELF é 2,8 mm), e um `.kicad_dru` que faz o DRC exigir 3 mm entre a classe HV e as outras. A única exceção é pad contra pad dentro dos quatro MELF que ligam H3 ao DIV (R4, R11, R18, R25), achados pela netlist: esse vão é do próprio componente. Uma rota futura abaixo de 3 mm reprova no DRC | 3,0 mm de cada fileira até qualquer outra rede, em todas as camadas (era 1,46 mm). Os planos In1/In2 saíram de baixo dos divisores |
 | Barreira | `BAR` = 3,6 | 7,2 mm entre os lados, em todas as camadas (era 6,8 mm) |
 | Furos do lado da rede | quadrado de 10 mm sem cobre, trilha nem via em volta de H1 e H3, nas 4 camadas | sem cobre sob a cabeça do parafuso |
 | Caixa | o segundo parafuso do lado da rede passa a ser de náilon ([caixa](caixa/LEIAME.md)) | — |
-| Desacoplamento (médio 3) | `placa_02b.py`: C8 logo acima do pino 26 do U1; C7 ao lado dos pinos 14/15 do U3; C31 à esquerda do U6, entre os pinos 2 e 4; C32 à direita, junto do pino 6. Cada um liga direto no pino por trilha curta | do centro do pino ao do capacitor: U1-26 **1,9 mm** (era 6,3), U3-14 **2,2 mm** (era 5,8), U6 **2,2 / 2,5 mm** (era 6,0 / 5,4) |
+| Desacoplamento (médio 3) | `placa_02.py`: C8 logo acima do pino 26 do U1; C7 ao lado dos pinos 14/15 do U3; C31 à esquerda do U6, entre os pinos 2 e 4; C32 à direita, junto do pino 6. Cada um liga direto no pino por trilha curta | do centro do pino ao do capacitor: U1-26 **1,9 mm** (era 6,3), U3-14 **2,2 mm** (era 5,8), U6 **2,2 / 2,5 mm** (era 6,0 / 5,4) |
 
-O desacoplamento foi corrigido numa segunda rodada (DRC também limpo, 0 erros e 0 avisos). A placa do projeto (`02_medição/`, rev A) não mudou.
+O desacoplamento foi corrigido numa segunda rodada (DRC também limpo, 0 erros e 0 avisos).
 
 ## Placa 03: adaptador dos M8
 

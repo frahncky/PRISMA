@@ -1,6 +1,6 @@
 #pragma once
 // Identificação do sensor de corrente: registro de 128 bytes gravado na EEPROM 1-Wire
-// (DS28E07) do plugue do sensor. Formato: hardware/PRISMA ANALYZER/02_medição/REV_B.md
+// (DS28E07) do plugue do sensor. Formato: hardware/PRISMA ANALYZER/02_medição/LEIAME.md
 // ("Identificação do sensor"). O app grava o mesmo formato (prisma.core.sensor_record).
 //
 // Aqui só o formato e as contas, sem hardware: ler a EEPROM (DS2484 + TMUX1108 +

@@ -1,8 +1,12 @@
-"""Esquema da placa 01 — Alimentação (BQ25798 + 2× TPS61089 + TLV75733).
+"""Esquema da placa 01 — Alimentação, rev B (BQ25798 + 2× TPS61089 + TLV75733 + RTC).
 
-    python esquema_01.py <saida.kicad_sch>
+    python esquema_01.py <saida.kicad_sch>      # gerar_pcb.py 01 grava em saida/01_alimentação/
 
-A rev B (esquema_01b.py) reaproveita este desenho com desenhar("B") e acrescenta o RTC.
+Blocos 1 a 7 vêm da rev A. O bloco 8, da rev B, acrescenta:
+  * DS3231SN (RTC com TCXO, ±2 ppm de 0 a 40 °C) no I2C do J5, endereço 0x68;
+  * CR2032 em suporte SMD no VBAT, para a hora sobreviver com o aparelho desligado.
+O firmware 0.11 (ANALYZER_RTC=1) já lê e acerta este RTC (01_alimentação/LEIAME.md).
+A rev A está no histórico do Git (tag placas-rev-a).
 
 ATENÇÃO: gera o esquema do zero. Não aponte para o esquema do projeto se ele tiver
 edições feitas à mão no KiCad: elas se perdem.
@@ -15,8 +19,8 @@ from sch_lib import *  # noqa: F401,F403  (R, C, place, text, ... usados no dese
 ROOT_UUID = "154d5596-94a7-4305-bf4a-8def51b98aff"
 
 
-def desenhar(rev="A"):
-    """Blocos 1 a 7 da placa (rev A); a rev B acrescenta o bloco 8 por cima."""
+def desenhar(rev="B"):
+    """Blocos 1 a 7 (os da rev A) e o bloco 8, o RTC da rev B."""
     sch_lib.start("01_alimentação", ROOT_UUID)
 
     # ================= LAYOUT (A3 420 x 297 mm) =================
@@ -160,8 +164,26 @@ def desenhar(rev="A"):
           "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical")
     text("+3V3 (TLV75733, 1 A): polarização dos sensores e\npull-ups I2C. Não ligar à saída 3,3 V de outra placa.", 284.48, 261.62)
 
+    # ---- Bloco 8 (rev B): RTC com bateria ----
+    cnt.update({"BT": 0})
+    text("8 · RTC com bateria (DS3231SN, I2C 0x68)", 325.12, 213.36, 1.8, True)
+    # Símbolo do DS3231M (mesma pinagem do DS3231SN: 5–12 e 13 ao GND, 14 VBAT, 15 SDA, 16 SCL).
+    place("Timer_RTC", "DS3231M", nref("U"), "DS3231SN#", 345.44, 238.76, {
+        "VCC": "+3V3", "VBAT": "VBAT_RTC", "SDA": "SDA", "SCL": "SCL", "GND": "GND",
+        "32KHZ": "NC", "~{INT}/SQW": "NC", "~{RST}": "NC"},
+          "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm",
+          ref_at=(350.52, 223.52))  # o valor pede o SN (TCXO, ±2 ppm), não o M (MEMS)
+    C("100nF", "+3V3", "GND", 370.84, 233.68, C0402)
+    C("100nF", "VBAT_RTC", "GND", 381.0, 233.68, C0402)
+    place("Device", "Battery_Cell", nref("BT"), "CR2032", 393.7, 233.68, {"+": "VBAT_RTC", "-": "GND"},
+          "Battery:BatteryHolder_Keystone_3034_1x20mm")
+    pwr_flag("VBAT_RTC", 406.4, 223.52)  # a pilha é passiva no símbolo
+    text("Pull-ups de SDA/SCL: bloco 4. 32kHz, ~INT/SQW\n"
+         "e ~RST abertos. CR2032 direto no VBAT, sem\n"
+         "diodo: ≈ 3 µA, > 5 anos. Suporte na borda.", 360.68, 248.92)
+
 
 if __name__ == "__main__":
     desenhar()
-    sch_lib.write(sys.argv[1], "A3", "PRISMA ANALYZER — Alimentação", "2026-12-01", "A",
-                  "BQ25798 + 2x TPS61089 + TLV75733 — 1S Li-ion, USB-C + jack 12 V")
+    sch_lib.write(sys.argv[1], "A3", "PRISMA ANALYZER — Alimentação (rev B)", "2026-12-06", "B",
+                  "BQ25798 + 2x TPS61089 + TLV75733 + RTC DS3231SN — 1S, USB-C + 12 V")

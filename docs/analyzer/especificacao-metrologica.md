@@ -11,7 +11,7 @@
 | Harmônicas | IEC 61000-4-7, classe II, até a 50ª ordem (a classe S pede no mínimo a 40ª [conferir]) |
 | Flicker | IEC 61000-4-15, classe F3 [conferir] |
 | Energia e potência | IEC 61557-12, objetivo PMD classe 0,5 (sem os sensores) |
-| Segurança | IEC 61010-1 e IEC 61010-2-030, **CAT III 300 V** ao terra (isolação reforçada). Decidido em 2026-12-06: a barreira da rev B (7,25 mm) não alcança CAT III 600 V; ver 02_medição/REV_B.md |
+| Segurança | IEC 61010-1 e IEC 61010-2-030, **CAT III 300 V** ao terra (isolação reforçada). Decidido em 2026-12-06: a barreira da rev B (7,25 mm) não alcança CAT III 600 V; ver 02_medição/LEIAME.md |
 | Sistemas | monofásico, bifásico, trifásico 3 ou 4 fios; Udin de 127 a 480 V, com no máximo 300 V ao terra (480Y/277 V com neutro aterrado sim; 480 V em triângulo sem neutro não) |
 
 **Princípio de projeto:** o instrumento (placa de medição + firmware, **sem os sensores de corrente**) deve ficar com **pelo menos 2× de margem** sobre o limite da classe S em toda a faixa de temperatura de operação. A margem cobre envelhecimento, a incerteza do calibrador e as tolerâncias de produção.
@@ -135,7 +135,7 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 
 **Placa 02 · medição**
 
-Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md) (ERC limpo; sem PCB nem protótipo). "Esquema" abaixo quer dizer projetado, ainda não fabricado.
+Esquema proposto em [LEIAME da placa 02](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) (ERC limpo; sem PCB nem protótipo). "Esquema" abaixo quer dizer projetado, ainda não fabricado.
 
 - [ ] Divisor de tensão. **Esquema:** 4 × 499 kΩ Vishay MMB 0207 HV (±1 %, ±50 ppm/°C, < 2 ppm/V, Umax 1000 V; escolhido em 2026-12-06) + 2,10 kΩ 10 ppm/°C, com correção térmica pelo NTC calibrada em cada aparelho. Sem a correção, a razão deriva até 60 ppm/°C (0,12 % em 20 °C); o coeficiente de tensão dá ≤ 0,006 % entre 10 % e 120 % de Udin. Falta medir na bancada o que sobra depois da correção.
 - [ ] Atenuadores e resistores de carga com TCR especificado. **Esquema:** sem atenuador nem carga na placa; a carga do TC fica no plugue e é calibrada com ele.
@@ -143,7 +143,7 @@ Esquema proposto em [REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV
 - [ ] Fonte de referência de precisão para o autoteste. **Esquema:** ADR4525 num canal dedicado de cada ADC, medida o tempo todo, sem interromper a medição.
 - [ ] Identificação do sensor de corrente no conector. **Esquema:** M8 4 pinos com trava, EEPROM DS28E07 no plugue, DS2484 + TMUX1108 + PCA9536 no I2C; formato do registro definido.
 - [ ] Isolação reforçada. **Esquema:** ISOW7741 + ISO7762, os dois certificados como reforçados pela EN 61010-1 até 600 V rms (CLR/CPG > 8 mm; conferido em 2026-12-06). Categoria decidida: CAT III 300 V (2026-12-06), que a placa (7,25 mm entre pads) atende pelas fontes secundárias. Falta confirmar no texto da norma.
-- [ ] Roteamento analógico simétrico, longe do clock e do SPI (PCB da rev B). **PCB gerada** (`gerar_pcb.py 02b`, DRC limpo): filtros nos pinos dos ADCs, diferença P/N ≤ 6 mm, SPI e clock do lado oposto às entradas. Falta a revisão manual e a bancada.
+- [ ] Roteamento analógico simétrico, longe do clock e do SPI (PCB da rev B). **PCB gerada** (`gerar_pcb.py 02`, DRC limpo): filtros nos pinos dos ADCs, diferença P/N ≤ 6 mm, SPI e clock do lado oposto às entradas. Falta a revisão manual e a bancada.
 
 **Firmware (ESP32-S3)**
 

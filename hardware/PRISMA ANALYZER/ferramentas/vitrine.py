@@ -3,12 +3,11 @@
     python vitrine.py            # tudo: STL, renders das placas e vistas da caixa
     python vitrine.py --placas   # só os renders das placas (KiCad)
 
-Usa as placas da rev B geradas por gerar_pcb.py (saida/01_alimentação_revB, saida/02_medição_revB,
-saida/03_adaptador_m8 e saida/04_audio) e o caixa.scad atual. Os STL intermediários ficam em saida/vitrine/
+Usa as PCBs das pastas das placas (instaladas por gerar_pcb.py --instalar) e o caixa.scad atual. Os STL intermediários ficam em saida/vitrine/
 (fora do Git).
 
 Saída:
-    01_alimentação/revB_3d.png, 02_medição/revB_3d.png, 03_adaptador_m8/3d.png, 04_audio/3d.png   render do KiCad
+    01_alimentação/3d.png, 02_medição/3d.png, 03_adaptador_m8/3d.png, 04_audio/3d.png   render do KiCad
     caixa/img/vitrine_*.png                                                       caixa/vitrine.scad
 
 Requisitos: KiCad 10 (kicad-cli, ver kicad_env.py) e OpenSCAD 2021.01 (OPENSCAD, padrão
@@ -28,10 +27,10 @@ STL = os.path.join(SAIDA, "vitrine")
 CAIXA = os.path.join(RAIZ, "caixa")
 OPENSCAD = os.environ.get("OPENSCAD", "C:/Program Files/OpenSCAD/openscad.exe" if os.name == "nt" else "openscad")
 
-# nome no vitrine.scad: (PCB gerada, render de saída)
+# nome no vitrine.scad: (PCB do projeto, render de saída), relativos à pasta PRISMA ANALYZER
 PLACAS = {
-    "p01": ("01_alimentação_revB/01_alimentação.kicad_pcb", "01_alimentação/revB_3d.png"),
-    "p02": ("02_medição_revB/02_medição.kicad_pcb", "02_medição/revB_3d.png"),
+    "p01": ("01_alimentação/01_alimentação.kicad_pcb", "01_alimentação/3d.png"),
+    "p02": ("02_medição/02_medição.kicad_pcb", "02_medição/3d.png"),
     "p03": ("03_adaptador_m8/03_adaptador_m8.kicad_pcb", "03_adaptador_m8/3d.png"),
     "p04": ("04_audio/04_audio.kicad_pcb", "04_audio/3d.png"),
 }
@@ -52,9 +51,9 @@ def rodar(cmd):
 
 
 def pcb(nome):
-    caminho = os.path.join(SAIDA, PLACAS[nome][0])
+    caminho = os.path.join(RAIZ, PLACAS[nome][0])
     if not os.path.exists(caminho):
-        sys.exit(f"falta {caminho}: rode gerar_pcb.py antes")
+        sys.exit(f"falta {caminho}: rode gerar_pcb.py --instalar antes")
     return caminho
 
 

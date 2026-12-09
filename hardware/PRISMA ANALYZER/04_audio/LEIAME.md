@@ -50,9 +50,11 @@ dtoverlay=googlevoicehat-soundcard
 ## Como gerar
 
 ```sh
-python gerar_pcb.py 04     # esquema_04.py -> placa_04.py -> Freerouting -> DRC (em ferramentas/saida/04_audio/)
+python gerar_pcb.py 04 --instalar   # esquema_04.py -> placa_04.py -> Freerouting -> DRC; com DRC limpo, copia para esta pasta
 python fabricar.py 04      # Gerber (com pasta na face F), furação, BOM, posição e PDF de montagem
 ```
+
+Nesta pasta ficam o [esquema](04_audio.kicad_sch), o [PDF](04_audio.pdf) e a [PCB](04_audio.kicad_pcb), instalados pelo comando acima; não edite no KiCad.
 
 Estado em 2026-12-08:
 - ERC: 0 violações.
