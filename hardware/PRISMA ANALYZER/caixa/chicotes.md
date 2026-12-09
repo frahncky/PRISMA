@@ -56,29 +56,6 @@ Os 4 M8 ficam soldados na **placa 03, o adaptador dos M8** ([03_adaptador_m8](..
 
 A chapa V-0 (1,5 mm, 120 × 160 mm) fica na frente da placa 02, presa nos 4 parafusos dela com espaçadores de cerca de 20 mm **[conferir com o componente mais alto]**. Ela precisa de um **recorte de 26 × 70 mm no canto de baixo à esquerda** (x 4 a 30, y 125 a 195) para os fios dos M8 chegarem aos JST. O recorte fica todo na metade do sistema, então a região da rede continua coberta.
 
-## Placa 04 (áudio) → Raspberry Pi 5
-
-A [placa 04](../04_audio/LEIAME.md) fica na faixa de baixo da frente (x 100–160, y 175–197, z ≈ 9). Ela leva 2 cabos, os dois em fio de PTFE tipo E AWG 24, pela regra do começo deste arquivo:
-
-| Cabo | De | Para | Corte |
-|---|---|---|---|
-| I2S, 8 vias | J1 da placa 04 (JST PH, x ≈ 106–125) | conector de 40 pinos do Pi, fios Dupont avulsos | ≈ 150 mm **[conferir com o Pi montado]** |
-| alto-falante, 2 vias | J2 da placa 04 (JST PH, x ≈ 149) | terminais do alto-falante (x 190, y 190), soldados | ≈ 70 mm, torcido |
-
-| J1 | Sinal | Pino do Pi | Cor |
-|---|---|---|---|
-| 1 | +5V | 2 ou 4 (o que a tela deixar livre) | vermelho |
-| 2 | GND | 39 | preto |
-| 3 | +3V3 | 1 | laranja |
-| 4 | BCLK (GPIO 18) | 12 | amarelo |
-| 5 | LRCLK (GPIO 19) | 35 | verde |
-| 6 | DIN do amplificador (GPIO 21) | 40 | azul |
-| 7 | SD do microfone (GPIO 20) | 38 | branco |
-| 8 | AMP_SD (GPIO 16) | 36 | cinza |
-
-- O cabo sobe pela metade direita da caixa (x > 127), longe da região da rede da placa 02 (x < 124, y < 117).
-- BCLK passa de 3 MHz. Mantenha o fio do GND junto dos sinais, no mesmo feixe.
-
 ## Pendências
 
 - [x] Ligação aos pinos do M8: placa 03 (adaptador), decisão do usuário em 2026-12-06.

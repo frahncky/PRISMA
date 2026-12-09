@@ -12,7 +12,7 @@ peca = "montagem";
 
 // --- caixa ---
 W = 254;          // largura (mesa de 256)
-H = 210;          // altura
+H = 207;          // altura: coluna de fechamento de baixo à esquerda (Ø 8 em y = H - 6) logo abaixo da placa 02 (y 195)
 D = 85;           // profundidade total
 t = 2.5;          // parede
 tf = 2.5;         // espessura da frente
@@ -23,7 +23,8 @@ Dt = D - tl;      // profundidade da bacia
 // --- tela: Raspberry Pi Touch Display 2, 10,1" (product brief, "Physical specification") ---
 tela_w = 248.1;  tela_h = 166.9;  tela_d = 15.55;      // contorno e espessura total
 vis_w = 217.6;   vis_h = 136.4;                         // área visível (centrada)
-tela_x = (W - tela_w) / 2;  tela_y = t + 0.5;           // canto de cima à esquerda do vidro
+tela_x = (W - tela_w) / 2;  tela_y = (H - tela_h) / 2;  // canto de cima à esquerda do vidro: centrada na caixa
+                                                         // (bordas da área visível ≈ 35 mm em cima e embaixo, 18 dos lados)
 z_tela = tf + tela_d;                                    // costas da tela
 
 // --- inserts térmicos M3 (PLA) ---
@@ -38,14 +39,7 @@ p02_furos = [[7.5, 38.5], [120.5, 38.5], [7.5, 191.5], [120.5, 191.5]];
 // placa 01 (120 × 90) girada 180°: USB-C e jack para a direita, XT30 para dentro
 p01 = [129, 14, 120, 90];
 p01_furos = [[132.5, 17.5], [245.5, 17.5], [132.5, 100.5], [245.5, 100.5]];
-// placa 04 (áudio, 60 × 22) na faixa de baixo, presa na FRENTE: face B (sem componentes) para a frente,
-// componentes para dentro. A frente não tem furo para o microfone (decisão de 2026-12-08): a entrada de som
-// dele está em aberto (ver o LEIAME da placa 04).
-p04 = [100, 175, 60, 22];                      // x, y, largura, altura na vista de frente
-p04_furos = [[104, 186], [156, 186]];          // = FUROS do placa_04.py (espelhado: vista pela face F)
-p04_hs = 6.5;                                  // colunas na frente: face B da placa em z = tf + p04_hs
-z_p04 = tf + p04_hs;
-falante_xy = [190, 190];                       // alto-falante de 28 mm, fio até J2 da placa 04
+// A placa 04 (áudio) e o alto-falante saíram da caixa em 2026-12-08: a frente embaixo da tela fica lisa.
 
 // --- painel ---
 borne_d = 12.2;                                // Hirschmann SEB 2610 F4,8: furo de 12,2 mm
@@ -73,7 +67,7 @@ bat_abr = [20, 60];                            // abraçadeiras (x a partir de b
 // --- colunas de fechamento (bacia); [x, y, parede mais próxima] ---
 fecho = [[t + 3.5, t + 3.5, "cima"], [W - t - 3.5, t + 3.5, "cima"], [185, t + 3.5, "cima"],
          [t + 3.5, H - t - 3.5, "baixo"], [W - t - 3.5, H - t - 3.5, "baixo"], [127, H - t - 3.5, "baixo"]];
-z_fecho = 27;                                  // em cima, as colunas começam atrás da tela
+z_fecho = 27;                                  // coluna atrás da tela começa aqui (hoje nenhuma: a tela fica entre elas)
 
 $fn = 48;
 
@@ -112,7 +106,8 @@ module reforco_parede(lado, pos, z, d, h = reforco) {
 module coluna_fecho(p) {
     dy = p[2] == "cima" ? p[1] - t : H - t - p[1];          // distância do centro à parede
     yw = p[2] == "cima" ? t - 0.5 : H - t;
-    z0 = p[1] < tela_y + tela_h + 2 ? z_fecho : tf;          // embaixo da tela pode descer até a frente
+    atras = p[1] + boss_d / 2 > tela_y - 2 && p[1] - boss_d / 2 < tela_y + tela_h + 2;
+    z0 = atras ? z_fecho : tf;                               // fora da altura da tela, desce até a frente
     at(p[0], p[1], z0) cylinder(d = boss_d, h = Dt - z0);
     if (z0 > tf) hull() {
         at(p[0], p[1], z0) cylinder(d = boss_d, h = 0.01);
@@ -127,22 +122,15 @@ module bacia() {
                 caixa_arred(W, H, Dt, r_ext);
                 translate([t, t, tf]) caixa_arred(W - 2 * t, H - 2 * t, Dt, r_ext - t);
             }
-            // batente embaixo da tela (apoia o vidro e segura o peso)
+            // batentes embaixo (apoia o vidro e segura o peso) e em cima da tela (centra na altura)
             bloco_v(t, tela_y + tela_h + 0.5, W - 2 * t, 1.5, tf, 12);
+            bloco_v(t, tela_y - 2, W - 2 * t, 1.5, tf, 12);
             for (p = fecho) coluna_fecho(p);
-            // anel do alto-falante de 28 mm (faixa livre embaixo da tela: ≈ 35 mm) [conferir]
-            at(falante_xy[0], falante_xy[1], tf) difference() { cylinder(d = 33, h = 3); translate([0, 0, -1]) cylinder(d = 29, h = 5); }
-            // placa 04: colunas com inserto
-            for (p = p04_furos) at(p[0], p[1], tf) cylinder(d = boss_d, h = p04_hs);
             for (x = bornes_x) reforco_parede("cima", x, z_bornes, 18);
             for (y = m8_y) reforco_parede("esq", y, z_m8, 17, reforco_m8);   // Ø 17 < passo de 18
         }
         // janela da área visível
         bloco_v((W - vis_w) / 2, tela_y + (tela_h - vis_h) / 2, vis_w, vis_h, -1, tf + 2);
-        // grade do alto-falante
-        for (i = [-3:3], j = [-3:3]) if (i * i + j * j <= 10)
-            at(falante_xy[0] + i * 4, falante_xy[1] + j * 4, -1) cylinder(d = 2, h = tf + 2);
-        for (p = p04_furos) at(p[0], p[1], z_p04 - ins_h) cylinder(d = ins_d, h = ins_h + 1);
         // insertos das colunas de fechamento
         for (p = fecho) at(p[0], p[1], Dt - ins_h) cylinder(d = ins_d, h = ins_h + 1);
         // painel
@@ -210,9 +198,6 @@ module montagem() {
     bloco(13, m8_y[0] - 8, z_m8 - 14, 1.6, 70, 22, "darkgreen");                  // placa 03 (adaptador), 70 × 22
     for (y = m8_y) bloco(14.6, y - 5, z_m8 - 12.5, 6, 10, 5, "white");            // JST PH na face de baixo
     bloco(bat[0], bat[1], Dt - bat_trilho - bat_d, bat[2], bat[3], bat_d, "yellow");  // pack 1S2P
-    bloco(p04[0], p04[1], z_p04, p04[2], p04[3], 1.6, "darkgreen");                // placa 04 (áudio)
-    bloco(p04[0] + 6, p04[1] + 2, z_p04 + 1.6, p04[2] - 12, p04[3] - 4, 6, "white"); // componentes e JST
-    color("dimgray", 0.6) at(falante_xy[0], falante_xy[1], tf + 0.5) cylinder(d = 28, h = 5);  // alto-falante
 }
 
 // --- faixa de teste: um pedaço de parede impresso EM PÉ, como a parede da bacia sai na mesa ---

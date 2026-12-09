@@ -24,9 +24,6 @@ m01 = [[1, 0, 0, W - p01[0] - 170], [0, -1, 0, H - p01[1] - 140], [0, 0, -1, z_p
 // Placa 03 (KiCad x 50..120, y -72..-50): em pé na lateral esquerda, face dos M8 contra a parede (x = 13),
 // M8 do KiCad y = -64 na profundidade z_m8 e o primeiro M8 (KiCad x = 58) em m8_y[0].
 m03 = [[0, 0, 1, W - 14.6], [-1, 0, 0, H - (m8_y[0] - 58)], [0, -1, 0, z_m8 - 64], [0, 0, 0, 1]];
-// Placa 04 (KiCad x 50..110, y -72..-50): presa na frente com a face B para a frente e os componentes para
-// dentro. Vista de dentro da caixa ela fica como no KiCad: só translada (vista de frente x = p04[0] + 110 - X).
-m04 = [[1, 0, 0, W - p04[0] - 110], [0, 1, 0, H - p04[1] + 50], [0, 0, 1, z_p04], [0, 0, 0, 1]];
 
 module vitrine() {
     color([0.16, 0.17, 0.19], bacia_alpha) import(str(S, "bacia.stl"));
@@ -39,8 +36,6 @@ module vitrine() {
     placa("p02", m02);
     placa("p01", m01);
     placa("p03", m03);
-    placa("p04", m04);
-    color([0.3, 0.3, 0.32]) at(falante_xy[0], falante_xy[1], tf + 0.5) cylinder(d = 28, h = 5);      // alto-falante
     color([0.95, 0.55, 0.10], 0.45) bloco_v(p02[0], p02[1], p02[2], p02[3], z_placa - 20 - 2.5, 1.5);  // chapa V-0
     for (x = bornes_x) color("red") bloco_v(x - 6, 0, 12, 30, z_bornes - 6, 12);                       // bornes
     for (y = m8_y) color([0.15, 0.35, 0.8]) bloco_v(0, y - 7, 13, 14, z_m8 - 7, 14);                  // M8
