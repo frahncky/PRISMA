@@ -49,7 +49,7 @@ python gerar_pcb.py 04                                              # placa 04: 
 6. **`serigrafia.py`:** cada referência vai para perto da peça, sem cobrir pad, outra serigrafia nem a borda (0,8 mm de altura, traço 0,15 mm). Sem lugar livre, ela vai para a F.Fab e continua no desenho de montagem.
 7. **DRC final**, com paridade do esquema.
 
-Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/fabricacao/` o `.zip` de Gerber + furação (Excellon, mm, PTH/NPTH separados), `bom.csv` agrupado por valor e footprint, `posicao.csv` (mm, para montagem automática) e `montagem.pdf` (F.Fab + serigrafia, com todas as referências). Ele só roda se o `drc_final.json` estiver limpo e for mais novo que a PCB. Enquanto houver itens **[conferir]** na documentação da placa, esses arquivos são de rascunho.
+Depois, `python fabricar.py 02b` (ou `01`, `01b`, `02`) grava em `saida/<placa>/fabricacao/` o `.zip` de Gerber + furação (Excellon, mm, PTH/NPTH separados), `bom.csv` agrupado por valor e footprint, `posicao.csv` (mm, para montagem automática) e `montagem.pdf` (F.Fab + serigrafia, com todas as referências). Ele só roda se o `drc_final.json` estiver limpo e for mais novo que a PCB, e se nenhuma fonte da placa mudou depois da geração. O `gerar_pcb.py` grava em `fontes.json`, ao lado da PCB, o sha256 de cada arquivo de que ela depende: ele mesmo, os scripts de cada etapa e os módulos locais que eles importam, o esquema e o `.kicad_pro`. O `fabricar.py` recusa a placa e lista os arquivos que mudaram; uma placa gerada antes desse registro também é recusada. Enquanto houver itens **[conferir]** na documentação da placa, esses arquivos são de rascunho.
 
 ## Arquivos
 

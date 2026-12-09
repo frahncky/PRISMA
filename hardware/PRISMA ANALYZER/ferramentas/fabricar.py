@@ -13,15 +13,16 @@ Lê a PCB de ferramentas/saida/<placa>/ e grava em ferramentas/saida/<placa>/fab
   - pedido.txt (placas 01 e 02, também dentro do zip): o empilhamento a pedir. As PCBs não
     trazem stackup, e o padrão do fabricante põe 0,5 oz nas camadas internas.
 
-Recusa se o DRC final (drc_final.json) não estiver limpo ou for mais velho que a PCB:
-rode gerar_pcb.py antes. Os arquivos são de rascunho enquanto houver itens [conferir]
+Recusa se o DRC final (drc_final.json) não estiver limpo ou for mais velho que a PCB, ou se
+algum arquivo de que a placa depende (esquema, placa_0X.py, scripts das etapas) mudou depois
+da geração (fontes.json, gravado por gerar_pcb.py): rode gerar_pcb.py antes. Os arquivos são de rascunho enquanto houver itens [conferir]
 na documentação da placa.
 """
 import json, os, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from gerar_pcb import PROJETOS, REVISOES, run  # noqa: E402
+from gerar_pcb import PROJETOS, REVISOES, fontes_mudadas, run  # noqa: E402
 from kicad_env import CLI  # noqa: E402
 
 CAMADAS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts")
@@ -50,6 +51,12 @@ def main():
         sys.exit(f"sem PCB ou DRC em {work}: rode gerar_pcb.py {placa}")
     if os.path.getmtime(rel) < os.path.getmtime(pcb):
         sys.exit("o DRC final é mais velho que a PCB: rode gerar_pcb.py de novo")
+    mudadas = fontes_mudadas(work)
+    if mudadas is None:
+        sys.exit(f"a placa não tem o registro das fontes (fontes.json): rode gerar_pcb.py {placa} de novo")
+    if mudadas:
+        sys.exit("mudaram depois da geração da placa:\n  " + "\n  ".join(mudadas)
+                 + f"\nrode gerar_pcb.py {placa} de novo")
     d = json.load(open(rel, encoding="utf-8"))
     erros = [v for v in d["violations"] if v["severity"] == "error"]
     if erros or d["unconnected_items"] or d["schematic_parity"]:
