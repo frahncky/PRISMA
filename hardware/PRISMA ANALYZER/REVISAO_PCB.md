@@ -130,8 +130,9 @@ PCB gerada de novo (`gerar_pcb.py 02b`) e Gerbers refeitos (`fabricar.py 02b`). 
 | Barreira | `BAR` = 3,6 | 7,2 mm entre os lados, em todas as camadas (era 6,8 mm) |
 | Furos do lado da rede | quadrado de 10 mm sem cobre, trilha nem via em volta de H1 e H3, nas 4 camadas | sem cobre sob a cabeça do parafuso |
 | Caixa | o segundo parafuso do lado da rede passa a ser de náilon ([caixa](caixa/LEIAME.md)) | — |
+| Desacoplamento (médio 3) | `placa_02b.py`: C8 logo acima do pino 26 do U1; C7 ao lado dos pinos 14/15 do U3; C31 à esquerda do U6, entre os pinos 2 e 4; C32 à direita, junto do pino 6. Cada um liga direto no pino por trilha curta | do centro do pino ao do capacitor: U1-26 **1,9 mm** (era 6,3), U3-14 **2,2 mm** (era 5,8), U6 **2,2 / 2,5 mm** (era 6,0 / 5,4) |
 
-Ficou para depois o desacoplamento (item 3 da tabela de médios). A placa do projeto (`02_medição/`, rev A) não mudou.
+O desacoplamento foi corrigido numa segunda rodada (DRC também limpo, 0 erros e 0 avisos). A placa do projeto (`02_medição/`, rev A) não mudou.
 
 ## Placa 03: adaptador dos M8
 
