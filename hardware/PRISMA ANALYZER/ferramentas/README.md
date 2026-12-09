@@ -4,7 +4,7 @@ Scripts que geram os esquemas e as PCBs das placas [01_alimentação](../01_alim
 
 **Atenção:** os scripts geram tudo do zero. Edição feita à mão no KiCad, no esquema ou na PCB, se perde na próxima instalação. Por isso:
 
-- `gerar_pcb.py` trabalha em `ferramentas/saida/<placa>/` e só copia o resultado para a pasta da placa com `--instalar`, e só se o DRC estiver limpo. A PCB anterior fica em `.kicad_pcb.anterior`.
+- `gerar_pcb.py` trabalha em `ferramentas/saida/<placa>/` e só copia o resultado para a pasta da placa com `--instalar`, e só se o DRC estiver limpo. Depois da instalação, a `saida/<placa>/` fica só com o que não está no projeto: a rota do Freerouting, a netlist, os relatórios de DRC, os registros (`fontes.json`, `instalado.json`) e a fabricação. A versão anterior da placa fica no histórico do Git.
 - Mude a placa pelos scripts, não pelo KiCad. Se um dia a PCB passar a ser editada à mão, o caminho normal passa a ser **Ferramentas → Atualizar PCB a partir do esquema**, e não estes scripts.
 
 ## Requisitos
@@ -44,7 +44,13 @@ python esquema_01.py saida/teste.kicad_sch   # só o esquema, onde você mandar
 6. **`serigrafia.py`:** cada referência vai para perto da peça, sem cobrir pad, outra serigrafia nem a borda (0,8 mm de altura, traço 0,15 mm). Sem lugar livre, ela vai para a F.Fab e continua no desenho de montagem.
 7. **DRC final**, com paridade do esquema.
 
-Depois, `python fabricar.py 01` (ou `02`, `03`, `04`) grava em `saida/<placa>/fabricacao/` o `.zip` de Gerber + furação (Excellon, mm, PTH/NPTH separados), `bom.csv` agrupado por valor e footprint, `posicao.csv` (mm, para montagem automática) e `montagem.pdf` (F.Fab + serigrafia, com todas as referências). Ele só roda se o `drc_final.json` estiver limpo e for mais novo que a PCB, e se nenhuma fonte da placa mudou depois da geração. O `gerar_pcb.py` grava em `fontes.json`, ao lado da PCB, o sha256 de cada arquivo de que ela depende: ele mesmo, os scripts de cada etapa e os módulos locais que eles importam, o esquema e o `.kicad_pro`. O `fabricar.py` recusa a placa e lista os arquivos que mudaram; uma placa gerada antes desse registro também é recusada. Enquanto houver itens **[conferir]** na documentação da placa, esses arquivos são de rascunho.
+Depois, `python fabricar.py 01` (ou `02`, `03`, `04`) lê o esquema e a PCB da pasta da placa e grava em `saida/<placa>/fabricacao/` o `.zip` de Gerber + furação (Excellon, mm, PTH/NPTH separados), `bom.csv` agrupado por valor e footprint, `posicao.csv` (mm, para montagem automática) e `montagem.pdf` (F.Fab + serigrafia, com todas as referências). Ele confere três coisas e recusa a placa, listando os arquivos, se alguma falhar:
+
+- o `drc_final.json` está limpo;
+- nenhuma fonte mudou depois da geração: o `fontes.json` guarda o sha256 de cada arquivo de que a placa depende (o `gerar_pcb.py`, os scripts de cada etapa e os módulos locais que eles importam, o `esquema_0X.py` e o `.kicad_pro`);
+- o esquema e a PCB da pasta da placa são os da última instalação (`instalado.json`). Isso pega uma edição feita no KiCad e uma geração nova feita sem `--instalar`.
+
+Em qualquer recusa, o caminho é `gerar_pcb.py <placa> --instalar`. Enquanto houver itens **[conferir]** na documentação da placa, esses arquivos são de rascunho.
 
 ## Arquivos
 

@@ -1,10 +1,10 @@
 """Imagens de como o PRISMA ANALYZER vai ficar: as placas em 3D e a caixa montada com elas.
 
-    python vitrine.py            # tudo: STL, renders das placas e vistas da caixa
+    python vitrine.py            # tudo: renders das placas e vistas da caixa
     python vitrine.py --placas   # só os renders das placas (KiCad)
 
-Usa as PCBs das pastas das placas (instaladas por gerar_pcb.py --instalar) e o caixa.scad atual. Os STL intermediários ficam em saida/vitrine/
-(fora do Git).
+Usa as PCBs das pastas das placas (instaladas por gerar_pcb.py --instalar) e os STL da caixa em
+caixa/stl/ (exporte de novo, como diz o caixa/LEIAME.md, depois de mudar o caixa.scad). Os STL das placas, intermediários, ficam em saida/vitrine/ (fora do Git).
 
 Saída:
     01_alimentação/3d.png, 02_medição/3d.png, 03_adaptador_m8/3d.png, 04_audio/3d.png   render do KiCad
@@ -69,10 +69,6 @@ def stl_placa(nome):
     rodar([CLI, "pcb", "export", "stl", "-f", "--subst-models", "--no-board-body", "-o", base + "_comp.stl", pcb(nome)])
 
 
-def stl_caixa(peca):
-    rodar([OPENSCAD, "-D", f'peca="{peca}"', "-o", os.path.join(STL, peca + ".stl"), os.path.join(CAIXA, "caixa.scad")])
-
-
 def vista(arquivo, camera, variaveis):
     cmd = [OPENSCAD, "-o", os.path.join(CAIXA, "img", arquivo), "--imgsize=1800,1250", "--colorscheme=Tomorrow",
            "--projection=p", f"--camera={camera}"]
@@ -87,7 +83,6 @@ def main():
         tarefas = [ex.submit(render_placa, n) for n in PLACAS]
         if "--placas" not in sys.argv:
             tarefas += [ex.submit(stl_placa, n) for n in PLACAS]
-            tarefas += [ex.submit(stl_caixa, p) for p in ("bacia", "tampa")]
         for t in tarefas:
             t.result()
         if "--placas" not in sys.argv:

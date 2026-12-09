@@ -1,5 +1,6 @@
 // Vitrine do PRISMA ANALYZER: a caixa com as placas reais (STL do KiCad) no lugar dos blocos de montagem().
-// Gerada por ferramentas/vitrine.py, que exporta os STL para ferramentas/saida/vitrine/ e renderiza as vistas.
+// Gerada por ferramentas/vitrine.py, que exporta os STL das placas para ferramentas/saida/vitrine/ e renderiza
+// as vistas. A bacia e a tampa vêm de stl/, os mesmos arquivos que vão para a impressora.
 // Peças de compra (tela, Raspberry Pi, bornes, M8, pack) continuam como volumes aproximados.
 include <caixa.scad>
 
@@ -8,7 +9,8 @@ tampa_on = true;     // false: caixa aberta por trás
 tela_on = true;      // false: sem a tela, para ver as placas pela frente
 bacia_alpha = 1;     // < 1: bacia transparente
 
-S = "../ferramentas/saida/vitrine/";
+S = "../ferramentas/saida/vitrine/";   // placas
+C = "stl/";                            // caixa
 
 module placa(n, m) multmatrix(m) {
     color([0.10, 0.35, 0.18]) import(str(S, n, "_placa.stl"));
@@ -26,8 +28,8 @@ m01 = [[1, 0, 0, W - p01[0] - 170], [0, -1, 0, H - p01[1] - 140], [0, 0, -1, z_p
 m03 = [[0, 0, 1, W - 14.6], [-1, 0, 0, H - (m8_y[0] - 58)], [0, -1, 0, z_m8 - 64], [0, 0, 0, 1]];
 
 module vitrine() {
-    color([0.16, 0.17, 0.19], bacia_alpha) import(str(S, "bacia.stl"));
-    if (tampa_on) color([0.20, 0.21, 0.23]) translate([0, 0, D]) rotate([180, 0, 0]) import(str(S, "tampa.stl"));
+    color([0.16, 0.17, 0.19], bacia_alpha) import(str(C, "bacia.stl"));
+    if (tampa_on) color([0.20, 0.21, 0.23]) translate([0, 0, D]) rotate([180, 0, 0]) import(str(C, "tampa.stl"));
     if (tela_on) {
         color("black") bloco_v(tela_x, tela_y, tela_w, tela_h, tf, tela_d);
         color([0.05, 0.25, 0.45]) bloco_v(tela_x + (tela_w - vis_w) / 2, tela_y + (tela_h - vis_h) / 2, vis_w, vis_h, tf - 0.2, 0.3);
