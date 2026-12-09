@@ -23,7 +23,7 @@ anterior vai para <nome>.kicad_pcb.anterior). Edições feitas à mão na PCB se
 
 Precisa de: KiCad 10 (KICAD_DIR), Java e Freerouting 2.x (FREEROUTING_JAR).
 """
-import argparse, collections, json, os, shutil, subprocess, sys
+import argparse, collections, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -48,6 +48,37 @@ CLASSES = {
 # máximo abaixo do vão de 2,8 mm dentro de cada MELF; placa_02b.py tira os planos e as áreas
 # de cobre a 3 mm dos pads de alta tensão.
 CLASSES["02b"] = [("HV", 0.3, 2.75, 0.6, 0.3), ("Power", 0.3, 0.15, 0.6, 0.3)]
+# Regras extras do DRC (arquivo .kicad_dru ao lado da placa). Na 02b, a classe HV roteia a
+# 2,75 mm (o vão do MELF entre nós HV vizinhos é 2,8 mm), mas a CAT III 300 V pede 3,0 mm no
+# ar entre a alta tensão e o resto: o DRC recusa a placa se algo de outra classe ficar mais perto.
+# Exceção: pad contra pad dentro de um componente que liga uma rede HV a uma que não é (o último
+# MELF de cada divisor, entre H3 e DIV): o vão é do próprio componente, que tem tensão nominal.
+DRU_HV = 3.0
+
+
+def regras_dru(placa, netlist):
+    """Texto do .kicad_dru da placa, ou None se ela não tem regras extras."""
+    hv = {n for c, n in PADROES.get(placa, []) if c == "HV"}
+    if placa != "02b" or not hv:
+        return None
+    redes = {}   # ref -> {é HV?}
+    for bloco in re.split(r"\(net\s", open(netlist, encoding="utf-8").read())[1:]:
+        nome = re.search(r'\(name "([^"]*)"\)', bloco).group(1)
+        for ref in re.findall(r'\(node\s+\(ref "([^"]+)"\)', bloco):
+            redes.setdefault(ref, set()).add(nome in hv)
+    pontes = sorted(r for r, v in redes.items() if v == {True, False})
+    folga = next(c[2] for c in CLASSES[placa] if c[0] == "HV")
+    regras = [f'(rule "alta tensao a {DRU_HV:g} mm das outras classes"\n'
+              f'  (condition "A.NetClass == \'HV\' && B.NetClass != \'HV\'")\n'
+              f'  (constraint clearance (min {DRU_HV:g}mm)))']
+    for r in pontes:
+        regras.append(f'(rule "vao interno de {r}"\n'
+                      f'  (condition "A.Type == \'Pad\' && B.Type == \'Pad\' && A.memberOfFootprint(\'{r}\') '
+                      f'&& B.memberOfFootprint(\'{r}\')")\n'
+                      f'  (constraint clearance (min {folga:g}mm)))')
+    return "(version 1)\n" + "\n".join(regras) + "\n"
+
+
 CLASSES["03"] = []                       # adaptador dos M8: só sinal e GND, tudo na classe padrão
 CLASSES["04"] = [("Power", 0.3, 0.15, 0.6, 0.3)]  # áudio: 0,3 mm entra de ponta nos pads de 0,25 mm do TQFN
 PADROES = {
@@ -137,6 +168,13 @@ def main():
 
     print("2. netlist e montagem da placa")
     run([CLI, "sch", "export", "netlist", "--format", "kicadsexpr", "-o", net, sch])
+    dru, texto = os.path.join(work, f"{nome}.kicad_dru"), regras_dru(placa, net)
+    if texto:
+        with open(dru, "w", encoding="utf-8") as f:
+            f.write(texto)
+        print(f"  {os.path.basename(dru)}: {texto.count('(rule ')} regras")
+    elif os.path.exists(dru):
+        os.remove(dru)
     kpy(f"placa_{placa}.py", net, pcb, dsn, cwd=work)
     d = drc(pcb, os.path.join(work, "drc_posicao.json"))
     erros = [v for v in d["violations"] if v["severity"] == "error"]

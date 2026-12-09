@@ -124,7 +124,7 @@ PCB gerada de novo (`gerar_pcb.py 02b`) e Gerbers refeitos (`fabricar.py 02b`). 
 
 | Item | Mudança | Medido na placa nova |
 |---|---|---|
-| Alta tensão × neutro | `placa_02b.py`: uma área de regra por fase, "alta tensão L1…PE", sem plano, sem área de cobre e sem via a `HV_FOLGA` = 3 mm dos pads de fase e dos nós H1–H3, nas 4 camadas. `gerar_pcb.py`: classe HV da `02b` com 2,75 mm para as trilhas (o vão interno do MELF é 2,8 mm) | 3,0 mm de cada fileira até qualquer outra rede, em todas as camadas (era 1,46 mm). Os planos In1/In2 saíram de baixo dos divisores |
+| Alta tensão × neutro | `placa_02b.py`: uma área de regra por fase, "alta tensão L1…PE", sem plano, sem área de cobre e sem via a `HV_FOLGA` = 3 mm dos pads de fase e dos nós H1–H3, nas 4 camadas. `gerar_pcb.py`: classe HV da `02b` com 2,75 mm para as trilhas (o vão interno do MELF é 2,8 mm), e um `.kicad_dru` que faz o DRC exigir 3 mm entre a classe HV e as outras. A única exceção é pad contra pad dentro dos quatro MELF que ligam H3 ao DIV (R4, R11, R18, R25), achados pela netlist: esse vão é do próprio componente. Uma rota futura abaixo de 3 mm reprova no DRC | 3,0 mm de cada fileira até qualquer outra rede, em todas as camadas (era 1,46 mm). Os planos In1/In2 saíram de baixo dos divisores |
 | Barreira | `BAR` = 3,6 | 7,2 mm entre os lados, em todas as camadas (era 6,8 mm) |
 | Furos do lado da rede | quadrado de 10 mm sem cobre, trilha nem via em volta de H1 e H3, nas 4 camadas | sem cobre sob a cabeça do parafuso |
 | Caixa | o segundo parafuso do lado da rede passa a ser de náilon ([caixa](caixa/LEIAME.md)) | — |
