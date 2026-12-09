@@ -1,6 +1,6 @@
 # Placa 04: áudio
 
-> **Fora da caixa desde 2026-12-08.** A placa, o alto-falante e o furo do microfone saíram da frente da caixa, que ficou lisa embaixo da tela e baixou de 210 para 207 mm. O projeto da placa continua aqui, pronto para fabricar, mas hoje o PRISMA ANALYZER não tem som nem microfone.
+> **Fora da caixa desde 2026-12-08.** A placa, o alto-falante e o furo do microfone saíram da frente da caixa, que ficou lisa embaixo da tela e baixou de 210 para 207 mm. Depois, com a tela centralizada, a caixa foi a 173 mm, e a faixa de baixo da frente deixou de existir. O projeto da placa continua aqui, pronto para fabricar, mas hoje o PRISMA ANALYZER não tem som nem microfone.
 
 O Raspberry Pi 5 não tem saída de áudio analógica, e a frente da caixa não tinha por onde sair som. Esta placa dá ao Pi um alto-falante e um microfone pelo I2S, para a voz (pergunta e resposta) do medidor.
 

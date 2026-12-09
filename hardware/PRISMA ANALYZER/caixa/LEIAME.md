@@ -27,12 +27,17 @@ As placas: [01 rev B](../01_alimentação/revB_3d.png), [02 rev B](../02_mediç�
 
 | Peça | Medidas | Como imprimir |
 | --- | --- | --- |
-| **Bacia**: frente, janela da tela e as 4 paredes | 254 × 207 × 82,5 mm | frente na mesa, sem suporte |
-| **Tampa**: traseira, colunas das placas e nervura isolante | 254 × 207 × 32,5 mm | face de fora na mesa, sem suporte |
+| **Bacia**: frente, janela da tela e as 4 paredes | 254 × 173 × 82,5 mm | frente na mesa, sem suporte |
+| **Tampa**: traseira, colunas das placas e nervura isolante | 254 × 173 × 32,5 mm | face de fora na mesa, sem suporte |
 
-A caixa fechada mede 254 × 207 × 85 mm, com paredes de 2,5 mm e cantos de raio 6 mm. A largura de 254 mm é o limite que a mesa de 256 mm permite.
+A caixa fechada mede 254 × 173 × 85 mm, com paredes de 2,5 mm e cantos de raio 3,5 mm por fora e 1 mm por dentro. Os dois raios são concêntricos, então a parede tem 2,5 mm também nos cantos. O de dentro é pequeno para os cantos do vidro caberem. A largura de 254 mm é o limite que a mesa de 256 mm permite.
 
-A altura de 207 mm é o mínimo com a placa 02 onde está: ela desce até y = 195 mm, e a coluna de fechamento de baixo à esquerda (Ø 8 mm, centro em y = 201) fica logo abaixo, com 2 mm de folga para a borda da placa. Para baixar mais, seria preciso tirar essa coluna (a caixa iria a ≈ 200 mm) ou subir a placa 02, o que mexe nos bornes e na chapa V-0.
+A altura de 173 mm sai da tela: o vidro, de 166,9 mm, fica com ≈ 0,5 mm de folga em cima e embaixo, a mesma dos lados. Assim a área visível fica com bordas de ≈ 18 mm nos quatro lados (decisão de 2026-12-08; antes eram 207 mm, com ≈ 35 mm em cima e embaixo). Para caber nessa altura:
+
+- a placa 02 subiu para y 6,5–166,5;
+- os bornes vieram para a frente da chapa V-0 (z = 38 mm);
+- os M8 e a placa 03 desceram para y 101–155;
+- as 2 colunas de fechamento da esquerda passaram para os furos da placa 02 (ver **Fechamento**).
 
 **Sugestão de fatiamento:**
 
@@ -62,43 +67,50 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
 
 ```text
         L1  L2  L3  N  PE                ventilação
-   ┌────○───○───○───○──○─────────────┬───────────────┐
-   │ ┌───────────────────────────────────────────┐   │
- I1○ │            tela 10,1" (janela de           │  ◻ USB-C
- I2○ │            217,6 × 136,4 mm)               │  ○ 12 V
- I3○ │                                            │  ○ liga/desliga
- IN○ └───────────────────────────────────────────┘   │
-   │                                                   │
-   └───────────────────────────────────────────────────┘
+   ┌────○───○───○───○──○──────────────────────────┐
+   │┌────────────────────────────────────────────┐│
+   ││         tela 10,1" (janela de              ││
+   ││         217,6 × 136,4 mm)                  ││○ 12 V
+   ││                                            ││◻ USB-C
+ I1○│                                            ││
+ I2○│                                            ││
+ I3○│                                            ││○ liga/desliga
+ IN○└────────────────────────────────────────────┘│
+   └──────────────────────────────────────────────┘
 ```
 
 - **Tela:** Raspberry Pi Touch Display 2 de 10,1". Contorno de 248,1 × 166,9 mm e 15,55 mm de espessura, conforme o product brief da Raspberry ("Physical specification").
-  - O vidro apoia por dentro da frente, centrado na caixa nos dois sentidos, entre um batente embaixo e outro em cima. A área visível fica com bordas de ≈ 35 mm em cima e embaixo e ≈ 18 mm dos lados (decisão de 2026-12-08).
+  - O vidro apoia por dentro da frente, centrado na caixa, com ≈ 0,5 mm de folga para as 4 paredes, que o seguram; não há batentes. Os cantos de dentro têm raio de 1 mm para os cantos do vidro caberem. A área visível fica com bordas de ≈ 18 mm nos quatro lados (decisão de 2026-12-08).
   - Ele é preso com fita VHB na borda preta (≈ 15 mm em volta da área visível).
 - **Raspberry Pi 5:** nas costas da tela, na furação própria (M2,5, 49 × 58 mm).
-- **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 35–195 mm). Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa, com insertos M3.
+- **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 6,5–166,5 mm), centrada na altura. Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa: as 2 da direita com insertos M3; as 2 da esquerda têm furo passante, porque os parafusos delas também fecham a caixa (ver **Fechamento**).
 - **Placa 01 (alimentação, 120 × 90 mm):** girada 180°, em cima à direita (x 129–249, y 14–104 mm). O USB-C (J1) e o jack (J2) ficam junto da lateral direita, e o XT30 para dentro.
 - **Bateria 1S2P (2 × 18650):** decisão de 2026-12-06, ver [AUTONOMIA.md](../01_alimentação/AUTONOMIA.md).
   - Fica num berço da tampa, embaixo da placa 01: vão de 80 × 44 mm, parede de 8 mm, 1,5 mm de folga para as colunas da placa 01.
   - O pack (suporte de 2 vias ou células soldadas, ≤ 20 mm de espessura) apoia em 3 trilhos de 2,5 mm. Duas abraçadeiras passam por baixo dele, entre os trilhos, e saem pelos vãos de 6 mm das paredes.
   - Os rasgos de ventilação da tampa começam abaixo do berço.
-- **Face de cima:** 5 furos de 12,2 mm para os bornes Hirschmann SEB 2610 (L1, L2, L3, N, PE), com passo de 19 mm. A parede tem um reforço de 4 mm em volta de cada furo, e o borne aceita painel de até 6 mm.
-- **Lateral esquerda:** 4 furos em "D" para os M8 Phoenix 1694376 (Ø 12,2 mm com chato a 10 mm, conforme o datasheet), na frente dos JST: I1, I2, I3 e IN. A parede fica com 3,5 mm nesse ponto, abaixo do máximo de 4,0 mm do conector. O conector entra por dentro, e a porca chata aperta por fora.
+- **Face de cima:** 5 furos de 12,2 mm para os bornes Hirschmann SEB 2610 (L1, L2, L3, N, PE), com passo de 19 mm. A parede tem um reforço de 4 mm em volta de cada furo, e o borne aceita painel de até 6 mm. Os bornes ficam a z = 38 mm, na frente da chapa V-0 (z = 52), porque a placa 02 vai até 4 mm da parede de cima.
+- **Lateral esquerda:** 4 furos em "D" para os M8 Phoenix 1694376 (Ø 12,2 mm com chato a 10 mm, conforme o datasheet), na frente dos JST: I1, I2, I3 e IN, em y = 101, 119, 137 e 155 mm. A parede fica com 3,5 mm nesse ponto, abaixo do máximo de 4,0 mm do conector. O conector entra por dentro, e a porca chata aperta por fora.
 - **Lateral direita:**
   - recorte de 10 × 4 mm para o USB-C;
   - furo de 9 mm para o jack de 12 V;
   - furo de 12,2 mm para um botão de painel, ligado por fio ao QON.
-- **Faixa de baixo da frente:** lisa, sem furos. A [placa 04](../04_audio/LEIAME.md) (áudio), o alto-falante, a grade dele e o furo do microfone saíram em 2026-12-08, e a caixa baixou de 210 para 207 mm.
+- **Frente:** só a janela da tela, sem furos. A [placa 04](../04_audio/LEIAME.md) (áudio), o alto-falante, a grade dele e o furo do microfone saíram em 2026-12-08.
 - **Ventilação:** só na metade direita (em cima, embaixo e na tampa), sobre o Pi, a placa 01 e a bateria. Não há rasgos do lado da rede.
 - **Fechamento:** 6 parafusos M3 escareados pela tampa, em insertos térmicos nas colunas da bacia. A tampa tem um degrau que encaixa por dentro das paredes.
-  - Com a tela centrada, todas as colunas ficam acima ou abaixo dela e descem até a frente. Uma coluna que caísse atrás da tela começaria em `z_fecho`, com mão-francesa de 45° para imprimir sem suporte.
+  - 4 colunas vão até a tampa: em cima no x 185 e no canto da direita, embaixo no x 130 e no canto da direita.
+  - A placa 02 ocupa a altura toda do lado esquerdo. Por isso as 2 colunas desse lado ficam nos furos da esquerda da placa, e o parafuso passa pela tampa, pela coluna da tampa e pela placa 02 até o inserto da coluna da bacia.
+    - **Em cima (lado da rede):** a coluna para na chapa V-0, que fica presa entre ela e um espaçador liso de 19,4 mm. O parafuso (M3 × 40) e o espaçador são de **náilon**, porque o furo fica do lado da rede da placa e a cabeça do parafuso fica na tampa, por fora.
+    - **Embaixo (lado do sistema):** o furo fica no recorte da chapa V-0, então a coluna vai até a placa 02. O parafuso é de aço, M3 × 20. A coluna começa atrás dos M8 (z ≥ 51).
+  - As colunas ficam atrás da tela e começam em `z_fecho` ou mais atrás, com mão-francesa de 45° para imprimir sem suporte. O furo do inserto tem 4 mm a mais para a ponta do parafuso.
 
 **Conferência de montagem:** as caixas envolventes da tela, do Pi, das placas, da chapa V-0 e da bateria foram cruzadas com as colunas, a nervura, os berços e o degrau, sem choque. As folgas para as paredes são:
 
-- tela: 0,45 mm;
-- placa 02: 1,5 mm;
+- tela: 0,45 mm dos lados e 0,55 mm em cima e embaixo;
+- placa 02: 1,5 mm do lado e 4 mm em cima e embaixo;
 - placa 01: 2,5 mm;
-- placa 02 até a coluna de fechamento de baixo à esquerda: 2 mm (e 1,6 mm entre essa coluna e a coluna da tampa que segura o canto da placa).
+- placa 02 até a coluna de fechamento de baixo no x 130: 2 mm;
+- corpo do M8 de baixo até a mão-francesa da coluna de baixo à esquerda: ≈ 1 mm.
 
 O volume do Pi com o cooler (22 mm) e a altura dos componentes (20 mm na placa 02, 15 mm na placa 01) são estimativas **[conferir]**.
 
@@ -114,8 +126,8 @@ O PLA comum é **HB** (UL 94) e amolece por volta de 55–60 °C. A IEC 61010-1 
 
 Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada. Para CAT III 300 V, isso dá de 5,5 a 6,5 mm nas fontes secundárias ([REV_B.md](../02_medição/REV_B.md#isolação-o-que-a-cat-iii-600-v-pede-2026-12-06)). Use 6,5 mm, o valor maior, até conferir no texto da norma. Hoje:
 
-- **Coluna de canto mais próxima até o corpo do borne L1:** cerca de 13 mm.
-- **Placa 03 (M8, lado do sistema) até o cobre da rede na placa 02:** pelo menos 7,4 mm na altura, fora a distância em profundidade.
+- **Parafuso de aço mais próximo dos bornes:** o de cima no x 185, a ≈ 75 mm do borne PE. O parafuso de cima à esquerda, que passa pelo furo da placa 02 do lado da rede, é de náilon, e o inserto de latão dele fica por dentro.
+- **Placa 03 (M8, lado do sistema) até o cobre da rede na placa 02:** pelo menos 7,9 mm na altura, fora a distância em profundidade.
 
 ## Pendências
 
@@ -127,3 +139,5 @@ Entre a parte da rede e um metal acessível, a isolação tem de ser reforçada.
 - [ ] Imprimir a faixa de teste (abaixo) e passar as medidas que deram certo para o `caixa.scad`.
 - [x] Chicotes (pinagem, cores, cortes e fio PTFE de 600 V): [chicotes.md](chicotes.md). Falta decidir como ligar os fios aos pinos do M8 (ver chicotes.md).
 - [ ] Material de campo (V-0) e confirmação das distâncias na IEC 61010-1.
+- [ ] Comprar o parafuso M3 × 40 escareado e o espaçador liso de 19,4 mm, os dois de náilon, para o fechamento de cima à esquerda.
+- [ ] Conferir na montagem se os fios dos bornes passam na fresta de 4 mm entre a placa 02 (com a chapa V-0) e a parede de cima.
