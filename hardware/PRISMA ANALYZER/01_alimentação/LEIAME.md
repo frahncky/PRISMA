@@ -1,8 +1,8 @@
-# PRISMA ANALYZER · 01 Alimentação (rev A)
+# PRISMA ANALYZER · 01 Alimentação (rev B)
 
 Placa de alimentação do medidor portátil: carrega uma bateria 1S Li-ion e gera **+5V_HMI** (Raspberry + tela), **+5V_AUX** (ESP32-S3, circuito de medição, sensores) e **+3V3**.
 
-Arquivos: [01_alimentação.kicad_sch](01_alimentação.kicad_sch) (esquema, ERC sem erros nem avisos) e [01_alimentação.pdf](01_alimentação.pdf) (cópia para leitura). PCB em [01_alimentação.kicad_pcb](01_alimentação.kicad_pcb): rascunho roteado, DRC sem erros (ver "PCB" no fim).
+Arquivos: [01_alimentação.kicad_sch](01_alimentação.kicad_sch) (esquema, ERC sem erros nem avisos), [01_alimentação.pdf](01_alimentação.pdf) (cópia para leitura) e [01_alimentação.kicad_pcb](01_alimentação.kicad_pcb) (DRC sem erros; ver "PCB" no fim). Não edite no KiCad: o esquema sai de [ferramentas/esquema_01.py](../ferramentas/esquema_01.py) e a placa de [ferramentas/placa_01.py](../ferramentas/placa_01.py), e os dois são gerados e instalados aqui por `python gerar_pcb.py 01 --instalar`. A rev A (sem o RTC) está no histórico do Git, na tag `placas-rev-a`.
 
 ## Arquitetura
 
@@ -57,20 +57,15 @@ D+/D− ficam abertos. A detecção BC1.2 cai em "adaptador desconhecido" (3 A),
 
 ## Rev B: RTC com bateria
 
-![placa 01 rev B em 3D](revB_3d.png)
+![placa 01 rev B em 3D](3d.png)
 
 <sub>Render do KiCad (`ferramentas/vitrine.py`). Na caixa: [como vai ficar](../caixa/LEIAME.md#como-vai-ficar).</sub>
 
-**Estado:** esquema proposto, 2026-12-06. ERC sem erros nem avisos (`kicad-cli`). O esquema do projeto (rev A) **não** foi tocado. A rev B é gerada por [ferramentas/esquema_01b.py](../ferramentas/esquema_01b.py): os blocos 1 a 7 são os da rev A, e o bloco 8 é o RTC.
-
-```powershell
-cd "hardware/PRISMA ANALYZER/ferramentas"
-python esquema_01b.py "saida/01_alimentação_revB/01_alimentação.kicad_sch"
-```
+**Estado:** esquema de 2026-12-06. ERC sem erros nem avisos (`kicad-cli`). No [ferramentas/esquema_01.py](../ferramentas/esquema_01.py), os blocos 1 a 7 vêm da rev A, e o bloco 8 é o RTC.
 
 O firmware 0.11 já lê e acerta o RTC (`ANALYZER_RTC=1`).
 
-**PCB da rev B** (2026-12-06, refeita em 2026-12-09): `python gerar_pcb.py 01b` gera esquema e placa em `ferramentas/saida/01_alimentação_revB/`. DRC sem erros, tudo conectado, paridade com o esquema; sobram 4 avisos de contorno de J2/J3 na borda. O Freerouting faz 20 passadas nesta placa (com 12, às vezes deixava o INT, do lado direito do U1, sem rota); o resultado varia de uma rodada para outra, então confira a linha "sem conexão" do DRC final. A rev A do projeto não muda: `--instalar` é recusado para a `01b`.
+**PCB da rev B** (2026-12-06, refeita em 2026-12-09): `python gerar_pcb.py 01` gera esquema e placa em `ferramentas/saida/01_alimentação/`; com `--instalar`, copia o esquema, o PDF e a PCB para esta pasta. DRC sem erros, tudo conectado, paridade com o esquema; sobram 4 avisos de contorno de J2/J3 na borda. O Freerouting faz 20 passadas nesta placa (com 12, às vezes deixava o INT, do lado direito do U1, sem rota); o resultado varia de uma rodada para outra, então confira a linha "sem conexão" do DRC final.
 
 | Peça | Posição (mm, canto superior esquerdo) | Por quê |
 |---|---|---|
@@ -93,15 +88,15 @@ Para revisar à mão no KiCad antes de fabricar:
 - [ ] Escolher a célula 18650 e o módulo BMS 1S; definir o conector do NTC no pack. Proposta em [AUTONOMIA.md](AUTONOMIA.md): 1S2P de ~3,5 Ah (~2,3 h de uso típico), **decidido em 2026-12-06**. Falta escolher a célula (LG MJ1 ou Samsung 35E) e o BMS.
 - [ ] Revisar a compensação dos boosts com a carga real (transiente do Raspberry).
 - [ ] Confirmar a pinagem do footprint do jack e do USB-C escolhidos.
-- [x] Rev B: DS3231SN e CR2032 no esquema proposto (`esquema_01b.py`).
-- [x] Rev B: U5, C43, C44 e BT1 posicionados e roteados (`gerar_pcb.py 01b`, DRC limpo).
+- [x] Rev B: DS3231SN e CR2032 no esquema (bloco 8 do `esquema_01.py`).
+- [x] Rev B: U5, C43, C44 e BT1 posicionados e roteados (`gerar_pcb.py 01`, DRC limpo).
 - [x] Rev B: nenhuma trilha de sinal sob a pilha (áreas proibidas em `placa_01.py`).
-- [ ] Rev B: projeto da rev B no KiCad. A pilha não vai mais na borda da placa: com a caixa impressa, a 18650 fica num suporte abaixo da placa 01 ([caixa](../caixa/LEIAME.md)).
+- [x] Rev B: projeto da rev B no KiCad (instalado nesta pasta em 2026-12-09). A pilha não vai mais na borda da placa: com a caixa impressa, a 18650 fica num suporte abaixo da placa 01 ([caixa](../caixa/LEIAME.md)).
 - [ ] Layout: laços de comutação curtos (VBUS/PMID/SYS caps no U1; VIN/VOUT caps nos U2/U3), plano de GND contínuo, trilhas de 5 A no SYS/BAT/+5V_HMI.
 
-## PCB (rev A, rascunho revisado)
+## PCB
 
-120 × 90 mm, 4 camadas, 4 furos M3 nos cantos. Montada a partir da netlist do esquema, roteada com o Freerouting e depois revisada para potência. DRC (kicad-cli): **0 erros, 0 conexões faltando, placa igual ao esquema**. A placa instalada no projeto ainda tem 89 avisos de serigrafia, todos estéticos. Gerada de novo (`gerar_pcb.py 01`, com `serigrafia.py`), ela sai com 24 avisos: 20 de cobre isolado e 4 de contorno de J2/J3 na borda. `--instalar` troca a placa do projeto por essa e apaga qualquer edição feita à mão.
+120 × 90 mm, 4 camadas, 4 furos M3 nos cantos. Montada a partir da netlist do esquema, roteada com o Freerouting e depois revisada para potência. DRC (kicad-cli): **0 erros, 0 conexões faltando, placa igual ao esquema**; sobram 4 avisos de contorno de J2/J3 na borda, de propósito. `gerar_pcb.py 01 --instalar` troca a placa desta pasta e apaga qualquer edição feita à mão.
 
 | Camada | Uso |
 |---|---|
@@ -137,4 +132,4 @@ Para revisar à mão no KiCad antes de fabricar:
 - [ ] **Pedido:** 1 oz também nas camadas internas (`fabricacao/pedido.txt`).
 - [ ] **Pads térmicos.** Vias de GND sob o TPS61089 e o BQ25798 (o footprint do TPS61089 já traz vias).
 - [ ] **Conectores.** A orientação está definida na caixa impressa: placa girada 180°, USB-C e jack na lateral direita, XT30 para dentro. Falta medir a altura do centro do USB-C e do jack na peça (`usb_z` e `jack_z` no `caixa.scad`).
-- [x] **Serigrafia.** `serigrafia.py` (etapa 6 do `gerar_pcb.py`) põe cada referência ao lado da peça, sem cobrir pad nem outra serigrafia. Na rev B, 5 sem lugar livre ficam só na F.Fab (C11, C21, C40, R16, R19). Sobram 4 avisos de contorno de J2/J3 na borda, que é de propósito. Falta só conferir a leitura no KiCad.
+- [x] **Serigrafia.** `serigrafia.py` (etapa 6 do `gerar_pcb.py`) põe cada referência ao lado da peça, sem cobrir pad nem outra serigrafia. 7 sem lugar livre ficam só na F.Fab (C11, C17, C30, C40, R4, R14, R20; a lista muda com a rota do Freerouting). Sobram 4 avisos de contorno de J2/J3 na borda, que é de propósito. Falta só conferir a leitura no KiCad.

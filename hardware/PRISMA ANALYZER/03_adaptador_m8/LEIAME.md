@@ -22,11 +22,11 @@
 Esquema, footprint do M8 e placa saem de scripts, como as outras placas:
 
 ```sh
-python gerar_pcb.py 03     # esquema_03.py -> placa_03.py -> Freerouting -> DRC (em ferramentas/saida/03_adaptador_m8/)
+python gerar_pcb.py 03 --instalar   # esquema_03.py -> placa_03.py -> Freerouting -> DRC; com DRC limpo, copia para esta pasta
 python fabricar.py 03      # Gerber, furação, BOM, posição e PDF de montagem
 ```
 
-O `esquema_03.py` grava, junto do esquema, a biblioteca `PRISMA.pretty` com o footprint do M8 e a `fp-lib-table` que aponta para ela.
+Nesta pasta ficam o [esquema](03_adaptador_m8.kicad_sch), o [PDF](03_adaptador_m8.pdf) e a [PCB](03_adaptador_m8.kicad_pcb), instalados pelo comando acima; não edite no KiCad. O `esquema_03.py` grava, junto do esquema, a biblioteca `PRISMA.pretty` com o footprint do M8 e a `fp-lib-table` que aponta para ela, e as duas vêm para cá junto.
 
 Estado em 2026-12-06:
 - ERC: 0 violações.

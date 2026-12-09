@@ -1,6 +1,6 @@
 #pragma once
 // Autoteste contínuo da placa 02 rev B (canais 4–7 de cada ADS131M08), a partir dos
-// blocos de diagnóstico da aquisição (acq::DiagBlock). Ver REV_B.md, "Autoteste contínuo".
+// blocos de diagnóstico da aquisição (acq::DiagBlock). Ver 02_medição/LEIAME.md, "Autoteste contínuo".
 //
 //   canal 4  REF: ADR4525 (2,5 V) ÷ 3 = 0,833 V  → deriva da referência interna e do ganho
 //   canal 5  NTC 10 kΩ (B 3435) para o terra, 47 kΩ a partir do mesmo ADR4525 → °C

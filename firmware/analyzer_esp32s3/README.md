@@ -151,7 +151,7 @@ A calibração gravada passou à versão 3 (`cal::kVersion`). Uma v2 gravada pel
 - **Número de série (firmware 0.13):** `pq_info` traz `serial`, o MAC de fábrica do ESP32-S3 (eFuse). O app nomeia o relatório de calibração por ele.
 - **Faixa (firmware 0.12):** com a corrente pelo sensor, um `i_max` da EEPROM acima do fundo de escala do canal (±1,2 V / PGA no ADC, em A rms) sai em `sensor_overrange`. É só um aviso: o canal mede normalmente, mas satura antes do `i_max`. Um TC de "1 V rms" com ganho 1 é o caso típico.
 - **Temperatura:** com `div_tc` e as duas temperaturas (a da gravação e a de agora, pelo NTC do lado da tensão), a escala das tensões é multiplicada por `1 + div_tc·10⁻⁶·(T − t_cal)`. Hoje não há leitura de NTC (vem com o quadro de 10 palavras da rev B), então nada é corrigido.
-- **Referência:** `r_cal` é gravado e não é aplicado, como manda o REV_B.md: primeiro registrar, depois corrigir.
+- **Referência:** `r_cal` é gravado e não é aplicado, como manda o LEIAME da placa 02: primeiro registrar, depois corrigir.
 - **Correção por corrente** (firmware 0.8): num canal pelo sensor, os pontos do certificado na EEPROM (erro de razão e atraso em % de In) viram a curva de nível do núcleo (`sensor::linearity` → `pq::Config::lin`). A cada janela, o RMS do canal escolhe o ganho `1/(1+erro)` e o atraso a mais, interpolados entre os pontos (constantes fora deles), e eles valem para a janela toda: RMS, harmônicas, fasores, P, Q e energia. O `pq_config` diz quantos pontos cada canal usa (`lin_points`).
   - O RMS que escolhe o ponto é o medido antes da correção. Com erros de ~1 %, isso muda o ganho em menos de 1 ppm.
   - As amostras do osciloscópio (`onSamples`) não levam essa correção.

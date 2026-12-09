@@ -1,10 +1,10 @@
 """Importa a rota do Freerouting (SES), enche GND nas camadas externas e salva.
 
-    python.exe rota.py <pcb> <ses> 01|02|02b
+    python.exe rota.py <pcb> <ses> 01|02|03|04
 
-Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02 (rev A e B): GND_ISO à esquerda e
+Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02: GND_ISO à esquerda e
 GND à direita da barreira, sem cruzá-la. A faixa da barreira vem da área de regra
-"barreira de isolação" que placa_02.py / placa_02b.py desenham.
+"barreira de isolação" que placa_02.py desenha.
 """
 import sys
 import pcbnew

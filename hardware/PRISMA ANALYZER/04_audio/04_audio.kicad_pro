@@ -518,25 +518,6 @@
       },
       {
         "bus_width": 12,
-        "clearance": 1.5,
-        "diff_pair_gap": 0.25,
-        "diff_pair_via_gap": 0.25,
-        "diff_pair_width": 0.2,
-        "line_style": 0,
-        "microvia_diameter": 0.3,
-        "microvia_drill": 0.1,
-        "name": "HV",
-        "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 0,
-        "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.3,
-        "tuning_profile": "",
-        "via_diameter": 0.6,
-        "via_drill": 0.3,
-        "wire_width": 6
-      },
-      {
-        "bus_width": 12,
         "clearance": 0.15,
         "diff_pair_gap": 0.25,
         "diff_pair_via_gap": 0.25,
@@ -546,7 +527,7 @@
         "microvia_drill": 0.1,
         "name": "Power",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 1,
+        "priority": 0,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.3,
         "tuning_profile": "",
@@ -562,124 +543,20 @@
     "netclass_assignments": {},
     "netclass_patterns": [
       {
-        "netclass": "HV",
-        "pattern": "/L1_IN"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L1_H1"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L1_H2"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L1_H3"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L1_H4"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L1_H5"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L2_IN"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L2_H1"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L2_H2"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L2_H3"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L2_H4"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L2_H5"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L3_IN"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L3_H1"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L3_H2"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L3_H3"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L3_H4"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/L3_H5"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/PE_IN"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/PE_H1"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/PE_H2"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/PE_H3"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/PE_H4"
-      },
-      {
-        "netclass": "HV",
-        "pattern": "/PE_H5"
+        "netclass": "Power",
+        "pattern": "/+5V"
       },
       {
         "netclass": "Power",
-        "pattern": "/+3V3"
+        "pattern": "/SPK_P"
       },
       {
         "netclass": "Power",
-        "pattern": "/VISO"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/AVDD_ISO"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/AVDD_I"
+        "pattern": "/SPK_N"
       },
       {
         "netclass": "Power",
         "pattern": "GND"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/GND_ISO"
       }
     ]
   },
@@ -819,8 +696,8 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "02_medição.kicad_sch",
-        "name": "02_medição",
+        "filename": "04_audio.kicad_sch",
+        "name": "04_audio",
         "uuid": "00000000-0000-0000-0000-000000000000"
       }
     ],

@@ -48,7 +48,7 @@ def test_segue_os_modulos_locais_importados():
     gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "placa_01.py"))
     nomes = {os.path.basename(c) for c in gerar_pcb.FONTES}
     assert {"placa_01.py", "cobre_fixo_01.py", "kicad_env.py"} <= nomes
-    assert "placa_02b.py" not in nomes
+    assert "placa_02.py" not in nomes
 
 
 def test_caminho_relativo_a_pasta_do_analyzer(tmp_path):

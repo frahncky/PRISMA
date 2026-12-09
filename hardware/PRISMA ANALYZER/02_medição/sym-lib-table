@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "PRISMA")(type "KiCad")(uri "${KIPRJMOD}/PRISMA.kicad_sym")(options "")(descr "Símbolos do PRISMA ANALYZER (gerados)"))
+)

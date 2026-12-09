@@ -1,6 +1,6 @@
 # PRISMA ANALYZER — bancada da placa 02 rev B
 
-**Estado:** roteiro pronto, 2026-12-05. A placa rev B ainda não foi fabricada ([REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md): só o esquema). O firmware 0.10 (`ANALYZER_REV_B=1`) e os critérios automáticos foram testados no PC contra ADCs, barramento 1-Wire e sinais simulados. Este roteiro é o que falta: a primeira placa de verdade.
+**Estado:** roteiro pronto, 2026-12-05. A placa rev B ainda não foi fabricada ([LEIAME da placa 02](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md): só o esquema). O firmware 0.10 (`ANALYZER_REV_B=1`) e os critérios automáticos foram testados no PC contra ADCs, barramento 1-Wire e sinais simulados. Este roteiro é o que falta: a primeira placa de verdade.
 
 As etapas vão da mais segura para a mais arriscada. Não pule etapas: cada uma protege a seguinte.
 
@@ -93,7 +93,7 @@ Se algo falhar:
 
 ## Etapa 7 — tensões
 
-Só depois da revisão de isolação da placa 02 (LEIAME e REV_B.md, "Barreira de isolação"). Use o transformador isolador e a fonte limitada. Depois disso, siga a calibração ([calibracao.md](calibracao.md)): o `save` grava `t_cal` e `r_cal` do autoteste.
+Só depois da revisão de isolação da placa 02 (LEIAME, "Barreira de isolação"). Use o transformador isolador e a fonte limitada. Depois disso, siga a calibração ([calibracao.md](calibracao.md)): o `save` grava `t_cal` e `r_cal` do autoteste.
 
 ## Etapa 8 — temperatura
 
@@ -104,4 +104,4 @@ Só depois da revisão de isolação da placa 02 (LEIAME e REV_B.md, "Barreira d
 
 ## Registro
 
-Por placa (número de série): o `.log` da etapa 3, as medidas das etapas 1 e 4, o resultado das etapas 5 a 8 e quem fez. Os itens **[conferir]** confirmados vão para o REV_B.md e para as constantes do código, com a data.
+Por placa (número de série): o `.log` da etapa 3, as medidas das etapas 1 e 4, o resultado das etapas 5 a 8 e quem fez. Os itens **[conferir]** confirmados vão para o LEIAME da placa 02 e para as constantes do código, com a data.

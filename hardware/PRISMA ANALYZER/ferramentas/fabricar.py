@@ -1,8 +1,8 @@
 """Arquivos de fabricação de uma placa já gerada por gerar_pcb.py.
 
-    python fabricar.py 01|01b|02|02b|03|04
+    python fabricar.py 01|02|03|04
 
-Lê a PCB de ferramentas/saida/<placa>/ e grava em ferramentas/saida/<placa>/fabricacao/:
+Lê a PCB de ferramentas/saida/<nome>/ e grava em ferramentas/saida/<nome>/fabricacao/:
   - <nome>_gerber.zip: Gerber (cobre, máscara, pasta, serigrafia, contorno) e furação Excellon
     em mm, PTH e NPTH separados. Placas 01 e 02: 4 camadas de cobre; 03 e 04: 2 camadas
     (a 03 sem pasta, a 04 com pasta só na face F);
@@ -22,7 +22,7 @@ import json, os, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from gerar_pcb import PROJETOS, REVISOES, fontes_mudadas, run  # noqa: E402
+from gerar_pcb import PROJETOS, fontes_mudadas, run  # noqa: E402
 from kicad_env import CLI  # noqa: E402
 
 CAMADAS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts")
@@ -44,7 +44,7 @@ def main():
         sys.exit(__doc__)
     placa = sys.argv[1]
     nome = PROJETOS[placa]
-    work = os.path.join(HERE, "saida", REVISOES[placa][1] if placa in REVISOES else nome)
+    work = os.path.join(HERE, "saida", nome)
     pcb, sch = (os.path.join(work, f"{nome}.{ext}") for ext in ("kicad_pcb", "kicad_sch"))
     rel = os.path.join(work, "drc_final.json")
     if not os.path.exists(pcb) or not os.path.exists(rel):
@@ -73,12 +73,11 @@ def main():
     run([CLI, "pcb", "export", "gerbers", "-o", gerb, "-l", {"03": CAMADAS_2, "04": CAMADAS_04}.get(placa, CAMADAS), "--subtract-soldermask", pcb])
     run([CLI, "pcb", "export", "drill", "-o", gerb, "--format", "excellon", "-u", "mm",
          "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2", pcb])
-    base = placa[:2]
-    if base in PEDIDO:
+    if placa in PEDIDO:
         with open(os.path.join(gerb, "pedido.txt"), "w", encoding="utf-8") as f:
-            f.write(PEDIDO[base])
+            f.write(PEDIDO[placa])
         with open(os.path.join(out, "pedido.txt"), "w", encoding="utf-8") as f:
-            f.write(PEDIDO[base])
+            f.write(PEDIDO[placa])
     arquivos = sorted(os.listdir(gerb))
     zipado = os.path.join(out, f"{nome}_gerber.zip")
     with zipfile.ZipFile(zipado, "w", zipfile.ZIP_DEFLATED) as z:

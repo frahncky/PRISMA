@@ -2,7 +2,7 @@
 
 Cada símbolo é copiado da biblioteca do KiCad (achatado quando deriva de outro) e cada
 pino ganha um toco de fio com um rótulo de rede, um símbolo de GND ou um "não conectado".
-Usado por esquema_01.py e esquema_02.py:
+Usado pelos esquema_0X.py:
 
     import sch_lib as s
     s.start("01_alimentação", "<uuid da folha>")
