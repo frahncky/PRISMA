@@ -84,10 +84,12 @@ PCB gerada de novo (`gerar_pcb.py 01b`, com 20 passadas do Freerouting) e arquiv
 | 10 BAT | C18/C19 junto dos pinos 22/23; faixa larga até o F2, girado (pad de BAT para baixo). R8 junto do J3 | C18 a 4,4 mm dos pinos (era 5,6 mm); 1,6 mm junto dos pinos e 3,5 mm na faixa |
 | 11 Espessura do cobre | `fabricar.py` grava `pedido.txt` (também dentro do zip): 4 camadas, **1 oz nas faces e nas internas** | — |
 | VIN_DC / VIN_DC_J (médio) | zonas de F1 ao Q1 e ao D2 (girado), e de J2 ao F1 | **3,7 mm** e **3,3 mm** (era 1,0 mm) |
+| VCC dos TPS61089 (médio) | C21/C32 girados e colados no pino 2, com o GND por via ao plano In1. O FSW sobe direto até o R14/R19 (subidos 0,3 mm) e o FB sai por baixo do capacitor. Ligações travadas em `cobre_fixo_01.py` | **1,4 mm** do pino ao capacitor, centro a centro (era 4,4 mm) |
+| Capacitores do TLV75733 (médio) | C41 (entrada) à esquerda do U4 e C42 (saída) à direita, em pé, alinhados com os pinos 1/2 e 5. GND de cada um por via ao plano | **1,8–1,9 mm** (era 4,8–6,4 mm) |
 
 Os nós SW_H/SW_A dos boosts também ganharam zona fixa (1,1 mm no ponto mais estreito, 6 mm de caminho).
 
-**O que ainda limita:** o VBUS (0,68 mm por 3 mm) e o canal do SW1 (0,9 mm por 2 mm) ficam entre os pinos do U1 e os sinais que saem deles (STAT, BTST1, REGN). São curtos e ligados a cobre largo dos dois lados. Os próprios pinos de 0,2 mm do encapsulamento limitam mais que isso. O C18 ficou a 4,4 mm, e não colado nos pinos: o lado direito do U1 tem seis sinais saindo por baixo da faixa de BAT. Os itens médios de VCC dos TPS61089 e dos capacitores do TLV75733 ficaram como estavam. As imagens 3D (`vitrine.py`) são da placa anterior.
+**O que ainda limita:** o VBUS (0,68 mm por 3 mm) e o canal do SW1 (0,9 mm por 2 mm) ficam entre os pinos do U1 e os sinais que saem deles (STAT, BTST1, REGN). São curtos e ligados a cobre largo dos dois lados. Os próprios pinos de 0,2 mm do encapsulamento limitam mais que isso. O C18 ficou a 4,4 mm, e não colado nos pinos: o lado direito do U1 tem seis sinais saindo por baixo da faixa de BAT. As imagens 3D (`vitrine.py`) são da placa anterior.
 
 ## Placa 02: medição rev B
 
