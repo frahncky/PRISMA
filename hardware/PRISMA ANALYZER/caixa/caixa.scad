@@ -12,19 +12,20 @@ peca = "montagem";
 
 // --- caixa ---
 W = 254;          // largura (mesa de 256)
-H = 207;          // altura: coluna de fechamento de baixo à esquerda (Ø 8 em y = H - 6) logo abaixo da placa 02 (y 195)
+H = 173;          // altura: tela de 166,9 com a mesma folga dos lados (≈ 0,5 mm), bordas de ≈ 18 mm nos quatro lados
 D = 85;           // profundidade total
 t = 2.5;          // parede
 tf = 2.5;         // espessura da frente
 tl = 2.5;         // espessura da tampa
 r_ext = 6;        // raio dos cantos de fora
+r_int = 1;        // raio dos cantos de dentro: o vidro da tela chega quase nas 4 paredes
 Dt = D - tl;      // profundidade da bacia
 
 // --- tela: Raspberry Pi Touch Display 2, 10,1" (product brief, "Physical specification") ---
 tela_w = 248.1;  tela_h = 166.9;  tela_d = 15.55;      // contorno e espessura total
 vis_w = 217.6;   vis_h = 136.4;                         // área visível (centrada)
-tela_x = (W - tela_w) / 2;  tela_y = (H - tela_h) / 2;  // canto de cima à esquerda do vidro: centrada na caixa
-                                                         // (bordas da área visível ≈ 35 mm em cima e embaixo, 18 dos lados)
+tela_x = (W - tela_w) / 2;  tela_y = (H - tela_h) / 2;  // canto de cima à esquerda do vidro: centrada na caixa,
+                                                         // com ≈ 0,5 mm de folga para as 4 paredes
 z_tela = tf + tela_d;                                    // costas da tela
 
 // --- inserts térmicos M3 (PLA) ---
@@ -34,8 +35,9 @@ ins_d = 4.2;  ins_h = 6;  boss_d = 8;  parafuso_d = 3.4;
 placa_hs = 8;                                  // altura das colunas na tampa
 z_placa = Dt - placa_hs;                       // face de trás da placa encosta na coluna
 // placa 02 rev B (160 × 120) girada 90° no sentido horário: lado dos bornes para cima, JST dos M8 à esquerda
-p02 = [4, 35, 120, 160];                       // x, y, largura, altura na vista de frente
-p02_furos = [[7.5, 38.5], [120.5, 38.5], [7.5, 191.5], [120.5, 191.5]];
+p02 = [4, 6.5, 120, 160];                      // x, y, largura, altura na vista de frente (centrada na altura)
+p02_furos = [[7.5, 10], [120.5, 10], [7.5, 163], [120.5, 163]];
+p02_fecho = [p02_furos[0], p02_furos[2]];      // os 2 furos da esquerda também fecham a caixa (ver fecho)
 // placa 01 (120 × 90) girada 180°: USB-C e jack para a direita, XT30 para dentro
 p01 = [129, 14, 120, 90];
 p01_furos = [[132.5, 17.5], [245.5, 17.5], [132.5, 100.5], [245.5, 100.5]];
@@ -44,10 +46,11 @@ p01_furos = [[132.5, 17.5], [245.5, 17.5], [132.5, 100.5], [245.5, 100.5]];
 // --- painel ---
 borne_d = 12.2;                                // Hirschmann SEB 2610 F4,8: furo de 12,2 mm
 bornes_x = [26, 45, 64, 83, 102];              // L1, L2, L3, N, PE (face de cima, metade esquerda)
-z_bornes = 50;
+z_bornes = 38;                                 // na frente da chapa V-0 (z 52), que vai quase até a parede de cima
 m8_d = 12.2;  m8_chato = 10;                   // Phoenix 1694376: furo Ø 12,2 em "D", chato a 10 mm (datasheet)
 m8_passo = 18;                                 // = PASSO no placa_03.py (16 mm não dá: as porcas de M12 encostam)
-m8_y = [for (i = [0 : 3]) 129 + i * m8_passo];  // I1, I2, I3, IN (lateral esquerda), soldados na placa 03
+m8_y = [for (i = [0 : 3]) 101 + i * m8_passo];  // I1, I2, I3, IN (lateral esquerda), soldados na placa 03; a placa 03
+                                               // começa em y 93, 7,9 mm abaixo do fim do cobre da rede (y 85,1)
 z_m8 = 40;
 reforco = 1.5;                                 // bornes: parede local de 4 mm (painel até 6 mm)
 reforco_m8 = 1.0;                              // M8: parede de 3,5 mm (painel até 4,0 mm no datasheet)
@@ -64,10 +67,20 @@ bat_trilho = 2.5;                              // folga embaixo para a abraçade
 berco_h = 8;  berco_t = 2;                     // parede do berço
 bat_abr = [20, 60];                            // abraçadeiras (x a partir de bat[0]), vãos de 6 mm
 
-// --- colunas de fechamento (bacia); [x, y, parede mais próxima] ---
-fecho = [[t + 3.5, t + 3.5, "cima"], [W - t - 3.5, t + 3.5, "cima"], [185, t + 3.5, "cima"],
-         [t + 3.5, H - t - 3.5, "baixo"], [W - t - 3.5, H - t - 3.5, "baixo"], [127, H - t - 3.5, "baixo"]];
-z_fecho = 27;                                  // coluna atrás da tela começa aqui (hoje nenhuma: a tela fica entre elas)
+// --- colunas de fechamento (bacia); [x, y, parede mais próxima, z do topo, z mínimo do pé] ---
+// A placa 02 ocupa a altura toda do lado esquerdo, então as 2 colunas desse lado ficam nos furos da esquerda dela
+// e o parafuso atravessa tampa, coluna da tampa e placa 02 até o inserto da coluna:
+//  - em cima (lado da rede): a coluna para na chapa V-0, que fica presa entre ela e um espaçador; parafuso e
+//    espaçador de NÁILON, porque o furo é do lado da rede e a cabeça do parafuso fica na tampa, por fora;
+//  - embaixo (lado do sistema, no recorte da chapa V-0): a coluna vai até a placa 02; parafuso de aço.
+// As outras 4 vão até a tampa, como antes.
+z_fecho = 27;                                  // coluna atrás da tela começa no mínimo aqui
+z_v0 = z_placa - 20 - 2.5;                     // face da frente da chapa V-0
+z_fecho_m8 = z_m8 + 11;                        // atrás do corpo do M8 de baixo (até z_m8 + 7), com a mão-francesa
+fecho = [[W - t - 3.5, t + 3.5, "cima", Dt, z_fecho], [185, t + 3.5, "cima", Dt, z_fecho],
+         [W - t - 3.5, H - t - 3.5, "baixo", Dt, z_fecho], [130, H - t - 3.5, "baixo", Dt, z_fecho],
+         [p02_fecho[0][0], p02_fecho[0][1], "cima", z_v0, z_fecho],
+         [p02_fecho[1][0], p02_fecho[1][1], "baixo", z_placa - 1.6, z_fecho_m8]];
 
 $fn = 48;
 
@@ -107,8 +120,9 @@ module coluna_fecho(p) {
     dy = p[2] == "cima" ? p[1] - t : H - t - p[1];          // distância do centro à parede
     yw = p[2] == "cima" ? t - 0.5 : H - t;
     atras = p[1] + boss_d / 2 > tela_y - 2 && p[1] - boss_d / 2 < tela_y + tela_h + 2;
-    z0 = atras ? z_fecho : tf;                               // fora da altura da tela, desce até a frente
-    at(p[0], p[1], z0) cylinder(d = boss_d, h = Dt - z0);
+    // atrás da tela, a mão-francesa começa na parede logo atrás do vidro
+    z0 = atras ? max(p[4], z_tela + 0.5 + dy + boss_d / 2) : tf;
+    at(p[0], p[1], z0) cylinder(d = boss_d, h = p[3] - z0);
     if (z0 > tf) hull() {
         at(p[0], p[1], z0) cylinder(d = boss_d, h = 0.01);
         bloco_v(p[0] - boss_d / 2, yw, boss_d, 0.5, z0 - dy - boss_d / 2, 0.01);
@@ -120,19 +134,18 @@ module bacia() {
         union() {
             difference() {
                 caixa_arred(W, H, Dt, r_ext);
-                translate([t, t, tf]) caixa_arred(W - 2 * t, H - 2 * t, Dt, r_ext - t);
+                translate([t, t, tf]) caixa_arred(W - 2 * t, H - 2 * t, Dt, r_int);
             }
-            // batentes embaixo (apoia o vidro e segura o peso) e em cima da tela (centra na altura)
-            bloco_v(t, tela_y + tela_h + 0.5, W - 2 * t, 1.5, tf, 12);
-            bloco_v(t, tela_y - 2, W - 2 * t, 1.5, tf, 12);
+            // sem batentes: as 4 paredes seguram o vidro
             for (p = fecho) coluna_fecho(p);
             for (x = bornes_x) reforco_parede("cima", x, z_bornes, 18);
             for (y = m8_y) reforco_parede("esq", y, z_m8, 17, reforco_m8);   // Ø 17 < passo de 18
         }
         // janela da área visível
         bloco_v((W - vis_w) / 2, tela_y + (tela_h - vis_h) / 2, vis_w, vis_h, -1, tf + 2);
-        // insertos das colunas de fechamento
-        for (p = fecho) at(p[0], p[1], Dt - ins_h) cylinder(d = ins_d, h = ins_h + 1);
+        // insertos das colunas de fechamento, com 4 mm a mais de furo para a ponta do parafuso
+        for (p = fecho) at(p[0], p[1], p[3] - ins_h) cylinder(d = ins_d, h = ins_h + 1);
+        for (p = fecho) at(p[0], p[1], p[3] - ins_h - 4) cylinder(d = parafuso_d, h = 5);
         // painel
         for (x = bornes_x) furo_parede("cima", x, z_bornes, borne_d);
         for (y = m8_y) furo_parede("esq", y, z_m8, m8_d, m8_chato);
@@ -151,7 +164,7 @@ module tampa() {
             translate([0, 0, Dt]) caixa_arred(W, H, tl, r_ext);
             // degrau que encaixa por dentro da bacia (centra a tampa)
             translate([t + 0.3, t + 0.3, Dt - 2]) difference() {
-                caixa_arred(W - 2 * t - 0.6, H - 2 * t - 0.6, 2.01, r_ext - t);
+                caixa_arred(W - 2 * t - 0.6, H - 2 * t - 0.6, 2.01, r_int);
                 translate([1.6, 1.6, -1]) caixa_arred(W - 2 * t - 3.8, H - 2 * t - 3.8, 4, 1);
             }
             // colunas das placas
@@ -169,16 +182,18 @@ module tampa() {
             for (x = [4, bat[2] / 2 - 3, bat[2] - 10])
                 bloco_v(bat[0] + x, bat[1], 6, bat[3], Dt - bat_trilho, bat_trilho);
         }
-        for (p = concat(p02_furos, p01_furos)) at(p[0], p[1], z_placa - 1) cylinder(d = ins_d, h = ins_h + 1);
+        for (p = concat([p02_furos[1], p02_furos[3]], p01_furos)) at(p[0], p[1], z_placa - 1) cylinder(d = ins_d, h = ins_h + 1);
+        // furos da esquerda da placa 02: passantes, para o parafuso de fechamento
+        for (p = p02_fecho) at(p[0], p[1], z_placa - 1) cylinder(d = parafuso_d, h = placa_hs + 2);
         // folga das colunas de fechamento no degrau
-        for (p = fecho) at(p[0], p[1], Dt - 3) cylinder(d = boss_d + 1, h = 3);
+        for (p = fecho) if (p[3] == Dt) at(p[0], p[1], Dt - 3) cylinder(d = boss_d + 1, h = 3);
         // parafusos de fechamento, escareados por fora
         for (p = fecho) at(p[0], p[1], Dt - 1) {
             cylinder(d = parafuso_d, h = tl + 2);
             translate([0, 0, 1 + tl - 1.6]) cylinder(d1 = parafuso_d, d2 = 6.6, h = 1.61);
         }
         // ventilação sobre a placa 01 e o Pi
-        for (y = [158 : 6 : 200]) bloco_v(150, y - 1.25, 90, 2.5, Dt - 1, tl + 2);  // abaixo do berço
+        for (y = [158 : 6 : 164]) bloco_v(150, y - 1.25, 90, 2.5, Dt - 1, tl + 2);  // abaixo do berço
     }
 }
 
