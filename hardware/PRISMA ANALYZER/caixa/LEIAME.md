@@ -30,7 +30,7 @@ As placas: [01 rev B](../01_alimentação/revB_3d.png), [02 rev B](../02_mediç�
 | **Bacia**: frente, janela da tela e as 4 paredes | 254 × 173 × 82,5 mm | frente na mesa, sem suporte |
 | **Tampa**: traseira, colunas das placas e nervura isolante | 254 × 173 × 32,5 mm | face de fora na mesa, sem suporte |
 
-A caixa fechada mede 254 × 173 × 85 mm, com paredes de 2,5 mm e cantos de raio 6 mm por fora e 1 mm por dentro. A largura de 254 mm é o limite que a mesa de 256 mm permite.
+A caixa fechada mede 254 × 173 × 85 mm, com paredes de 2,5 mm e cantos de raio 3,5 mm por fora e 1 mm por dentro. Os dois raios são concêntricos, então a parede tem 2,5 mm também nos cantos. O de dentro é pequeno para os cantos do vidro caberem. A largura de 254 mm é o limite que a mesa de 256 mm permite.
 
 A altura de 173 mm sai da tela: o vidro, de 166,9 mm, fica com ≈ 0,5 mm de folga em cima e embaixo, a mesma dos lados. Assim a área visível fica com bordas de ≈ 18 mm nos quatro lados (decisão de 2026-12-08; antes eram 207 mm, com ≈ 35 mm em cima e embaixo). Para caber nessa altura:
 

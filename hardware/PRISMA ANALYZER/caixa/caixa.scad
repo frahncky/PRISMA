@@ -17,8 +17,8 @@ D = 85;           // profundidade total
 t = 2.5;          // parede
 tf = 2.5;         // espessura da frente
 tl = 2.5;         // espessura da tampa
-r_ext = 6;        // raio dos cantos de fora
 r_int = 1;        // raio dos cantos de dentro: o vidro da tela chega quase nas 4 paredes
+r_ext = r_int + t;// raio dos cantos de fora: concêntrico com o de dentro, parede de 2,5 mm também no canto
 Dt = D - tl;      // profundidade da bacia
 
 // --- tela: Raspberry Pi Touch Display 2, 10,1" (product brief, "Physical specification") ---
