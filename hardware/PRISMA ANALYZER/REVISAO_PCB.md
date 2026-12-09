@@ -89,7 +89,7 @@ PCB gerada de novo (`gerar_pcb.py 01b`, com 20 passadas do Freerouting) e arquiv
 
 Os nós SW_H/SW_A dos boosts também ganharam zona fixa (1,1 mm no ponto mais estreito, 6 mm de caminho).
 
-**O que ainda limita:** o VBUS (0,68 mm por 3 mm) e o canal do SW1 (0,9 mm por 2 mm) ficam entre os pinos do U1 e os sinais que saem deles (STAT, BTST1, REGN). São curtos e ligados a cobre largo dos dois lados. Os próprios pinos de 0,2 mm do encapsulamento limitam mais que isso. O C18 ficou a 4,4 mm, e não colado nos pinos: o lado direito do U1 tem seis sinais saindo por baixo da faixa de BAT. As imagens 3D (`vitrine.py`) são da placa anterior.
+**O que ainda limita:** o VBUS (0,68 mm por 3 mm) e o canal do SW1 (0,9 mm por 2 mm) ficam entre os pinos do U1 e os sinais que saem deles (STAT, BTST1, REGN). São curtos e ligados a cobre largo dos dois lados. Os próprios pinos de 0,2 mm do encapsulamento limitam mais que isso. O C18 ficou a 4,4 mm, e não colado nos pinos: o lado direito do U1 tem seis sinais saindo por baixo da faixa de BAT. As imagens 3D (`vitrine.py`) foram refeitas com as placas corrigidas.
 
 ## Placa 02: medição rev B
 
