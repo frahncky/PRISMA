@@ -94,9 +94,10 @@ def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n',
 
 def fmt(v): return ("%.2f" % v).rstrip('0').rstrip('.')
 
-def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None):
+def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None, ds=None):
     """nets: {pin number or pin name: net}. Net 'GND' -> power symbol, 'NC' -> no_connect.
-    ref_at: (x, y) da referência (o valor vai 2,54 mm abaixo), quando a posição automática colide."""
+    ref_at: (x, y) da referência (o valor vai 2,54 mm abaixo), quando a posição automática colide.
+    ds: Datasheet no lugar do que vem do símbolo da biblioteca."""
     lid = f"{lib}:{name}"
     if lid not in lib_syms:
         lib_syms[lid] = flat_sym(lib, name)
@@ -106,8 +107,9 @@ def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None):
         mm = re.search(r'\(property "Footprint" "([^"]*)"', st)
         fp = mm.group(1) if mm else ""
     assert fp_ok(fp), (ref, fp)
-    ds = re.search(r'\(property "Datasheet" "([^"]*)"', st)
-    ds = ds.group(1) if ds else ""
+    if ds is None:
+        ds = re.search(r'\(property "Datasheet" "([^"]*)"', st)
+        ds = ds.group(1) if ds else ""
     npins = len({p["num"] for p in pins})
     if npins <= 2 and all(p["ang"] in (90, 270) for p in pins):      # vertical 2-pin
         rp, vp = (x + 2.54, y - 1.27), (x + 2.54, y + 1.27)

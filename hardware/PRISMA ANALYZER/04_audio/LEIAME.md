@@ -61,6 +61,8 @@ Estado em 2026-12-08:
 - DRC: 0 erros, 0 avisos, nada sem conexão e paridade 0.
 - 9 peças, 113 trilhas e 11 vias.
 
+Em 2026-12-10, o J1 e o J2 passaram a JST PH de 90° (S8B e S2B), com a abertura para a borda de baixo: o cabo sai rente à placa, como nas outras ligações entre placas. DRC: 0 erros, nada sem conexão e paridade 0; sobram 12 avisos de serigrafia dos dois JST passando da borda, de propósito (o corpo deles encosta nela). 117 trilhas e 11 vias.
+
 ## Montagem
 
 - O MAX98357A (TQFN-16 de 3 × 3 mm, passo de 0,5 mm, pad térmico) e o ICS-43434 (LGA de 3,5 × 2,65 mm) precisam de pasta e de forno ou ar quente. A montagem SMD do fabricante resolve.

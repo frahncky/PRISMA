@@ -4,7 +4,7 @@ Scripts que geram os esquemas e as PCBs das placas [01_alimentação](../01_alim
 
 **Atenção:** os scripts geram tudo do zero. Edição feita à mão no KiCad, no esquema ou na PCB, se perde na próxima instalação. Por isso:
 
-- `gerar_pcb.py` trabalha em `ferramentas/saida/<placa>/` e só copia o resultado para a pasta da placa com `--instalar`, e só se o DRC estiver limpo. Depois da instalação, a `saida/<placa>/` fica só com o que não está no projeto: a rota do Freerouting, a netlist, os relatórios de DRC, os registros (`fontes.json`, `instalado.json`) e a fabricação. A versão anterior da placa fica no histórico do Git.
+- `gerar_pcb.py` trabalha em `ferramentas/saida/<placa>/` e só copia o resultado para a pasta da placa com `--instalar`, e só se o DRC estiver limpo. Depois da instalação, a `saida/<placa>/` fica só com o que não está no projeto: a rota do Freerouting, a netlist, os relatórios de DRC, os registros (`fontes.json`, `instalado.json`) e a fabricação. Cada geração nova apaga os dois registros e a `fabricacao/` da anterior: rode o `fabricar.py` de novo depois de instalar. A versão anterior da placa fica no histórico do Git.
 - Mude a placa pelos scripts, não pelo KiCad. Se um dia a PCB passar a ser editada à mão, o caminho normal passa a ser **Ferramentas → Atualizar PCB a partir do esquema**, e não estes scripts.
 
 ## Requisitos
@@ -58,13 +58,13 @@ Em qualquer recusa, o caminho é `gerar_pcb.py <placa> --instalar`. Enquanto hou
 |---|---|---|
 | `kicad_env.py` | — | caminhos do KiCad e do Freerouting |
 | `sch_lib.py` | Python | símbolos das bibliotecas do KiCad, fios, rótulos, GND, PWR_FLAG e escrita do `.kicad_sch` |
-| `esquema_01.py` | Python | placa 01 rev B: carregador, boosts, LDO e o RTC DS3231SN + CR2032 ([LEIAME](../01_alimentação/LEIAME.md)); posições em `placa_01.py`, cobre de potência em `cobre_fixo_01.py` |
+| `esquema_01.py` | Python | placa 01 rev B: carregador, boosts, LDO, o RTC DS3231SN + CR2032 e o soquete do ESP32-S3-DevKitC-1 ([LEIAME](../01_alimentação/LEIAME.md)), com o footprint do soquete (e o modelo 3D do DevKit) em `PRISMA.pretty`; posições em `placa_01.py`, cobre de potência em `cobre_fixo_01.py` |
 | `esquema_02.py` | Python | placa 02 rev B ([LEIAME](../02_medição/LEIAME.md)), e o símbolo do LT5400 em `PRISMA.kicad_sym`; posições em `placa_02.py` |
 | `esquema_03.py` | Python | placa 03, adaptador dos M8 ([LEIAME](../03_adaptador_m8/LEIAME.md)), e o footprint do M8 em `PRISMA.pretty`; PCB com `gerar_pcb.py 03` (posições em `placa_03.py`) |
 | `esquema_04.py` | Python | placa 04, áudio do Raspberry Pi 5 ([LEIAME](../04_audio/LEIAME.md)): MAX98357A e ICS-43434 no I2S; PCB com `gerar_pcb.py 04` (posições em `placa_04.py`) |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
 | `placa_01.py` … `placa_04.py` | Python do KiCad | montagem e posicionamento de cada placa |
-| `cobre_fixo_01.py` | Python do KiCad | cobre de potência da placa 01 desenhado antes do Freerouting (vias, trilhas e zonas travadas) |
+| `cobre_fixo_01.py` | Python do KiCad | cobre de potência da placa 01 desenhado antes do Freerouting (vias, trilhas e zonas travadas), e as saídas apertadas do U1 que o Freerouting não fecha sozinho (PROG, REGN, ACDRV1/2, SDRV, BTST2 e ~INT, este até o DevKit) |
 | `rota.py` | Python do KiCad | importa a rota e enche o GND externo |
 | `alargar.py`, `ajustes.py` | Python do KiCad | largura das trilhas de potência (placa 01) |
 | `potencia.py` | Python do KiCad | áreas de cobre de potência e vias de costura |

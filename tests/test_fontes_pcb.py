@@ -72,8 +72,9 @@ def test_repositorio_movido_continua_valido(tmp_path, monkeypatch):
     assert gerar_pcb.fontes_mudadas(str(work)) == []
 
 
-@pytest.mark.parametrize("codigo", [1, 0])
-def test_drc_que_falha_nao_reaproveita_relatorio_velho(tmp_path, monkeypatch, codigo):
+@pytest.mark.parametrize("codigo, grava", [(1, False), (0, False), (1, True)])
+def test_drc_que_falha_nao_reaproveita_relatorio_velho(tmp_path, monkeypatch, codigo, grava):
+    """Sem relatório novo, ou com o kicad-cli saindo com erro (mesmo que grave um), o drc() para."""
     rel = tmp_path / "drc_final.json"
     rel.write_text(json.dumps({"violations": [], "unconnected_items": [], "schematic_parity": []}),
                    encoding="utf-8")
@@ -81,23 +82,42 @@ def test_drc_que_falha_nao_reaproveita_relatorio_velho(tmp_path, monkeypatch, co
     class Saida:
         returncode, stdout, stderr = codigo, "", "falhou"
 
-    monkeypatch.setattr(gerar_pcb.subprocess, "run", lambda *a, **k: Saida())
+    def cli(cmd, **k):
+        assert not rel.exists()            # o relatório velho já foi apagado
+        if grava:
+            rel.write_text(json.dumps({"violations": []}), encoding="utf-8")
+        return Saida()
+
+    monkeypatch.setattr(gerar_pcb.subprocess, "run", cli)
     with pytest.raises(SystemExit):
         gerar_pcb.drc("placa.kicad_pcb", str(rel))
-    assert not rel.exists()
+    assert rel.exists() == grava
 
 
 def test_drc_le_o_relatorio_novo(tmp_path, monkeypatch):
     rel = tmp_path / "drc_final.json"
     rel.write_text('{"velho": true}', encoding="utf-8")
+    novo = {"violations": [{"type": "clearance", "severity": "error"}], "unconnected_items": []}
 
     class Saida:
         returncode, stdout, stderr = 0, "", ""
 
     def cli(cmd, **k):
         assert not rel.exists()
-        rel.write_text('{"violations": []}', encoding="utf-8")
+        rel.write_text(json.dumps(novo), encoding="utf-8")
         return Saida()
 
     monkeypatch.setattr(gerar_pcb.subprocess, "run", cli)
-    assert gerar_pcb.drc("placa.kicad_pcb", str(rel)) == {"violations": []}
+    assert gerar_pcb.drc("placa.kicad_pcb", str(rel)) == novo
+
+
+def test_geracao_nova_apaga_registros_e_fabricacao(tmp_path):
+    for nome in ("fontes.json", "instalado.json"):
+        (tmp_path / nome).write_text("{}", encoding="utf-8")
+    fab = tmp_path / "fabricacao"
+    fab.mkdir()
+    (fab / "placa_gerber.zip").write_bytes(b"geracao anterior")
+    (tmp_path / "drc_final.json").write_text("{}", encoding="utf-8")
+    gerar_pcb.invalidar(str(tmp_path))
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["drc_final.json"]
+    gerar_pcb.invalidar(str(tmp_path))     # sem nada para apagar, também não falha

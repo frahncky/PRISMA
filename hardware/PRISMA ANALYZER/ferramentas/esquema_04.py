@@ -27,8 +27,8 @@ from sch_lib import *  # noqa: F401,F403
 
 sch_lib.start("04_audio", "7c1e5d2a-9b3f-4a6e-8d2c-5f4b3a2e1d0c")
 
-JST8 = "Connector_JST:JST_PH_B8B-PH-K_1x08_P2.00mm_Vertical"
-JST2 = "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical"
+JST8 = "Connector_JST:JST_PH_S8B-PH-K_1x08_P2.00mm_Horizontal"   # 90° (2026-12-10): o cabo sai pela borda
+JST2 = "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal"
 
 text("Placa 04 — áudio do Raspberry Pi 5 (I2S). J1: cabo de 8 vias até o conector de 40 pinos do Pi:\n"
      "1 = +5V (pino 2 ou 4: o que o cabo da tela deixar livre), 2 = GND (pino 39), 3 = +3V3 (pino 1), 4 = BCLK (GPIO18, pino 12), 5 = LRCLK (GPIO19, pino 35),\n"

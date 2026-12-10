@@ -77,29 +77,34 @@ Recursos no ESP32-S3:
 
 Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM. O SPI passa pela matriz de GPIO, porque o MISO do periférico é trocado entre MISO_I e MISO_V a cada leitura.
 
-### Rev B (J10 2×8 da placa 02 e J5 da placa 01)
+### Rev B (ESP32-S3 encaixado na placa 01)
 
-Mapa definido em 2026-12-08. Os pinos do lado das correntes são os da rev A, e o chicote só ganha fios. Também ficam fora de 33–37 (PSRAM octal do N8R8), de 43–44 (UART0, útil para log) e de 47–48 (LED RGB do DevKitC).
+Mapa definido em 2026-12-08. Os pinos do lado das correntes são os da rev A, e o chicote só ganha fios. Também ficam fora de 33–37 (PSRAM octal do N8R8), de 43–44 (UART0, útil para log) e do 38 e do 48 (LED RGB do DevKitC: GPIO38 na v1.1, GPIO48 na v1.0).
 
-| Conector | Sinal | GPIO | `build_flags` |
-|---|---|---|---|
-| J10-1 / 2, 16 | +3V3 (placa 01) / GND | 3V3 / GND | — |
-| J10-3 | SCLK_I (SPI2) | 4 | `ANALYZER_PIN_SCLK` |
-| J10-5 | MOSI_I | 5 | `ANALYZER_PIN_MOSI` |
-| J10-7 | MISO_I | 6 | `ANALYZER_PIN_MISO_I` |
-| J10-9 | ~CS_I | 15 | `ANALYZER_PIN_CS_I` |
-| J10-11 | ~DRDY_I | 17 | `ANALYZER_PIN_DRDY_I` |
-| J10-4 | SCLK_V (SPI3) | 12 | `ANALYZER_PIN_SCLK_V` |
-| J10-6 | MOSI_V | 11 | `ANALYZER_PIN_MOSI_V` |
-| J10-8 | MISO_V | 7 | `ANALYZER_PIN_MISO_V` |
-| J10-10 | ~CS_V | 16 | `ANALYZER_PIN_CS_V` |
-| J10-12 | ~DRDY_V | 18 | reservado: o firmware lê os dois ADCs no ~DRDY_I |
-| J10-13 | ~SYNC/~RESET | 8 | `ANALYZER_PIN_SYNC` |
-| J10-14 e J5-2 | SDA | 1 | `ANALYZER_PIN_SDA` |
-| J10-15 e J5-3 | SCL | 2 | `ANALYZER_PIN_SCL` |
-| J5-4 | ~INT do BQ25798 | 21 | reservado para o driver do BQ25798 |
-| J5-5 | ~CE do BQ25798 | 14 | reservado; o 10 kΩ para GND da placa 01 deixa a carga ligada |
-| J5-6 | ~QON | — | só o botão da placa 01 |
+Desde 2026-12-10 o DevKitC-1 encaixa no soquete J5 da placa 01 (duas barras fêmea 1×22). O J10 da placa 02 chega ao J8 da placa 01 por um cabo 2×8, pino a pino, e as trilhas da placa 01 levam cada sinal ao pino do DevKit. Os GPIOs não mudaram, menos o do ~INT do BQ25798: passou do 21 (J3-18) ao 13 (J1-19), ao lado do ~CE, para a trilha que sai do carregador chegar ao DevKit sem atravessar para a outra fileira.
+
+| J10 da 02 = J8 da 01 | Pino do DevKit | Sinal | GPIO | `build_flags` |
+|---|---|---|---|---|
+| 1 | — | +3V3 da placa 01 (U4) para a placa 02 | — | — |
+| 2, 16 | J1-22, J3-1, J3-21, J3-22 | GND | GND | — |
+| 3 | J1-4 | SCLK_I (SPI2) | 4 | `ANALYZER_PIN_SCLK` |
+| 5 | J1-5 | MOSI_I | 5 | `ANALYZER_PIN_MOSI` |
+| 7 | J1-6 | MISO_I | 6 | `ANALYZER_PIN_MISO_I` |
+| 9 | J1-8 | ~CS_I | 15 | `ANALYZER_PIN_CS_I` |
+| 11 | J1-10 | ~DRDY_I | 17 | `ANALYZER_PIN_DRDY_I` |
+| 4 | J1-18 | SCLK_V (SPI3) | 12 | `ANALYZER_PIN_SCLK_V` |
+| 6 | J1-17 | MOSI_V | 11 | `ANALYZER_PIN_MOSI_V` |
+| 8 | J1-7 | MISO_V | 7 | `ANALYZER_PIN_MISO_V` |
+| 10 | J1-9 | ~CS_V | 16 | `ANALYZER_PIN_CS_V` |
+| 12 | J1-11 | ~DRDY_V | 18 | reservado: o firmware lê os dois ADCs no ~DRDY_I |
+| 13 | J1-12 | ~SYNC/~RESET | 8 | `ANALYZER_PIN_SYNC` |
+| 14 | J3-4 | SDA (também BQ25798 e DS3231 na placa 01) | 1 | `ANALYZER_PIN_SDA` |
+| 15 | J3-5 | SCL | 2 | `ANALYZER_PIN_SCL` |
+| — | J1-19 | ~INT do BQ25798 | 13 | reservado para o driver do BQ25798 |
+| — | J1-20 | ~CE do BQ25798 | 14 | reservado; o 10 kΩ para GND da placa 01 deixa a carga ligada |
+| — | J1-21 | +5V_AUX da placa 01 (alimenta o DevKit) | 5V | — |
+
+O 3V3 do DevKit (J1-1, J1-2) e o RST (J1-3) ficam abertos: ele gera o próprio 3,3 V a partir do 5V. O ~QON do BQ25798 não vai ao ESP32: só ao botão da placa 01 (SW1) e ao botão de painel (J9).
 
 O I2C é um barramento só, com DS2484 (0x18) e PCA9536 (0x41) da placa 02 e BQ25798 (0x6B) e DS3231 (0x68) da placa 01. As duas placas têm pull-ups (10 kΩ na 01, 2,2 kΩ na 02): em paralelo dão 1,8 kΩ, ou 1,8 mA em nível baixo, dentro dos 3 mA do modo padrão do I2C.
 

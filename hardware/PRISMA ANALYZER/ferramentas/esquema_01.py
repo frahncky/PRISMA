@@ -3,20 +3,48 @@
     python esquema_01.py <saida.kicad_sch>      # gerar_pcb.py 01 grava em saida/01_alimentação/
 
 Blocos 1 a 7 vêm da rev A. O bloco 8, da rev B, acrescenta:
-  * DS3231SN (RTC com TCXO, ±2 ppm de 0 a 40 °C) no I2C do J5, endereço 0x68;
+  * DS3231SN (RTC com TCXO, ±2 ppm de 0 a 40 °C) no I2C do ESP32-S3, endereço 0x68;
   * CR2032 em suporte SMD no VBAT, para a hora sobreviver com o aparelho desligado.
 O firmware 0.11 (ANALYZER_RTC=1) já lê e acerta este RTC (01_alimentação/LEIAME.md).
+
+O bloco 9 (2026-12-10, decisão do usuário: ligações entre placas de 90°, para a caixa ficar mais
+rasa) troca os conectores verticais do host:
+  * J5: o ESP32-S3-DevKitC-1 encaixa na placa, em duas barras fêmea 1x22, com a antena para fora
+    da borda. O footprint (PRISMA:ESP32-S3-DevKitC-1_Soquete) e o modelo 3D do DevKit saem do
+    desenho da Espressif e são gravados aqui, em PRISMA.pretty, ao lado do esquema;
+  * J8: 2×8 de 90° com a pinagem do J10 da placa 02 (cabo pino a pino até ela);
+  * J9: JST PH de 90° para o botão de painel (QON). O J4 (NTC do pack) também passa a ser de 90°.
 A rev A está no histórico do Git (tag placas-rev-a).
 
 ATENÇÃO: gera o esquema do zero. Não aponte para o esquema do projeto se ele tiver
 edições feitas à mão no KiCad: elas se perdem.
 """
+import os
 import sys
 
 import sch_lib
 from sch_lib import *  # noqa: F401,F403  (R, C, place, text, ... usados no desenho)
 
 ROOT_UUID = "154d5596-94a7-4305-bf4a-8def51b98aff"
+
+# ---- ESP32-S3-DevKitC-1 v1.1 (desenho DXF da Espressif): placa de 25,40 × 62,865 mm; barras J1 e J3
+# a 22,86 mm uma da outra, passo de 2,54 mm. Vista de cima, com a antena para cima: J1 à esquerda,
+# J1-1 (3V3) junto da antena, a 1,565 mm da borda; a USB na outra ponta, a 61,3 mm do J1-1. O módulo
+# (18 mm de largura) passa 6,285 mm da borda da placa do DevKit, e essa é a área da antena.
+DEVKIT_NOME = "ESP32-S3-DevKitC-1_Soquete"
+DEVKIT = f"PRISMA:{DEVKIT_NOME}"
+DEVKIT_URL = ("https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/"
+              "esp32-s3-devkitc-1/user_guide_v1.1.html")
+DEVKIT_WRL = "ESP32-S3-DevKitC-1_v1.1.wrl"
+FILEIRAS = 22.86            # J1 -> J3
+PASSO = 2.54
+BORDA_ANTENA = 1.565        # J1-1 -> borda da placa do DevKit, do lado da antena
+BORDA_USB = 61.3            # J1-1 -> borda do lado da USB
+MODULO = (2.48, 20.48, -7.85, 17.65)   # x0, x1, y0, y1 do ESP32-S3-WROOM-1 (y para baixo, a partir do J1-1)
+SOQUETE_H = 8.5             # barra fêmea 1x22 (modelo do KiCad)
+BARRA_MACHO_H = 2.5         # plástico da barra macho soldada no DevKit
+_fp_ok = sch_lib.fp_ok
+sch_lib.fp_ok = lambda fp: fp.startswith("PRISMA:") or _fp_ok(fp)   # o soquete vem da biblioteca do projeto
 
 
 def desenhar(rev="B"):
@@ -96,14 +124,13 @@ def desenhar(rev="B"):
     R("100", "BAT_PACK", "BATP", 358.14, 55.88)
     text("BATP: 100 Ω em série, sentido no terminal do pack", 320.04, 68.58)
     place("Connector_Generic", "Conn_01x02", nref("J"), "NTC 10k 103AT do pack", 325.12, 81.28,
-          {"1": "TS", "2": "GND"}, "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical")
+          {"1": "TS", "2": "GND"}, "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal")
     pwr_flag("BAT_PACK", 375.92, 48.26)
 
     # ---- Bloco 4: interface com o host (ESP32-S3) ----
     text("4 · Host I2C / estado (ESP32-S3)", 320.04, 101.6, 1.8, True)
-    place("Connector_Generic", "Conn_01x06", nref("J"), "HOST (I2C, INT, CE, QON)", 325.12, 124.46,
-          {"1": "GND", "2": "SDA", "3": "SCL", "4": "~{INT}", "5": "~{CE}", "6": "~{QON}"},
-          "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical")
+    cnt["J"] += 1   # J5: o ESP32-S3-DevKitC-1 encaixado (bloco 9); SDA, SCL, ~INT e ~CE vão direto a ele
+    text("SDA, SCL, ~INT e ~CE: ESP32-S3 no J5 (bloco 9).\n~QON: SW1 e o botão de painel (J9).", 320.04, 109.22)
     R("10k", "+3V3", "SDA", 345.44, 116.84)
     R("10k", "+3V3", "SCL", 353.06, 116.84)
     R("10k", "+3V3", "~{INT}", 360.68, 116.84)
@@ -159,10 +186,10 @@ def desenhar(rev="B"):
     C("2.2uF 10V", "+3V3", "GND", 368.3, 200.66)
     R("1k", "+5V_AUX", "LED_PWR", 381.0, 187.96)
     place("Device", "LED", nref("D"), "ON (verde)", 391.16, 198.12, {"A": "LED_PWR", "K": "GND"}, "LED_SMD:LED_0603_1608Metric")
-    place("Connector_Generic", "Conn_01x06", nref("J"), "AUX (ESP32/medição/sensores)", 304.8, 238.76,
-          {"1": "+5V_AUX", "2": "GND", "3": "+5V_AUX", "4": "GND", "5": "+3V3", "6": "GND"},
-          "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical")
-    text("+3V3 (TLV75733, 1 A): polarização dos sensores e\npull-ups I2C. Não ligar à saída 3,3 V de outra placa.", 284.48, 261.62)
+    cnt["J"] += 1   # J8: o cabo 2×8 até o J10 da placa 02 (bloco 9)
+    text("+5V_AUX: ESP32-S3 (pino 5V do J5). +3V3 (TLV75733, 1 A):\n"
+         "placa 02 (J8-1), sensores e pull-ups I2C. Não ligar à saída\n"
+         "3,3 V de outra placa (o 3V3 do DevKit fica aberto no J5).", 284.48, 261.62)
 
     # ---- Bloco 8 (rev B): RTC com bateria ----
     cnt.update({"BT": 0})
@@ -180,10 +207,138 @@ def desenhar(rev="B"):
     pwr_flag("VBAT_RTC", 406.4, 223.52)  # a pilha é passiva no símbolo
     text("Pull-ups de SDA/SCL: bloco 4. 32kHz, ~INT/SQW\n"
          "e ~RST abertos. CR2032 direto no VBAT, sem\n"
-         "diodo: ≈ 3 µA, > 5 anos. Suporte na borda.", 360.68, 248.92)
+         "diodo: ≈ 3 µA, > 5 anos.", 360.68, 248.92)
+
+    # ---- Bloco 9 (2026-12-10): ESP32-S3 encaixado e ligações de 90° ----
+    # Pinos do ESP pelo mapa da rev B do firmware (firmware/analyzer_esp32s3/README.md), menos o ~INT: passou
+    # do GPIO21 (J3-18) ao GPIO13 (J1-19), na fileira do ~CE, para a trilha que sai do U1 não cruzar o DevKit.
+    # J5 e J8 mantêm os números da rev B (os blocos 4 e 7 reservam a vez deles); o J9 é novo.
+    text("9 · ESP32-S3-DevKitC-1 encaixado (J5) e conectores de 90° (J8 placa 02, J9 botão)", 431.8, 33.02, 1.8, True)
+    j1 = {1: "NC", 2: "NC", 3: "NC",                           # 3V3, 3V3 (o DevKit gera o dele), RST
+          4: "SCLK_I", 5: "MOSI_I", 6: "MISO_I", 7: "MISO_V",  # GPIO4, 5, 6, 7
+          8: "CS_I", 9: "CS_V", 10: "DRDY_I", 11: "DRDY_V",    # GPIO15, 16, 17, 18
+          12: "~{SYNC}", 13: "NC", 14: "NC", 15: "NC", 16: "NC",   # GPIO8; 3, 46 (boot), 9, 10
+          17: "MOSI_V", 18: "SCLK_V", 19: "~{INT}", 20: "~{CE}",   # GPIO11, 12, 13, 14
+          21: "+5V_AUX", 22: "GND"}                            # 5V, G
+    j3 = {1: "GND", 2: "NC", 3: "NC", 4: "SDA", 5: "SCL",     # G, TX, RX (UART0, log), GPIO1, 2
+          **{n: "NC" for n in range(6, 18)},                   # GPIO42…35, 0, 45, 48, 47
+          18: "NC", 19: "NC", 20: "NC", 21: "GND", 22: "GND"}   # GPIO21; 20, 19 (USB)
+    nets = {str(2 * n - 1): j1[n] for n in j1}
+    nets.update({str(2 * n): j3[n] for n in j3})
+    place("Connector_Generic", "Conn_02x22_Odd_Even", "J5", "ESP32-S3-DevKitC-1 (2× fêmea 1x22)", 469.9, 101.6,
+          nets, DEVKIT, ds=DEVKIT_URL)
+    text("Ímpares = J1 do DevKit, pares = J3 (pino n -> 2n-1 e 2n).\n"
+         "3V3 e RST do DevKit abertos: ele gera o próprio 3,3 V\n"
+         "do 5V (+5V_AUX). Soquete com a antena para fora da\n"
+         "borda da placa (sem cobre sob ela).", 444.5, 144.78)
+    place("Connector_Generic", "Conn_02x08_Odd_Even", "J8", "PLACA 02 (J10), cabo 2×8", 541.02, 76.2, {
+        "1": "+3V3", "2": "GND", "3": "SCLK_I", "4": "SCLK_V", "5": "MOSI_I", "6": "MOSI_V",
+        "7": "MISO_I", "8": "MISO_V", "9": "CS_I", "10": "CS_V", "11": "DRDY_I", "12": "DRDY_V",
+        "13": "~{SYNC}", "14": "SDA", "15": "SCL", "16": "GND"},
+          "Connector_PinHeader_2.54mm:PinHeader_2x08_P2.54mm_Horizontal")
+    text("Mesma pinagem do J10 da placa 02: cabo\npino a pino. A placa 02 recebe o +3V3 daqui.", 523.24, 96.52)
+    place("Connector_Generic", "Conn_01x02", nref("J"), "BOTÃO DE PAINEL (QON)", 538.48, 116.84,
+          {"1": "~{QON}", "2": "GND"}, "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal")
+    text("J4, J8 e J9 de 90°: os cabos saem pela\nborda, rente à placa.", 523.24, 129.54)
+
+
+# ---------- biblioteca do projeto: footprint e modelo 3D do soquete do DevKit ----------
+def _txt(k, v, x, y, layer, oculto=False):
+    h = "\n\t\t\t(hide yes)" if oculto else ""
+    return (f'\t(property "{k}" "{v}"\n\t\t(at {x} {y} 0)\n\t\t(layer "{layer}"){h}\n'
+            f'\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 1 1)\n\t\t\t\t(thickness 0.15)\n\t\t\t)\n\t\t)\n\t)\n')
+
+
+def _ret(x0, y0, x1, y1, layer, w):
+    return (f'\t(fp_rect\n\t\t(start {x0:g} {y0:g})\n\t\t(end {x1:g} {y1:g})\n\t\t(stroke\n\t\t\t(width {w})\n'
+            f'\t\t\t(type solid)\n\t\t)\n\t\t(fill no)\n\t\t(layer "{layer}")\n\t)\n')
+
+
+def _linha(x0, y0, x1, y1, layer, w):
+    return (f'\t(fp_line\n\t\t(start {x0:g} {y0:g})\n\t\t(end {x1:g} {y1:g})\n\t\t(stroke\n\t\t\t(width {w})\n'
+            f'\t\t\t(type solid)\n\t\t)\n\t\t(layer "{layer}")\n\t)\n')
+
+
+def footprint_devkit():
+    """Duas barras fêmea 1x22 a 22,86 mm, origem no J1-1. O pátio cobre só as barras: o DevKit fica
+    11 mm acima da placa (8,5 do soquete + 2,5 da barra macho), e o que é baixo pode ir embaixo dele."""
+    fim = 21 * PASSO
+    pads = ""
+    for n in range(1, 23):
+        for k, x in ((2 * n - 1, 0.0), (2 * n, FILEIRAS)):
+            forma = "rect" if k == 1 else "circle"
+            pads += (f'\t(pad "{k}" thru_hole {forma}\n\t\t(at {x:g} {(n - 1) * PASSO:g})\n\t\t(size 1.7 1.7)\n'
+                     f'\t\t(drill 1)\n\t\t(layers "*.Cu" "*.Mask")\n\t)\n')
+    m0, m1, my0, my1 = MODULO
+    corpo = (_ret(-1.33, -1.33, 1.33, fim + 1.33, "F.SilkS", 0.12)
+             + _ret(FILEIRAS - 1.33, -1.33, FILEIRAS + 1.33, fim + 1.33, "F.SilkS", 0.12)
+             + _linha(-1.6, -1.6, -1.6, 0.5, "F.SilkS", 0.12) + _linha(-1.6, -1.6, 0.5, -1.6, "F.SilkS", 0.12)
+             + _ret(-1.27, -BORDA_ANTENA, FILEIRAS + 1.27, BORDA_USB, "F.Fab", 0.1)       # placa do DevKit
+             + _ret(m0, my0, m1, my1, "F.Fab", 0.1)                                       # módulo
+             + _linha(m0, -BORDA_ANTENA, m1, my0, "F.Fab", 0.1) + _linha(m0, my0, m1, -BORDA_ANTENA, "F.Fab", 0.1)
+             + _ret(-1.77, -1.77, 1.77, fim + 1.77, "F.CrtYd", 0.05)
+             + _ret(FILEIRAS - 1.77, -1.77, FILEIRAS + 1.77, fim + 1.77, "F.CrtYd", 0.05))
+    modelo = "${KICAD10_3DMODEL_DIR}/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x22_P2.54mm_Vertical.step"
+    modelos = "".join(
+        f'\t(model "{m}"\n\t\t(offset\n\t\t\t(xyz {dx:g} 0 0)\n\t\t)\n\t\t(scale\n\t\t\t(xyz 1 1 1)\n\t\t)\n'
+        f'\t\t(rotate\n\t\t\t(xyz 0 0 0)\n\t\t)\n\t)\n'
+        for m, dx in ((modelo, 0.0), (modelo, FILEIRAS), (f"${{KIPRJMOD}}/PRISMA.pretty/{DEVKIT_WRL}", 0.0)))
+    return (f'(footprint "{DEVKIT_NOME}"\n\t(version 20240108)\n\t(generator "esquema_01.py")\n\t(layer "F.Cu")\n'
+            '\t(descr "Soquete para o ESP32-S3-DevKitC-1 v1.1: duas barras fêmea 1x22 de 2,54 mm a 22,86 mm '
+            '(desenho DXF da Espressif). Pad 2n-1 = J1-n, pad 2n = J3-n. Pátio só nas barras: o DevKit fica a '
+            '11 mm da placa. A antena passa 6,3 mm da borda do DevKit, que fica 1,565 mm depois do J1-1: com '
+            'essa borda junto da borda da placa, a antena fica para fora dela")\n'
+            '\t(tags "ESP32-S3 DevKitC soquete")\n'
+            + _txt("Reference", "REF**", FILEIRAS / 2, fim / 2, "F.SilkS")
+            + _txt("Value", DEVKIT_NOME, FILEIRAS / 2, fim / 2 + 2, "F.Fab")
+            + _txt("Datasheet", DEVKIT_URL, 0, 0, "F.Fab", True)
+            + '\t(attr through_hole)\n' + corpo + pads + modelos + ")\n")
+
+
+def _caixa_wrl(x0, y0, x1, y1, z0, z1, cor):
+    """Caixa em VRML 2.0 nas unidades do KiCad (1 = 2,54 mm), a partir de mm no footprint (y para baixo)."""
+    u = lambda v: f"{v / 2.54:.4f}"
+    xs, ys, zs = (x0, x1), (-y1, -y0), (z0, z1)
+    pts = ", ".join(f"{u(xs[i])} {u(ys[j])} {u(zs[k])}" for k in (0, 1) for j in (0, 1) for i in (0, 1))
+    faces = "0,2,3,1,-1, 4,5,7,6,-1, 0,1,5,4,-1, 2,6,7,3,-1, 0,4,6,2,-1, 1,3,7,5,-1"
+    return (f"Shape {{\n  appearance Appearance {{ material Material {{ diffuseColor {cor} }} }}\n"
+            f"  geometry IndexedFaceSet {{\n    solid FALSE\n    coord Coordinate {{ point [ {pts} ] }}\n"
+            f"    coordIndex [ {faces} ]\n  }}\n}}\n")
+
+
+def modelo_devkit():
+    """ESP32-S3-DevKitC-1 encaixado: barras macho, placa, módulo e as duas USB-C (medidas aproximadas,
+    para os renders e a conferência da caixa)."""
+    fim = 21 * PASSO
+    z_pcb = SOQUETE_H + BARRA_MACHO_H
+    m0, m1, my0, my1 = MODULO
+    preto, cinza, prata, escuro = "0.05 0.05 0.05", "0.15 0.15 0.18", "0.75 0.75 0.78", "0.1 0.1 0.25"
+    partes = [(-1.27, -1.27, 1.27, fim + 1.27, SOQUETE_H, z_pcb, preto),
+              (FILEIRAS - 1.27, -1.27, FILEIRAS + 1.27, fim + 1.27, SOQUETE_H, z_pcb, preto),
+              (-1.27, -BORDA_ANTENA, FILEIRAS + 1.27, BORDA_USB, z_pcb, z_pcb + 1.6, cinza),
+              (m0, my0, m1, my1, z_pcb + 1.6, z_pcb + 2.4, escuro),                 # placa do módulo e antena
+              (m0 + 0.8, -1.0, m1 - 0.8, my1 - 0.7, z_pcb + 2.4, z_pcb + 4.7, prata),  # blindagem
+              (2.5, BORDA_USB - 7.3, 11.5, BORDA_USB + 0.5, z_pcb + 1.6, z_pcb + 4.8, prata),   # USB-C (UART)
+              (13.9, BORDA_USB - 7.3, 22.9, BORDA_USB + 0.5, z_pcb + 1.6, z_pcb + 4.8, prata)]  # USB-C (USB)
+    return "#VRML V2.0 utf8\n# esquema_01.py: ESP32-S3-DevKitC-1 v1.1 sobre o soquete (aproximado)\n" + "".join(
+        _caixa_wrl(*p) for p in partes)
+
+
+def gravar_biblioteca(pasta):
+    """PRISMA.pretty (footprint e modelo 3D) e a fp-lib-table que aponta para ela, ao lado do esquema."""
+    lib = os.path.join(pasta, "PRISMA.pretty")
+    os.makedirs(lib, exist_ok=True)
+    with open(os.path.join(lib, f"{DEVKIT_NOME}.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(footprint_devkit())
+    with open(os.path.join(lib, DEVKIT_WRL), "w", encoding="utf-8", newline="\n") as f:
+        f.write(modelo_devkit())
+    with open(os.path.join(pasta, "fp-lib-table"), "w", encoding="utf-8", newline="\n") as f:
+        f.write('(fp_lib_table\n\t(version 7)\n\t(lib (name "PRISMA")(type "KiCad")(uri "${KIPRJMOD}/PRISMA.pretty")'
+                '(options "")(descr "Footprints do PRISMA ANALYZER (gerados)"))\n)\n')
 
 
 if __name__ == "__main__":
     desenhar()
-    sch_lib.write(sys.argv[1], "A3", "PRISMA ANALYZER — Alimentação (rev B)", "2026-12-06", "B",
-                  "BQ25798 + 2x TPS61089 + TLV75733 + RTC DS3231SN — 1S, USB-C + 12 V")
+    sch_lib.write(sys.argv[1], "A2", "PRISMA ANALYZER — Alimentação (rev B)", "2026-12-10", "B",
+                  "BQ25798 + 2x TPS61089 + TLV75733 + RTC DS3231SN + ESP32-S3 encaixado — 1S, USB-C + 12 V")
+    gravar_biblioteca(os.path.dirname(os.path.abspath(sys.argv[1])))

@@ -13,7 +13,7 @@ peca = "montagem";
 // --- caixa ---
 W = 254;          // largura (mesa de 256)
 H = 173;          // altura: tela de 166,9 com a mesma folga dos lados (≈ 0,5 mm), bordas de ≈ 18 mm nos quatro lados
-D = 85;           // profundidade total
+D = 68;           // profundidade total (2026-12-10: era 85; ligações entre placas de 90° e chapa V-0 a 8 mm)
 t = 2.5;          // parede
 tf = 2.5;         // espessura da frente
 tl = 2.5;         // espessura da tampa
@@ -34,11 +34,14 @@ ins_d = 4.2;  ins_h = 6;  boss_d = 8;  parafuso_d = 3.4;
 // --- placas (vista de frente; componentes virados para a frente) ---
 placa_hs = 8;                                  // altura das colunas na tampa
 z_placa = Dt - placa_hs;                       // face de trás da placa encosta na coluna
+v0_esp = 8;                                    // espaçador placa 02 -> chapa V-0; na placa, o mais alto sob a chapa é o J10
+                                               // de 90° (5,1 mm); a chapa fica 1,35 mm atrás do Pi
 // placa 02 rev B (160 × 120) girada 90° no sentido horário: lado dos bornes para cima, JST dos M8 à esquerda
 p02 = [4, 6.5, 120, 160];                      // x, y, largura, altura na vista de frente (centrada na altura)
 p02_furos = [[7.5, 10], [120.5, 10], [7.5, 163], [120.5, 163]];
 p02_fecho = [p02_furos[0], p02_furos[2]];      // os 2 furos da esquerda também fecham a caixa (ver fecho)
-// placa 01 (120 × 90) girada 180°: USB-C e jack para a direita, XT30 para dentro
+// placa 01 (120 × 90) girada 180°: USB-C e jack para a direita; XT30, NTC, J8 (cabo da placa 02) e J9 (botão),
+// todos de 90°, na borda de baixo, de frente para a bateria; o ESP32-S3 encaixado nela, com a antena para cima
 p01 = [129, 14, 120, 90];
 p01_furos = [[132.5, 17.5], [245.5, 17.5], [132.5, 100.5], [245.5, 100.5]];
 // A placa 04 (áudio) e o alto-falante saíram da caixa em 2026-12-08: a frente embaixo da tela fica lisa.
@@ -51,7 +54,7 @@ m8_d = 12.2;  m8_chato = 10;                   // Phoenix 1694376: furo Ø 12,2 
 m8_passo = 18;                                 // = PASSO no placa_03.py (16 mm não dá: as porcas de M12 encostam)
 m8_y = [for (i = [0 : 3]) 101 + i * m8_passo];  // I1, I2, I3, IN (lateral esquerda), soldados na placa 03; a placa 03
                                                // começa em y 93, 7,9 mm abaixo do fim do cobre da rede (y 85,1)
-z_m8 = 40;
+z_m8 = 36;                                     // placa 03 em z 22–44, na frente dos plugues dos JST J6–J9 da placa 02 (z ≥ 45,9)
 reforco = 1.5;                                 // bornes: parede local de 4 mm (painel até 6 mm)
 reforco_m8 = 1.0;                              // M8: parede de 3,5 mm (painel até 4,0 mm no datasheet)
 usb_y = 14 + 76;  usb_z = z_placa - 1.6 - 1.6; // USB-C (J1 da placa 01) [conferir altura]
@@ -59,13 +62,31 @@ jack_y = 14 + 50; jack_z = z_placa - 1.6 - 6.5;// jack 12 V (J2) [conferir altur
 botao_y = 140;  botao_z = 40;  botao_d = 12.2; // botão liga/desliga de painel (fio até o QON) [conferir]
 
 // --- bateria 1S2P (2 × 18650, AUTONOMIA.md da placa 01): berço na tampa, embaixo da placa 01 ---
-// O pack (suporte de 2 vias ou células soldadas) apoia em 3 trilhos e é preso por 2 abraçadeiras
-// que passam por baixo dele, entre os trilhos, e saem pelos vãos das paredes. [conferir no pack]
-bat = [139, 108, 80, 44];                      // vão interno: x, y, largura, altura na vista de frente
+// Pack de células soldadas por ponto, com a placa de proteção (≈ 70 × 38 × 19 mm); o suporte de 2 vias
+// (≈ 78 × 42 mm) não cabe mais. Apoia em 3 trilhos e é preso por 2 abraçadeiras que passam por baixo dele,
+// entre os trilhos, e saem pelos vãos das paredes. [conferir no pack]
+bat = [155, 128, 74, 40];                      // vão interno: x, y, largura, altura na vista de frente. 7 mm abaixo do
+                                               // plugue do XT30 (y 121), para dobrar os fios, e à direita do caminho do
+                                               // chicote J10–J8 (x < 153); o berço vai até 2 mm da parede de baixo
 bat_d = 20;                                    // espessura do pack
 bat_trilho = 2.5;                              // folga embaixo para a abraçadeira
 berco_h = 8;  berco_t = 2;                     // parede do berço
 bat_abr = [20, 60];                            // abraçadeiras (x a partir de bat[0]), vãos de 6 mm
+
+// --- volumes sobre as placas e plugues (só para a conferência em montagem()); [x, y, largura, altura, saliência] ---
+// A saliência conta da face da frente da placa para a frente. Posições tiradas do placa_01.py e do placa_02.py
+// (placa 01: x = 249 − x da placa, y = 104 − y da placa; placa 02: x = 124 − y da placa, y = 6,5 + x da placa).
+p01_baixos = 7;                                // placa 01: indutores 3,1, pilha 4,0, JST 4,8, J8 5,1, XT30 ≈ 6 mm
+devkit = [189.5, 8.15, 25.4, 69.15, 15.8];     // ESP32-S3-DevKitC-1 no soquete J5 (8,5 + 2,5 + placa + módulo),
+                                               // com a antena 5,85 mm além da borda da placa 01
+bornes5v = [219, 14.9, 22.8, 10.8, 13.8];      // J6/J7 (MKDS), saída de 5 V para o Pi e a tela
+jack01 = [235, 57.2, 16, 11.6, 10.7];          // J2, jack de 12 V
+// plugues dos conectores de 90° além da borda: [x, y, largura, altura, z0, z1]
+plugues = [[139, 104, 21, 14.5, 50.6, 56.2],   // J8 da placa 01: carcaça 2×8 crimpada (≈ 14,5 mm além da borda)
+           [124, 127.9, 14.5, 21, 50.6, 56.2], // J10 da placa 02, idem, para a direita
+           [162, 105.6, 11, 15.4, 50.5, 56.5], // J3 (XT30) com o plugue da bateria
+           [175.6, 104, 6, 8, 51, 56],         // J4 (NTC), JST PH de 2 vias
+           [225.5, 104, 6, 8, 51, 56]];        // J9 (botão de painel), idem
 
 // --- colunas de fechamento (bacia); [x, y, parede mais próxima, z do topo, z mínimo do pé] ---
 // A placa 02 ocupa a altura toda do lado esquerdo, então as 2 colunas desse lado ficam nos furos da esquerda dela
@@ -75,7 +96,7 @@ bat_abr = [20, 60];                            // abraçadeiras (x a partir de b
 //  - embaixo (lado do sistema, no recorte da chapa V-0): a coluna vai até a placa 02; parafuso de aço.
 // As outras 4 vão até a tampa, como antes.
 z_fecho = 27;                                  // coluna atrás da tela começa no mínimo aqui
-z_v0 = z_placa - 20 - 2.5;                     // face da frente da chapa V-0
+z_v0 = z_placa - 1.6 - v0_esp - 1.5;           // face da frente da chapa V-0 (1,5 mm)
 z_fecho_m8 = z_m8 + 11;                        // atrás do corpo do M8 de baixo (até z_m8 + 7), com a mão-francesa
 fecho = [[W - t - 3.5, t + 3.5, "cima", Dt, z_fecho], [185, t + 3.5, "cima", Dt, z_fecho],
          [W - t - 3.5, H - t - 3.5, "baixo", Dt, z_fecho], [130, H - t - 3.5, "baixo", Dt, z_fecho],
@@ -153,8 +174,8 @@ module bacia() {
         furo_parede("dir", jack_y, jack_z, 9);                                   // jack 12 V
         furo_parede("dir", botao_y, botao_z, botao_d);
         // ventilação só do lado direito, longe da rede (em cima e embaixo)
-        for (x = [150 : 6 : 240]) if (abs(x - 185) > 7) bloco_v(x - 1.25, -1, 2.5, t + 2, 30, 40);
-        for (x = [150 : 6 : 240]) bloco_v(x - 1.25, H - t - 1, 2.5, t + 2, 30, 40);
+        for (x = [150 : 6 : 240]) if (abs(x - 185) > 7) bloco_v(x - 1.25, -1, 2.5, t + 2, 28, Dt - 34);
+        for (x = [150 : 6 : 240]) bloco_v(x - 1.25, H - t - 1, 2.5, t + 2, 28, Dt - 34);
     }
 }
 
@@ -169,8 +190,8 @@ module tampa() {
             }
             // colunas das placas
             for (p = concat(p02_furos, p01_furos)) at(p[0], p[1], z_placa) cylinder(d = boss_d, h = placa_hs);
-            // nervura isolante entre a placa 02 (rede) e a placa 01
-            bloco_v(125.7, 14, 1.6, 110, Dt - 30, 30);
+            // nervura isolante entre a placa 02 (rede) e a placa 01: da tampa até a frente da chapa V-0, atrás do Pi
+            bloco_v(125.7, 14, 1.6, 110, z_v0, Dt - z_v0);
             // berço do pack 1S2P: moldura e trilhos
             difference() {
                 bloco_v(bat[0] - berco_t, bat[1] - berco_t, bat[2] + 2 * berco_t, bat[3] + 2 * berco_t,
@@ -193,27 +214,41 @@ module tampa() {
             cylinder(d = parafuso_d, h = tl + 2);
             translate([0, 0, 1 + tl - 1.6]) cylinder(d1 = parafuso_d, d2 = 6.6, h = 1.61);
         }
-        // ventilação sobre a placa 01 e o Pi
-        for (y = [158 : 6 : 164]) bloco_v(150, y - 1.25, 90, 2.5, Dt - 1, tl + 2);  // abaixo do berço
+        // ventilação: na faixa entre a placa 01 e o berço (atrás dos plugues)
+        for (y = [109 : 6 : 115]) bloco_v(150, y - 1.25, 90, 2.5, Dt - 1, tl + 2);
     }
 }
 
 // --- conferência: volumes aproximados das peças compradas ---
 module bloco(x, y, z, w, h, d, cor) color(cor, 0.6) bloco_v(x, y, w, h, z, d);
 
-module montagem() {
-    color("gainsboro", 0.35) bacia();
-    color("silver", 0.5) tampa();
+// painel = false deixa de fora os bornes e os M8, que atravessam a parede (para cruzar os volumes com a caixa)
+module pecas(painel = true) {
     bloco(tela_x, tela_y, tf, tela_w, tela_h, tela_d, "black");                    // tela
     bloco(tela_x + 98, tela_y + 52, z_tela + 5, 85, 56, 22, "green");              // Pi 5 com cooler [conferir]
-    bloco(p02[0], p02[1], z_placa - 20, p02[2], p02[3], 20, "darkgreen");          // placa 02 + componentes
-    bloco(p01[0], p01[1], z_placa - 15, p01[2], p01[3], 15, "olive");              // placa 01 + componentes
-    bloco(p02[0], p02[1], z_placa - 20 - 2.5, p02[2], p02[3], 1.5, "orange");      // chapa V-0 sobre a placa 02
-    for (x = bornes_x) bloco(x - 6, 0, z_bornes - 6, 12, 30, 12, "red");           // bornes (≈ 28 mm por dentro)
-    for (y = m8_y) bloco(0, y - 7, z_m8 - 7, 13, 14, 14, "blue");                  // M8 por dentro (corpo de 9,5 mm)
+    bloco(p02[0], p02[1], z_v0 + 1.5, p02[2], p02[3], z_placa - z_v0 - 1.5, "darkgreen");  // placa 02 + componentes
+    bloco(p01[0], p01[1], z_placa - 1.6 - p01_baixos, p01[2], p01[3], 1.6 + p01_baixos, "olive");  // placa 01 + baixos
+    for (v = [devkit, bornes5v, jack01]) bloco(v[0], v[1], z_placa - 1.6 - v[4], v[2], v[3], v[4], "olive");
+    for (v = plugues) bloco(v[0], v[1], v[4], v[2], v[3], v[5] - v[4], "white");
+    color("orange", 0.6) difference() {                                            // chapa V-0 sobre a placa 02
+        bloco_v(p02[0], p02[1], p02[2], p02[3], z_v0, 1.5);
+        bloco_v(p02[0] - 1, p02[1] + p02[3] - 70, 27, 71, z_v0 - 1, 3.5);           // recorte dos fios dos M8
+    }
+    bloco(W - t - 20, botao_y - 8, botao_z - 8, 20, 16, 16, "white");              // botão de painel [conferir]
+    bloco(9, 97.5, z_placa - 1.6 - 10, 5, 60, 10, "white");                        // J6–J9 da placa 02 (JST verticais) com plugue
+    if (painel) {
+        for (x = bornes_x) bloco(x - 6, 0, z_bornes - 6, 12, 30, 12, "red");       // bornes (≈ 28 mm por dentro)
+        for (y = m8_y) bloco(0, y - 7, z_m8 - 7, 13, 14, 14, "blue");              // M8 por dentro (corpo de 9,5 mm)
+    }
     bloco(13, m8_y[0] - 8, z_m8 - 14, 1.6, 70, 22, "darkgreen");                  // placa 03 (adaptador), 70 × 22
     for (y = m8_y) bloco(14.6, y - 5, z_m8 - 12.5, 6, 10, 5, "white");            // JST PH na face de baixo
     bloco(bat[0], bat[1], Dt - bat_trilho - bat_d, bat[2], bat[3], bat_d, "yellow");  // pack 1S2P
+}
+
+module montagem() {
+    color("gainsboro", 0.35) bacia();
+    color("silver", 0.5) tampa();
+    pecas();
 }
 
 // --- faixa de teste: um pedaço de parede impresso EM PÉ, como a parede da bacia sai na mesa ---

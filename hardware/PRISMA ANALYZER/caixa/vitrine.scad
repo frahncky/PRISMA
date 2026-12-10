@@ -37,8 +37,15 @@ module vitrine() {
     color([0.15, 0.45, 0.25]) bloco_v(tela_x + 98, tela_y + 52, 85, 56, z_tela + 5, 22);       // Raspberry Pi 5 (volume)
     placa("p02", m02);
     placa("p01", m01);
+    // ESP32-S3-DevKitC-1 no soquete J5 (11 mm acima da placa 01): o modelo dele no KiCad é VRML e não
+    // entra no STL das placas, que só leva STEP. Placa do DevKit e módulo com a antena, pelo desenho DXF.
+    color([0.10, 0.10, 0.12]) bloco_v(189.5, 14.4, 25.4, 62.9, z_placa - 1.6 - 12.6, 1.6);
+    color([0.75, 0.75, 0.78]) bloco_v(193.25, 8.15, 18, 25.5, z_placa - 1.6 - 15.8, 3.2);
     placa("p03", m03);
-    color([0.95, 0.55, 0.10], 0.45) bloco_v(p02[0], p02[1], p02[2], p02[3], z_placa - 20 - 2.5, 1.5);  // chapa V-0
+    color([0.95, 0.55, 0.10], 0.45) difference() {                                            // chapa V-0
+        bloco_v(p02[0], p02[1], p02[2], p02[3], z_v0, 1.5);
+        bloco_v(p02[0] - 1, p02[1] + p02[3] - 70, 27, 71, z_v0 - 1, 3.5);                      // recorte dos M8
+    }
     for (x = bornes_x) color("red") bloco_v(x - 6, 0, 12, 30, z_bornes - 6, 12);                       // bornes
     for (y = m8_y) color([0.15, 0.35, 0.8]) bloco_v(0, y - 7, 13, 14, z_m8 - 7, 14);                  // M8
     color([0.85, 0.75, 0.2]) bloco_v(bat[0], bat[1], bat[2], bat[3], Dt - bat_trilho - bat_d, bat_d);  // pack 1S2P

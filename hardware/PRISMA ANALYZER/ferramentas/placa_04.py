@@ -32,8 +32,8 @@ FUROS = [(4.0, 11.0), (56.0, 11.0)]   # M3, a ±26 mm do centro
 FURO_D, PROIBIDO_D = 3.2, 7.0
 JUNTA_D = 5.0                         # área lisa da face B para uma junta de espuma na porta do microfone
 P = {  # centro dos pads (mm, face F, a partir do canto superior esquerdo)
-    "J1": (44.0, 17.0),   # Pi (I2S), 8 vias
-    "J2": (11.0, 17.5),   # alto-falante
+    "J1": (44.0, 16.0),   # Pi (I2S), 8 vias; JST de 90° abrindo para a borda de baixo (y = 22)
+    "J2": (11.0, 16.0),   # alto-falante, idem
     "U1": (18.0, 7.5),    # MAX98357A
     "C1": (25.0, 5.0),    # 10 µF no VDD do U1
     "C2": (25.0, 9.0),    # 100 nF no VDD do U1

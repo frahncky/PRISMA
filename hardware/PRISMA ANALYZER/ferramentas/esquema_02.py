@@ -218,7 +218,7 @@ place("Connector_Generic", "Conn_02x08_Odd_Even", nref("J"), "HOST ESP32-S3 (2 S
     "1": "+3V3", "2": "GND", "3": "SCLK_I", "4": "SCLK_V", "5": "MOSI_I", "6": "MOSI_V",
     "7": "MISO_I", "8": "MISO_V", "9": "CS_I", "10": "CS_V", "11": "DRDY_I", "12": "DRDY_V",
     "13": "~{SYNC}", "14": "SDA", "15": "SCL", "16": "GND"},
-      "Connector_PinHeader_2.54mm:PinHeader_2x08_P2.54mm_Vertical")
+      "Connector_PinHeader_2.54mm:PinHeader_2x08_P2.54mm_Horizontal")   # 90°: cabo pela borda até o J8 da placa 01
 R("10k", "+3V3", "CS_I", 325.12, 360.68)
 R("10k", "+3V3", "CS_V", 335.28, 360.68)
 R("10k", "+3V3", "~{SYNC}", 345.44, 360.68)
