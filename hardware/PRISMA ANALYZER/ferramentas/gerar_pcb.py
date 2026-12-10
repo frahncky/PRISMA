@@ -182,6 +182,16 @@ def configurar(pro, placa):
     json.dump(d, open(pro, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 
 
+def invalidar(work):
+    """Uma geração nova invalida o que a anterior deixou na saida: os dois registros e a pasta
+    fabricacao/ do fabricar.py, para os Gerbers velhos não passarem pelos da placa nova."""
+    for registro in ("fontes.json", "instalado.json"):
+        caminho = os.path.join(work, registro)
+        if os.path.exists(caminho):
+            os.remove(caminho)
+    shutil.rmtree(os.path.join(work, "fabricacao"), ignore_errors=True)
+
+
 def drc(pcb, out, parity=False):
     cmd = [CLI, "pcb", "drc", "--format", "json", "-o", out, pcb]
     if parity:
@@ -214,9 +224,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     sch, pro, pcb = (os.path.join(work, f"{nome}.{ext}") for ext in ("kicad_sch", "kicad_pro", "kicad_pcb"))
     net, dsn, ses = (os.path.join(work, f"{nome}.{ext}") for ext in ("net", "dsn", "ses"))
-    for registro in ("fontes.json", "instalado.json"):   # uma geração nova invalida os dois
-        if os.path.exists(os.path.join(work, registro)):
-            os.remove(os.path.join(work, registro))
+    invalidar(work)
     registrar(__file__)
 
     print(f"1. pasta de trabalho: {work}")

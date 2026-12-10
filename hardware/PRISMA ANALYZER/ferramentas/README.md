@@ -4,7 +4,7 @@ Scripts que geram os esquemas e as PCBs das placas [01_alimentação](../01_alim
 
 **Atenção:** os scripts geram tudo do zero. Edição feita à mão no KiCad, no esquema ou na PCB, se perde na próxima instalação. Por isso:
 
-- `gerar_pcb.py` trabalha em `ferramentas/saida/<placa>/` e só copia o resultado para a pasta da placa com `--instalar`, e só se o DRC estiver limpo. Depois da instalação, a `saida/<placa>/` fica só com o que não está no projeto: a rota do Freerouting, a netlist, os relatórios de DRC, os registros (`fontes.json`, `instalado.json`) e a fabricação. A versão anterior da placa fica no histórico do Git.
+- `gerar_pcb.py` trabalha em `ferramentas/saida/<placa>/` e só copia o resultado para a pasta da placa com `--instalar`, e só se o DRC estiver limpo. Depois da instalação, a `saida/<placa>/` fica só com o que não está no projeto: a rota do Freerouting, a netlist, os relatórios de DRC, os registros (`fontes.json`, `instalado.json`) e a fabricação. Cada geração nova apaga os dois registros e a `fabricacao/` da anterior: rode o `fabricar.py` de novo depois de instalar. A versão anterior da placa fica no histórico do Git.
 - Mude a placa pelos scripts, não pelo KiCad. Se um dia a PCB passar a ser editada à mão, o caminho normal passa a ser **Ferramentas → Atualizar PCB a partir do esquema**, e não estes scripts.
 
 ## Requisitos

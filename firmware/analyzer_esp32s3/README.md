@@ -79,7 +79,7 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 
 ### Rev B (ESP32-S3 encaixado na placa 01)
 
-Mapa definido em 2026-12-08. Os pinos do lado das correntes são os da rev A, e o chicote só ganha fios. Também ficam fora de 33–37 (PSRAM octal do N8R8), de 43–44 (UART0, útil para log) e de 47–48 (LED RGB do DevKitC).
+Mapa definido em 2026-12-08. Os pinos do lado das correntes são os da rev A, e o chicote só ganha fios. Também ficam fora de 33–37 (PSRAM octal do N8R8), de 43–44 (UART0, útil para log) e do 38 e do 48 (LED RGB do DevKitC: GPIO38 na v1.1, GPIO48 na v1.0).
 
 Desde 2026-12-10 o DevKitC-1 encaixa no soquete J5 da placa 01 (duas barras fêmea 1×22). O J10 da placa 02 chega ao J8 da placa 01 por um cabo 2×8, pino a pino, e as trilhas da placa 01 levam cada sinal ao pino do DevKit. Os GPIOs não mudaram, menos o do ~INT do BQ25798: passou do 21 (J3-18) ao 13 (J1-19), ao lado do ~CE, para a trilha que sai do carregador chegar ao DevKit sem atravessar para a outra fileira.
 
