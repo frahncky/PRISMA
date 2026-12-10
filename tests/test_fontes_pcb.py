@@ -70,3 +70,34 @@ def test_repositorio_movido_continua_valido(tmp_path, monkeypatch):
     velho.rename(novo)
     monkeypatch.setattr(gerar_pcb, "RAIZ", str(novo))
     assert gerar_pcb.fontes_mudadas(str(work)) == []
+
+
+@pytest.mark.parametrize("codigo", [1, 0])
+def test_drc_que_falha_nao_reaproveita_relatorio_velho(tmp_path, monkeypatch, codigo):
+    rel = tmp_path / "drc_final.json"
+    rel.write_text(json.dumps({"violations": [], "unconnected_items": [], "schematic_parity": []}),
+                   encoding="utf-8")
+
+    class Saida:
+        returncode, stdout, stderr = codigo, "", "falhou"
+
+    monkeypatch.setattr(gerar_pcb.subprocess, "run", lambda *a, **k: Saida())
+    with pytest.raises(SystemExit):
+        gerar_pcb.drc("placa.kicad_pcb", str(rel))
+    assert not rel.exists()
+
+
+def test_drc_le_o_relatorio_novo(tmp_path, monkeypatch):
+    rel = tmp_path / "drc_final.json"
+    rel.write_text('{"velho": true}', encoding="utf-8")
+
+    class Saida:
+        returncode, stdout, stderr = 0, "", ""
+
+    def cli(cmd, **k):
+        assert not rel.exists()
+        rel.write_text('{"violations": []}', encoding="utf-8")
+        return Saida()
+
+    monkeypatch.setattr(gerar_pcb.subprocess, "run", cli)
+    assert gerar_pcb.drc("placa.kicad_pcb", str(rel)) == {"violations": []}

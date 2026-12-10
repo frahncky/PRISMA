@@ -186,8 +186,13 @@ def drc(pcb, out, parity=False):
     cmd = [CLI, "pcb", "drc", "--format", "json", "-o", out, pcb]
     if parity:
         cmd.insert(3, "--schematic-parity")
-    subprocess.run(cmd, capture_output=True)
-    return json.load(open(out, encoding="utf-8"))
+    if os.path.exists(out):   # nunca ler o relatório de uma geração anterior
+        os.remove(out)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not os.path.exists(out):
+        sys.exit(f"DRC falhou (código {r.returncode}), sem relatório em {out}:\n{r.stdout}{r.stderr}")
+    with open(out, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def main():
