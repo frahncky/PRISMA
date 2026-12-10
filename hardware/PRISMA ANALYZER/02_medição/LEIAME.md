@@ -197,6 +197,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
   - em série, os dois somam ≈ 64 µs, mais que o período de 62,5 µs;
   - com SPI2 e SPI3 do ESP32-S3 lendo em paralelo, ≈ 32 µs.
 - **I2C.** DS2484 (0x18) e PCA9536 (0x41), com pull-ups de 2,2 kΩ na placa 02.
+- **Conector (2026-12-10).** O J10 é uma barra macho 2×8 de 90°: os pinos ficam paralelos à placa e saem 6 mm da borda. Um cabo 2×8, pino a pino, liga o J10 ao J8 da placa 01, onde o ESP32-S3 fica encaixado ([chicotes.md](../caixa/chicotes.md)). Os pull-ups R63–R68 ficam logo abaixo do J10.
 
 ## Impacto no firmware
 
@@ -223,6 +224,8 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 149 peças (com as redes LT5400 no lugar de 6 resistores soltos, e o C46 do isoPower). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 10 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
 
 Gerada de novo em 2026-12-09, com as correções da [revisão](../REVISAO_PCB.md): barreira de 7,2 mm, 3 mm entre a alta tensão e as outras redes, furos do lado da rede sem cobre em volta. DRC sem erros nem avisos, tudo conectado, paridade com o esquema. Medido na placa nova: 7,2 mm entre os lados em todas as camadas; 3,0 mm de cada fileira de alta tensão até qualquer outra rede, em todas as camadas.
+
+Gerada de novo em 2026-12-10, com o J10 de 90° na borda (pino 1 em (123; 6,6)) e os pull-ups logo abaixo dele, para a caixa ficar mais rasa: DRC sem erros, tudo conectado, paridade com o esquema. Sobram 8 avisos de serigrafia do J10 passando da borda, de propósito: o corpo do conector encosta nela. A barreira e as distâncias da alta tensão são as mesmas (áreas de regra e classe HV conferidas pelo DRC).
 
 | Região | O que tem | Por quê |
 |---|---|---|

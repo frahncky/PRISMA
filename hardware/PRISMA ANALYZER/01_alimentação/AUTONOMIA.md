@@ -35,7 +35,7 @@ Estimativa para escolher o pack. **Nada aqui foi medido no aparelho.** Os númer
 1. **~2,3 h de uso típico e ~3,4 h com a tela mais fraca.** É o suficiente para uma inspeção. Para campanhas longas, o uso é na tomada, ou no modo registrador quando existir.
 2. **A corrente por célula cai à metade.** No pico ficam 3,1 A por célula, folgado para células de capacidade alta, que não são as de alta descarga: 3,5 Ah e 10 A de descarga contínua bastam.
 3. **A placa 01 já foi pensada para isso.** O LEIAME prevê 1S2P com ICHG de 2–3 A, e o BATFET do BQ25798 aguenta 6 A RMS.
-4. **Cabe na caixa** se o suporte for de 2 células lado a lado (~78 × 42 × 20 mm) no lugar do berço atual, que é para 1 célula (78 × 22 mm), embaixo da placa 01. Isso é provável, mas falta conferir no `caixa.scad`.
+4. **Cabe na caixa** como pack de 2 células lado a lado, soldadas por ponto, com a proteção (≈ 70 × 38 × 19 mm), no berço de 74 × 40 mm da tampa, embaixo da placa 01. Desde 2026-12-10, com a caixa de 68 mm de profundidade, o suporte de 2 vias (~78 × 42 × 20 mm) não cabe: o berço ficou menor para deixar espaço aos plugues de 90° da placa 01 ([caixa](../caixa/LEIAME.md)).
 
 Um 1S3P ou 1S2P de 21700 dá ~3,3 h, mas pede um suporte maior e pesa ~45–50 g a mais que o 1S2P de 18650. Fica como alternativa se 2,3 h não bastarem.
 
@@ -44,7 +44,7 @@ Um 1S3P ou 1S2P de 21700 dá ~3,3 h, mas pede um suporte maior e pesa ~45–50 g
 - **LG INR18650-MJ1:** 3,5 Ah, 10 A.
 - **Samsung INR18650-35E:** 3,4 Ah, 8 A. Serve no 2P: 3,1 A por célula no pico.
 
-Use as duas células **iguais, do mesmo lote**, soldadas por ponto (não em suporte com mola) ou num suporte de 2 vias com contatos para ≥ 5 A. Compre de distribuidor com rastreio: há muita 18650 falsificada com capacidade inflada.
+Use as duas células **iguais, do mesmo lote**, soldadas por ponto (não em suporte com mola; o suporte de 2 vias não cabe mais na caixa). Compre de distribuidor com rastreio: há muita 18650 falsificada com capacidade inflada.
 
 ### BMS 1S
 
@@ -62,7 +62,7 @@ Use as duas células **iguais, do mesmo lote**, soldadas por ponto (não em supo
 ## O que muda no projeto
 
 - [ ] Placa 01: nada no esquema. ICHG de 2,5 A vem pelo I2C.
-- [x] Caixa: berço de 80 × 44 mm na tampa, com trilhos e vãos para 2 abraçadeiras (`caixa.scad`, `bat`).
+- [x] Caixa: berço de 74 × 40 mm na tampa, com trilhos e vãos para 2 abraçadeiras (`caixa.scad`, `bat`), para o pack de células soldadas (era 80 × 44 mm até 2026-12-10).
 - [x] Firmware do ESP: driver do BQ25798 (watchdog, ICHG, IINDPM, leitura de VBAT/IBAT/TS), bateria na linha de estado e aviso ao app. Firmware 0.16 com `ANALYZER_CHARGER=1` ([README do firmware](../../../firmware/analyzer_esp32s3/README.md#carregador-e-bateria-libanalyzer_acqbq25798-firmware-016)); testado no PC com o chip simulado, falta a bancada.
 - [x] App: indicador de bateria no painel, avisos no diagnóstico e desligamento controlado do Pi a 5 % sem fonte (quiosque com `--desligar-bateria`, [docs/quiosque.md](../../../docs/quiosque.md#bateria-do-analyzer)).
 - [ ] App: brilho da tela automático (o maior ganho de autonomia). Depende da tela escolhida: muitas telas HDMI de 10" não deixam o Pi controlar a luz de fundo.

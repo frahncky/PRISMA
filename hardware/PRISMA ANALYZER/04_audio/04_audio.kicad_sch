@@ -1674,7 +1674,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "e543a3fe-8e71-4bfd-becf-8183757ce9ad")
+		(uuid "b4728a91-38dd-4997-8095-1012b0a826dc")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x08")
@@ -1684,7 +1684,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "008578a4-0338-4656-9a1c-b734beca806b")
+		(uuid "cd5fe034-5e07-4a71-ac4e-dbf0fa08917f")
 		(property "Reference" "J1"
 			(at 22.86 44.45 0)
 			(effects
@@ -1703,7 +1703,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_PH_B8B-PH-K_1x08_P2.00mm_Vertical"
+		(property "Footprint" "Connector_JST:JST_PH_S8B-PH-K_1x08_P2.00mm_Horizontal"
 			(at 25.4 60.96 0)
 			(effects
 				(font
@@ -1724,28 +1724,28 @@
 			)
 		)
 		(pin "1"
-			(uuid "8792eace-e06d-4d2f-87dc-b7e7ec4f1f87")
+			(uuid "d72e6cef-983e-4278-a7d1-edd6e9ef0dda")
 		)
 		(pin "2"
-			(uuid "dd964844-e58c-4e1a-a155-d3d505402efd")
+			(uuid "eb9e04f4-3992-4f42-8f53-3fbd84388d5b")
 		)
 		(pin "3"
-			(uuid "74144b59-af8f-415f-bef3-5e978879e216")
+			(uuid "6206aa6e-070a-40f0-bcc2-f051448c634c")
 		)
 		(pin "4"
-			(uuid "0c9a49dd-626a-46f6-884f-7a96ee06ada9")
+			(uuid "c0f5911b-e4d0-415e-95a5-0a1ecdf97eeb")
 		)
 		(pin "5"
-			(uuid "29699c8e-373e-43a1-9c37-4a76eb5447a1")
+			(uuid "7402eccd-4a26-4cd7-877f-2e6a8f9da438")
 		)
 		(pin "6"
-			(uuid "ffe487ac-7827-4f6a-8797-0d38d23a0e7b")
+			(uuid "9d2426de-d3b3-4f78-9234-72843e670d1b")
 		)
 		(pin "7"
-			(uuid "e1d18af3-77a2-4638-814a-7b0ac362e014")
+			(uuid "91d2234b-82e7-43cf-ac69-908657e6cd8e")
 		)
 		(pin "8"
-			(uuid "a62a27fe-5e9b-43c7-b24e-3188ab036f44")
+			(uuid "129a1d36-4d97-49d6-ab72-f891cf24dbbc")
 		)
 		(instances
 			(project "04_audio"
@@ -1764,7 +1764,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cb335bcd-e3ac-42cd-a692-1d5a9c75bc0b")
+		(uuid "e2313616-581a-41cf-a81a-f59f24707018")
 	)
 	(label "+5V"
 		(at 17.78 53.34 180)
@@ -1774,7 +1774,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "e21a14e6-a0ec-47b5-85a6-42c1791a0f5b")
+		(uuid "4b581424-fe2d-440d-a506-c0b332873ab2")
 	)
 	(wire
 		(pts
@@ -1784,7 +1784,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3c11b937-d310-4ab4-a243-a091031599f9")
+		(uuid "08e9f092-c8a7-4ac6-8e42-a166a0b0ca14")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -1794,7 +1794,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "0ba38287-9739-4ed6-82f2-7a612d75f0b6")
+		(uuid "68d87d95-d722-4cba-9766-9d67cc2186c7")
 		(property "Reference" "#PWR001"
 			(at 17.78 62.23 0)
 			(effects
@@ -1823,7 +1823,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "c60a64e6-0fb6-43d7-888c-9db698e1329c")
+			(uuid "364cc4ab-08e9-4ce8-a273-aecf3594a781")
 		)
 		(instances
 			(project "04_audio"
@@ -1842,7 +1842,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "dcb794e0-c6be-4bc8-a9d1-2220caf0f82b")
+		(uuid "3cebd9ce-164a-4c97-80c6-bc5c70f244e5")
 	)
 	(label "+3V3"
 		(at 17.78 58.42 180)
@@ -1852,7 +1852,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "f8bfdb4a-311c-4d85-803e-ef8e9f3e9799")
+		(uuid "972da393-89c0-4f27-92b8-b4e74c834da7")
 	)
 	(wire
 		(pts
@@ -1862,7 +1862,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a470d447-6360-4c33-89e5-729db0ae0085")
+		(uuid "1e8e070b-73bd-4dbf-b6ce-f3c8997d1b58")
 	)
 	(label "BCLK"
 		(at 17.78 60.96 180)
@@ -1872,7 +1872,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "17d64cef-c64f-4b07-8add-917a71898595")
+		(uuid "5397057a-f8b7-44ed-9fdb-d31f23da12fd")
 	)
 	(wire
 		(pts
@@ -1882,7 +1882,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "11dae854-42f6-4e9c-81ed-b1dc9b577089")
+		(uuid "aeb02d59-c9e3-460d-b95f-f53e3c815455")
 	)
 	(label "LRCLK"
 		(at 17.78 63.5 180)
@@ -1892,7 +1892,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "128b6965-92e9-4c34-8e0a-d72d8678b64e")
+		(uuid "5ec9899c-77cb-4c35-8d4c-d7779ad2de93")
 	)
 	(wire
 		(pts
@@ -1902,7 +1902,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b9fecd27-a747-4d58-bb39-03f628652a44")
+		(uuid "d40ffda6-2949-4bc0-b1fb-f2df96d4527f")
 	)
 	(label "I2S_DIN"
 		(at 17.78 66.04 180)
@@ -1912,7 +1912,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "46ea41c9-7c0b-444f-a79c-a3afba4dea66")
+		(uuid "db8e907b-d234-4ce3-95b2-dbf47a53df99")
 	)
 	(wire
 		(pts
@@ -1922,7 +1922,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0c6eef39-3ff1-4704-929b-e93df5195b03")
+		(uuid "b7592767-6a61-44e3-ba5d-6bceabfd73a4")
 	)
 	(label "I2S_DOUT"
 		(at 17.78 68.58 180)
@@ -1932,7 +1932,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "a5e1bfe0-b091-4501-a64e-f4a57c79803c")
+		(uuid "c0f9fe5d-13a3-43d9-9c04-ba11d3dd8627")
 	)
 	(wire
 		(pts
@@ -1942,7 +1942,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "501424b0-1892-4f9c-b002-6c4f372bf792")
+		(uuid "9da99673-99df-4144-8451-f98933479940")
 	)
 	(label "AMP_SD"
 		(at 17.78 71.12 180)
@@ -1952,7 +1952,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "6ef1b946-3dc5-46e1-b068-c75bde5db687")
+		(uuid "7064b396-9571-484b-a711-722f1b0cb8cd")
 	)
 	(symbol
 		(lib_id "Audio:MAX98357A")
@@ -1962,7 +1962,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "b0586056-bbd9-4878-aad5-5a00e2477458")
+		(uuid "b3b71ff6-fd34-4e0c-b713-2ce675140891")
 		(property "Reference" "U1"
 			(at 78.74 39.37 0)
 			(effects
@@ -2002,55 +2002,55 @@
 			)
 		)
 		(pin "1"
-			(uuid "ddac75a2-0bc6-4c10-a5fb-28dc386eb115")
+			(uuid "3c0c254b-e476-4a50-b4cf-93c3ee461a8d")
 		)
 		(pin "2"
-			(uuid "ad872a3e-e585-460a-b2ad-dd1db62f7a8e")
+			(uuid "022b89ea-678a-4520-b35d-a3854d57f6bd")
 		)
 		(pin "3"
-			(uuid "16614720-65d3-41a9-9e03-3c1e0c89964b")
+			(uuid "e40a51af-bd69-490f-a458-fe4764c0dbad")
 		)
 		(pin "4"
-			(uuid "d2315aa5-01df-43e3-bb07-19c15d758577")
+			(uuid "0d9ce607-50d7-4e7a-b4b2-a7dde0533635")
 		)
 		(pin "5"
-			(uuid "570ba685-e298-44c5-aa5d-3df50e065876")
+			(uuid "c733b94c-dde7-4318-9c77-ad8e8247ff67")
 		)
 		(pin "6"
-			(uuid "bcaed287-946f-47fe-9d92-3f16b62a6340")
+			(uuid "64dd4a35-ca0d-480d-ba59-d02fc9b75cb5")
 		)
 		(pin "7"
-			(uuid "bce7550c-21e4-42b2-8cd6-fbfd733f1b15")
+			(uuid "88d6340f-55db-43bd-8e61-ec7a38c4d74b")
 		)
 		(pin "8"
-			(uuid "f584e618-681d-4e6c-af8b-5f3fa12ad647")
+			(uuid "24f404ed-4963-4684-a0fa-cd84520a580c")
 		)
 		(pin "9"
-			(uuid "c16087c1-f080-40f5-a3fc-27912edba002")
+			(uuid "cac287eb-5e48-471a-a300-c447a0b2c958")
 		)
 		(pin "10"
-			(uuid "ba5a7c9e-8980-49c4-a05e-abe4d74ecf22")
+			(uuid "656e45e6-477d-415e-848c-154f0921f24d")
 		)
 		(pin "11"
-			(uuid "a13b6780-0bae-48ca-adf3-941eade4aabc")
+			(uuid "1c4fc240-daef-4433-a7c6-c04e8439cd1a")
 		)
 		(pin "12"
-			(uuid "c4b91732-e0f0-43de-8194-0d513bde8473")
+			(uuid "037f571b-7192-4f38-a665-12e3c4ad9ab8")
 		)
 		(pin "13"
-			(uuid "39e42efd-d086-4963-9551-7de2259295d9")
+			(uuid "de65b875-5dfb-4d0a-95ca-7ae1e3f9ca62")
 		)
 		(pin "14"
-			(uuid "2963bb69-55bd-4bc2-9bff-6d935ee69bfc")
+			(uuid "65390e7c-d808-4352-9e0e-ccd05ba03adc")
 		)
 		(pin "15"
-			(uuid "ca132034-3153-49af-bfbd-e1a84d6967a6")
+			(uuid "1a6ec025-05f2-40e9-9a9d-76732fd3a857")
 		)
 		(pin "16"
-			(uuid "a0ddc29d-4020-4ca8-bae3-70ce014eda93")
+			(uuid "7d869915-a221-406b-9f4b-731d176aa2ca")
 		)
 		(pin "17"
-			(uuid "42da73d7-1024-467b-8198-a381aae3a9fc")
+			(uuid "3e9273ef-b168-43a3-bea0-c607f147b661")
 		)
 		(instances
 			(project "04_audio"
@@ -2069,7 +2069,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e2def996-2aa5-4684-9f27-50bbbd267d16")
+		(uuid "82b5105e-8e6a-42fa-8c07-8e74e84e5603")
 	)
 	(label "I2S_DIN"
 		(at 73.66 53.34 180)
@@ -2079,7 +2079,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "8c5e3999-5c2b-4f67-a2c6-59fc2453cc79")
+		(uuid "596ea3dd-9aa6-40a0-b984-b5eb0cdd80cc")
 	)
 	(wire
 		(pts
@@ -2089,7 +2089,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e5771b21-b819-4018-b6de-f9fe281e8b24")
+		(uuid "30f42ef8-6606-4be2-bdc6-049b4377ca02")
 	)
 	(label "+5V"
 		(at 73.66 66.04 180)
@@ -2099,7 +2099,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "83154fcb-b78d-4d60-be5e-dcac8abf2d03")
+		(uuid "e0b15bb2-8fe5-41a5-a5de-d56ecc758081")
 	)
 	(wire
 		(pts
@@ -2109,7 +2109,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3a71c588-ba5f-4373-bab8-af9a43d41b48")
+		(uuid "b8b0046a-594a-4274-b2d3-88efd736d2e3")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2119,7 +2119,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "fd7d62b4-1d06-4ddc-8511-4de5dce819c3")
+		(uuid "bb6e9eb7-3bcc-44fa-88e2-a9a39d4f6689")
 		(property "Reference" "#PWR002"
 			(at 86.36 82.55 0)
 			(effects
@@ -2148,7 +2148,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "dbeb8fc1-373a-4df5-9a09-2cd16fdc1e4a")
+			(uuid "651815b0-f5dd-450f-883a-ad15c7abdbd6")
 		)
 		(instances
 			(project "04_audio"
@@ -2167,7 +2167,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ac5830a5-58fc-4673-ba43-b6bcfafbca33")
+		(uuid "f4360808-b914-47d7-a238-cb755ea3538a")
 	)
 	(label "SD_MODE"
 		(at 73.66 63.5 180)
@@ -2177,15 +2177,15 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "dade6d99-3fcb-412e-9741-6a1cf34bb4b9")
+		(uuid "769680be-424a-4a64-91e6-cde8a0010620")
 	)
 	(no_connect
 		(at 99.06 58.42)
-		(uuid "ed77e4bb-cd84-48f3-aaa0-62dd7ddc24a1")
+		(uuid "5efc174b-4e31-4f89-aa81-dd07def09478")
 	)
 	(no_connect
 		(at 99.06 60.96)
-		(uuid "96d810eb-b131-46aa-8bfa-2bfc34a9ddda")
+		(uuid "7932a7fd-f57a-4763-bba2-45965edb8aad")
 	)
 	(wire
 		(pts
@@ -2195,7 +2195,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "fed943a8-2e64-4285-9859-60228a9bd22b")
+		(uuid "65598559-6bf1-4e9a-832c-056af4ac096a")
 	)
 	(label "+5V"
 		(at 88.9 45.72 90)
@@ -2205,7 +2205,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "e0985e0a-5d65-4db4-a693-76b6fdf51a4c")
+		(uuid "96acc853-b2a8-4d45-892b-a5fa7c23b540")
 	)
 	(wire
 		(pts
@@ -2215,7 +2215,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "574b3376-bcbc-4e18-98b3-b99113e1c0ac")
+		(uuid "deb8ea98-f813-48e9-8aec-b0e3d3bf2723")
 	)
 	(label "SPK_P"
 		(at 104.14 53.34 0)
@@ -2225,7 +2225,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "6b6bb86b-075b-4932-9044-cb7e01ac9066")
+		(uuid "9e4fd7f4-e430-4aa5-a419-9d0bf95b95e0")
 	)
 	(wire
 		(pts
@@ -2235,7 +2235,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "57f9cc9a-1205-4b8c-a680-9c594cddf12e")
+		(uuid "d434e0ca-973a-44d6-8086-1c0818142de3")
 	)
 	(label "SPK_N"
 		(at 104.14 55.88 0)
@@ -2245,15 +2245,15 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "b73b6bdc-ea48-4f81-928f-7b2fdba940a9")
+		(uuid "785bf691-1438-48a9-9f3d-b9375918fb69")
 	)
 	(no_connect
 		(at 99.06 66.04)
-		(uuid "5947c245-98f3-4360-a251-8c5b09e64d88")
+		(uuid "97c32d40-8bf6-4b2b-b552-3ad882166286")
 	)
 	(no_connect
 		(at 99.06 68.58)
-		(uuid "b0bf2b50-3a6a-405a-bb6f-6892ab2df97b")
+		(uuid "94282e73-8e2f-4868-a3db-6454639baf33")
 	)
 	(wire
 		(pts
@@ -2263,7 +2263,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c8160e72-a863-44b8-90d4-6952f1815bd9")
+		(uuid "988657f3-872a-43ac-8bea-02346b52d934")
 	)
 	(label "LRCLK"
 		(at 73.66 58.42 180)
@@ -2273,7 +2273,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "da6796f7-dedc-425c-bdbe-e9ab7a61f230")
+		(uuid "28561732-b200-4d67-97f7-84e36998afdc")
 	)
 	(wire
 		(pts
@@ -2283,7 +2283,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "aa7896f0-9542-4208-84b3-0d2d59bb89bf")
+		(uuid "95cdb63e-f27d-4075-a843-b677ffc66d63")
 	)
 	(label "BCLK"
 		(at 73.66 55.88 180)
@@ -2293,7 +2293,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "77b5f3f3-004e-4e04-885c-488ad846768e")
+		(uuid "9f510d51-a20e-45f8-b513-aaa2c87acac7")
 	)
 	(wire
 		(pts
@@ -2303,7 +2303,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "57fa9d8a-c365-462f-8c8c-e34edf327db5")
+		(uuid "c8d86509-9b66-4626-a0c5-a63f33e6b1a4")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2313,7 +2313,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "230f068b-810c-4e2a-ae29-acee00865b2b")
+		(uuid "cce6126e-5d42-4992-9ab1-05ad0113e6e6")
 		(property "Reference" "#PWR003"
 			(at 91.44 82.55 0)
 			(effects
@@ -2342,7 +2342,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "2dbfe59e-1f66-4da7-bc1f-435b9d4237b4")
+			(uuid "9156a15f-efc9-4ef7-aa3a-68d4c4c10cfe")
 		)
 		(instances
 			(project "04_audio"
@@ -2361,7 +2361,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "51aa2c60-c4da-478d-aa74-08dd9c9e5af7")
+		(uuid "5218f5ab-357d-4b79-8950-70fd56c48d7c")
 		(property "Reference" "R1"
 			(at 66.04 82.55 0)
 			(effects
@@ -2401,10 +2401,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "cdf069ac-6acb-4cd3-8251-45eff22ace4c")
+			(uuid "c01a1fbf-bc4e-4502-8020-09b0c15adbe2")
 		)
 		(pin "2"
-			(uuid "82ef15b9-a991-47b2-9c80-4921aa0a32bd")
+			(uuid "3e63cfd8-7129-4c90-a655-0172001db101")
 		)
 		(instances
 			(project "04_audio"
@@ -2423,7 +2423,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "816edb95-5429-4261-b8d9-7f045b0c34fd")
+		(uuid "e0f9fda9-97b2-4331-8be9-7571e40735e5")
 	)
 	(label "AMP_SD"
 		(at 63.5 77.47 90)
@@ -2433,7 +2433,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "bb99909e-464f-464b-a438-2b2aa41dc58b")
+		(uuid "6ae7dab4-9e33-4557-a1a2-c6a6323d6ed1")
 	)
 	(wire
 		(pts
@@ -2443,7 +2443,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "77fcf173-b8ed-487d-a103-037f40ee7072")
+		(uuid "6c86ce7c-a430-4816-becc-a4f27cccc705")
 	)
 	(label "SD_MODE"
 		(at 63.5 90.17 270)
@@ -2453,7 +2453,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "43455def-8cb5-4db0-ab90-e34b0af6b31d")
+		(uuid "372dcd30-d16e-4aa5-bf7c-be9f35959a02")
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -2463,7 +2463,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "2262b599-8cb4-4432-8ed7-1978617e33a3")
+		(uuid "9384fd10-702d-495c-9bde-3144bc9b813a")
 		(property "Reference" "C1"
 			(at 78.74 87.63 0)
 			(effects
@@ -2503,10 +2503,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "f86c9ae4-7920-442e-97db-fd30e1be2fad")
+			(uuid "5f7e900b-cac9-4603-9bda-23c0e9f5ef03")
 		)
 		(pin "2"
-			(uuid "8cb2e6f3-61a5-4f5b-8a8d-f176678f9c3a")
+			(uuid "6b6090aa-ae93-419c-bdf3-59b134af8a5b")
 		)
 		(instances
 			(project "04_audio"
@@ -2525,7 +2525,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cdc0b35c-6a2a-45e4-9be8-191c75d058d1")
+		(uuid "32e1aae5-68ad-4435-a9d7-027f3e2d9254")
 	)
 	(label "+5V"
 		(at 76.2 82.55 90)
@@ -2535,7 +2535,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d982cc67-7547-4df8-87dd-e36ef5636925")
+		(uuid "ff30c357-782a-4630-addb-9163a0e67344")
 	)
 	(wire
 		(pts
@@ -2545,7 +2545,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b50b7bae-2634-420e-94ee-9fae86fab30d")
+		(uuid "c9514407-ba07-4b6d-858f-1c7a1b914a31")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2555,7 +2555,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "231bff24-0447-4db3-aadd-e5efe4017f4f")
+		(uuid "c5535fa5-7924-46eb-83a4-95275551a4de")
 		(property "Reference" "#PWR004"
 			(at 76.2 101.6 0)
 			(effects
@@ -2584,7 +2584,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "88374370-88fe-4411-9070-e0c26e519bd0")
+			(uuid "73ec0890-b945-4ece-9e92-30eed23c8a87")
 		)
 		(instances
 			(project "04_audio"
@@ -2603,7 +2603,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "56ffaa3c-8071-4097-ad89-161fd2f97d70")
+		(uuid "d21b03fb-afe1-4134-a060-418468606869")
 		(property "Reference" "C2"
 			(at 91.44 87.63 0)
 			(effects
@@ -2643,10 +2643,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "680e8e8d-f88e-481c-8db5-25a0cf28dde5")
+			(uuid "b6d14f24-ced9-44a1-822b-83bc6064ce88")
 		)
 		(pin "2"
-			(uuid "7e7e7e19-e050-4463-9635-28c292f33191")
+			(uuid "1e0c5eb4-3abd-4f66-aa8e-05220293bb07")
 		)
 		(instances
 			(project "04_audio"
@@ -2665,7 +2665,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c04ab88a-7d80-4502-b4e7-17b0793143d2")
+		(uuid "572b94ee-c8e5-4ea2-a244-c5e6c0a82ccb")
 	)
 	(label "+5V"
 		(at 88.9 82.55 90)
@@ -2675,7 +2675,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "a304437a-a2ee-4de0-8b39-a77ff539ef1b")
+		(uuid "37f90c1a-b401-4806-b429-26ce4c31753e")
 	)
 	(wire
 		(pts
@@ -2685,7 +2685,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5be0454c-afbe-47e6-9cdf-2279ab92655b")
+		(uuid "c96a96ff-6cee-4ee2-a805-b5f336636f69")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2695,7 +2695,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "7d1bc70d-f427-4a99-b793-8e580b8de00c")
+		(uuid "11b49422-a02f-4b94-99ed-e3c3b1e50336")
 		(property "Reference" "#PWR005"
 			(at 88.9 101.6 0)
 			(effects
@@ -2724,7 +2724,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "bf1ee6e2-eb26-4004-acee-299c77bf2122")
+			(uuid "7a71a9a6-3128-4674-ae4e-e0fbf8bac96e")
 		)
 		(instances
 			(project "04_audio"
@@ -2743,7 +2743,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "e82671f3-f6a0-4845-b7da-372f8b249cb3")
+		(uuid "9bbb1113-d794-4a1d-a381-960ce9f8a8f3")
 		(property "Reference" "J2"
 			(at 128.27 57.15 0)
 			(effects
@@ -2762,7 +2762,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical"
+		(property "Footprint" "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal"
 			(at 132.08 60.96 0)
 			(effects
 				(font
@@ -2783,10 +2783,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "53a332bc-932d-4a9c-8a11-7e09876806d9")
+			(uuid "ee928013-d417-47b1-be4f-2f046d5cf91e")
 		)
 		(pin "2"
-			(uuid "5146765d-b6ff-45cd-b510-3cc3710e059e")
+			(uuid "02ecba0a-0eaa-4819-a09e-b6cf74a67f93")
 		)
 		(instances
 			(project "04_audio"
@@ -2805,7 +2805,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cc9aaef5-400a-456c-83ed-3d2d9a2bd673")
+		(uuid "b8ff1429-eecc-41ec-9171-f1595c7e2a96")
 	)
 	(label "SPK_P"
 		(at 124.46 60.96 180)
@@ -2815,7 +2815,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "ccd963ac-16f9-4bca-b298-4dec991a7bd2")
+		(uuid "d817769b-c86a-470a-9f09-233e809d115f")
 	)
 	(wire
 		(pts
@@ -2825,7 +2825,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ff84a415-a5f6-42b4-9a45-6147603330cd")
+		(uuid "2b9e6e26-1faf-437d-90af-7c4b36614cb0")
 	)
 	(label "SPK_N"
 		(at 124.46 63.5 180)
@@ -2835,7 +2835,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "23e5d52c-8534-4210-81e5-13c88556fcdc")
+		(uuid "b90a2068-4f6a-47cd-8342-4b3ce357ec5e")
 	)
 	(symbol
 		(lib_id "Sensor_Audio:ICS-43434")
@@ -2845,7 +2845,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "b5f62daf-4f59-4322-aaae-10343a7f41f6")
+		(uuid "5803835b-fc6d-4ceb-b601-4b0507a15763")
 		(property "Reference" "U2"
 			(at 81.28 100.33 0)
 			(effects
@@ -2885,22 +2885,22 @@
 			)
 		)
 		(pin "1"
-			(uuid "a08a09fd-1df0-434a-84da-f866adf27871")
+			(uuid "dc401434-6ddb-41b3-82c5-39c36eb53fd4")
 		)
 		(pin "2"
-			(uuid "d9b2fc0a-fdc1-42cc-bcc4-d02d0912ad26")
+			(uuid "46104163-b517-4294-a220-b5f481b8207c")
 		)
 		(pin "3"
-			(uuid "a5631edf-c8a6-4950-a520-4d547cb9187b")
+			(uuid "1b3cf3e1-5422-463b-b46f-f0bad011b5f2")
 		)
 		(pin "4"
-			(uuid "3f42969d-a6cf-4234-abfd-be5d33711561")
+			(uuid "8529f37e-dbc8-4535-8788-5b222c2a501e")
 		)
 		(pin "5"
-			(uuid "577f3d44-a821-46c7-986b-953e72893c4e")
+			(uuid "61f35c1a-6874-4fd4-be39-292b505f9664")
 		)
 		(pin "6"
-			(uuid "16575d36-ef97-406f-9627-3deca74f5d27")
+			(uuid "9a0c80ba-c34b-40cd-a505-09f2a37a14fb")
 		)
 		(instances
 			(project "04_audio"
@@ -2919,7 +2919,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9cc1d75b-499a-498c-9de6-d0c001b50c2d")
+		(uuid "7142f189-b3ea-450d-b6ed-3e8e331a1293")
 	)
 	(label "LRCLK"
 		(at 101.6 114.3 0)
@@ -2929,7 +2929,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "9cdaa634-eb6b-449e-8cc9-92d7b4c68f86")
+		(uuid "73f2d1e6-cdd2-4c37-9ef7-00c9abf3b3aa")
 	)
 	(wire
 		(pts
@@ -2939,7 +2939,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e531b5a6-aa27-4be2-ab10-f0c81d908e05")
+		(uuid "123b682b-c32d-487c-b3f1-55dcae538f1c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2949,7 +2949,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "88b7fae5-095f-4298-bf76-8f96e6bbfe3e")
+		(uuid "eb3b35a2-149a-4568-bfb1-dbf3406407d3")
 		(property "Reference" "#PWR006"
 			(at 76.2 120.65 0)
 			(effects
@@ -2978,7 +2978,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "a7c58e79-4790-407f-9daa-b7c5ede95d80")
+			(uuid "9f1fb411-4330-40fa-8fa1-2977d24d880a")
 		)
 		(instances
 			(project "04_audio"
@@ -2997,7 +2997,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "33018a24-0919-4b92-adc5-30f5ccdd1d9b")
+		(uuid "75b142e3-78cf-4fce-9110-743a7b39ee1a")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3007,7 +3007,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "b79a5ec4-bf3a-4c0f-905d-5a15ef04e509")
+		(uuid "36092a67-74c5-4f75-90d4-29a3154dca76")
 		(property "Reference" "#PWR007"
 			(at 88.9 133.35 0)
 			(effects
@@ -3036,7 +3036,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "701022a4-fd88-4fce-ac28-12a383f858d6")
+			(uuid "b7ec303d-59ce-4b36-bb8f-ea7eb2fdc6fe")
 		)
 		(instances
 			(project "04_audio"
@@ -3055,7 +3055,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "897d268a-eda1-480c-a74d-508e41e4504a")
+		(uuid "a408d527-91f4-4d0e-a94a-767485a55f37")
 	)
 	(label "BCLK"
 		(at 101.6 116.84 0)
@@ -3065,7 +3065,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "b4c5d3ea-2bcf-453d-8c22-a6d2fec441bf")
+		(uuid "2f21f110-8fbf-4b9e-93fe-5956de8efc63")
 	)
 	(wire
 		(pts
@@ -3075,7 +3075,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9788eb29-e192-4621-9550-e7b7b25f706b")
+		(uuid "c512e5a7-d33d-4b7e-8ff2-e570aa5812e8")
 	)
 	(label "+3V3"
 		(at 88.9 106.68 90)
@@ -3085,7 +3085,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "b59d0885-1a1b-4cc3-b21f-fec41f00414e")
+		(uuid "243154c8-1648-46d2-a4db-a0a31e75e044")
 	)
 	(wire
 		(pts
@@ -3095,7 +3095,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ca39fc94-a48d-40ae-b701-7ee0585588b8")
+		(uuid "e77b93a7-a59a-45f5-abc0-9b9611cbbc34")
 	)
 	(label "I2S_DOUT"
 		(at 101.6 119.38 0)
@@ -3105,7 +3105,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "577ab967-9ad1-4e90-ba93-5f20ed0bed90")
+		(uuid "5c611a19-ccb7-4487-983c-7b8e14286d4a")
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -3115,7 +3115,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "a9daaf8a-f7a7-4107-9ddd-980df2d7fdf8")
+		(uuid "43492102-80d1-4386-9604-18c6380635ab")
 		(property "Reference" "C3"
 			(at 116.84 115.57 0)
 			(effects
@@ -3155,10 +3155,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "f3dec949-62bb-457b-8cac-43fa9aaa9ae7")
+			(uuid "a7d5e11a-4591-4b3b-bb50-4afe966fe7a1")
 		)
 		(pin "2"
-			(uuid "17882e9d-8637-482e-8028-10b865ab256d")
+			(uuid "6475c0b8-f5c4-471b-9cd9-a09e8f2e07f7")
 		)
 		(instances
 			(project "04_audio"
@@ -3177,7 +3177,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a9e83b2d-bdbc-4d16-a0b9-858c8181ae22")
+		(uuid "59d5e850-43aa-41c6-9a40-1065fc498016")
 	)
 	(label "+3V3"
 		(at 114.3 110.49 90)
@@ -3187,7 +3187,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "9ee5e524-e1e1-4109-a3fb-092fb9b515f2")
+		(uuid "b366f882-c2f4-432e-a199-cfff8120e2ea")
 	)
 	(wire
 		(pts
@@ -3197,7 +3197,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c79c804b-37ce-43cc-8a96-5cef8aec1722")
+		(uuid "401a7d16-9879-40de-a13d-8a9b25b66beb")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3207,7 +3207,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "47be0784-282e-4d32-8c35-b091b7da45e9")
+		(uuid "19b008e8-ed03-4137-994c-49049302c8ab")
 		(property "Reference" "#PWR008"
 			(at 114.3 129.54 0)
 			(effects
@@ -3236,7 +3236,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "2dd8c88c-763b-42dc-be41-23eace26d0cf")
+			(uuid "f8b063e1-5a28-495a-b546-27b079ebfd20")
 		)
 		(instances
 			(project "04_audio"
@@ -3255,7 +3255,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "c5f3fc42-b8a5-4e57-9c93-c299fb376116")
+		(uuid "ef76a28c-b0e1-4741-8135-b5816564a8fa")
 		(property "Reference" "R2"
 			(at 129.54 115.57 0)
 			(effects
@@ -3295,10 +3295,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "9430765d-b83a-452f-a66d-e6f6f0dc2186")
+			(uuid "fa74dfbb-a05c-46a0-aa27-b24c011c38b6")
 		)
 		(pin "2"
-			(uuid "4849b5fb-f05d-4256-b223-b2bc8980acf1")
+			(uuid "982d5bdf-0a51-440f-91da-9d852eae1be5")
 		)
 		(instances
 			(project "04_audio"
@@ -3317,7 +3317,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "240b02e8-7c45-4b92-aedd-bef74ffd894e")
+		(uuid "40119d46-58f9-4fe9-aabf-7fd1a41dbcd0")
 	)
 	(label "I2S_DOUT"
 		(at 127 110.49 90)
@@ -3327,7 +3327,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "2d91fc47-2b3c-45e3-a0de-b957d97a88ca")
+		(uuid "8d7515c6-6f16-4c47-ba88-b3d95ec155d2")
 	)
 	(wire
 		(pts
@@ -3337,7 +3337,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "81549e1f-6f06-434c-9404-07f32e1f8ee1")
+		(uuid "ccb223a2-146d-4e75-8681-ccd51267123e")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3347,7 +3347,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "ec914a01-4b32-46be-9ffc-5e14b34f8ef2")
+		(uuid "a4543f39-4c6d-4ca8-81a4-bb356cfb8ad7")
 		(property "Reference" "#PWR009"
 			(at 127 129.54 0)
 			(effects
@@ -3376,7 +3376,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "4d2c22eb-fd51-4a27-b640-8ccbb55f6680")
+			(uuid "78486d68-6ad0-4571-8256-eaa843d7a4d5")
 		)
 		(instances
 			(project "04_audio"
@@ -3395,7 +3395,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "41c6ccf1-9f22-4f04-91a2-004932ee2473")
+		(uuid "1d883762-894a-4f19-bd3d-1b1fb31c26e9")
 		(property "Reference" "#PWR010"
 			(at 152.4 107.95 0)
 			(effects
@@ -3424,7 +3424,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "fb74c84e-b621-43e8-80a6-da2534297d79")
+			(uuid "52c4303a-4090-4789-bea2-9a07af12f46a")
 		)
 		(instances
 			(project "04_audio"
@@ -3443,7 +3443,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6f11d9a3-ae6e-4fe2-a5d7-b4acf04166bb")
+		(uuid "987e4550-0da2-4d2e-9771-6f12ecb6de6b")
 	)
 	(label "+5V"
 		(at 152.4 104.14 270)
@@ -3453,7 +3453,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "352be765-2bc7-4169-a005-4335b7398860")
+		(uuid "dd6aa388-5d8f-45ee-b90f-e164da93087f")
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
@@ -3463,7 +3463,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "5f7aaa6b-bd9b-4562-9a55-e4da7a885d27")
+		(uuid "0a35e3b0-8dd5-4538-81e5-3361e906194a")
 		(property "Reference" "#PWR011"
 			(at 162.56 107.95 0)
 			(effects
@@ -3492,7 +3492,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "67963871-afc4-41b6-898b-531bc6fa70da")
+			(uuid "1fec8036-d11c-45f2-9ecd-0f5a2971089f")
 		)
 		(instances
 			(project "04_audio"
@@ -3511,7 +3511,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "eb7c9c66-e80a-403c-8043-46c5a1a1fd7c")
+		(uuid "8f2435bf-9add-42eb-9f94-6a291130c0ba")
 	)
 	(label "+3V3"
 		(at 162.56 104.14 270)
@@ -3521,7 +3521,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "39368513-acfa-4fb2-9a93-050b0fc6267e")
+		(uuid "5da69bec-b016-45c8-a346-4fdf98bb1e2a")
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
@@ -3531,7 +3531,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "7cb1fad4-e9e8-48f6-86fd-b06eaee957af")
+		(uuid "404ad21d-6f88-404e-9138-c2ebe2f51ee3")
 		(property "Reference" "#PWR012"
 			(at 172.72 107.95 0)
 			(effects
@@ -3560,7 +3560,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "325a15b0-5ea0-4bb0-9fce-978186680c46")
+			(uuid "71926f50-fcd8-4bc4-862e-8486bc212912")
 		)
 		(instances
 			(project "04_audio"
@@ -3579,7 +3579,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d09e2194-6690-411d-a51a-34e3ef1dd2ae")
+		(uuid "b540b4cf-3f1e-4879-8ac4-fb42f218bc24")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3589,7 +3589,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "480fc304-4b55-4599-8a66-e6e034c44c28")
+		(uuid "c3d06def-350c-4640-8de9-9dc3f05b1821")
 		(property "Reference" "#PWR013"
 			(at 172.72 110.49 0)
 			(effects
@@ -3618,7 +3618,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "8456de06-0a72-4d9b-b848-bf23d500cb95")
+			(uuid "0bb4dc34-6212-4e59-9743-2f38d2a440b2")
 		)
 		(instances
 			(project "04_audio"

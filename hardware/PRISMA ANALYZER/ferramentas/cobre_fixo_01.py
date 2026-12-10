@@ -21,6 +21,7 @@ ERR = MM(0.005)
 FOLGA = 0.2          # zona fixa -> outra rede (a classe HighCurrent pede 0,15)
 PRIO = 20            # acima das zonas de potencia.py (10) e do GND das faces (0)
 NUCLEO = 0.3         # recuo da área proibida dentro de cada zona fixa
+U3_DX = 6.5          # boost +5V_AUX deslocado para a direita (2026-12-10): espaço para o soquete do ESP32
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
 
 
@@ -227,6 +228,44 @@ def aplicar(board):
     # BTST2: o pad de C2 fica entre o SW2 e a faixa de BAT; sai por via para B.Cu
     c.trilha("/BTST2", F, [(61.2, 21.68), (62.1, 21.0)])
     c.via("/BTST2", 62.1, 21.0, 0.5, 0.25)
+    # PROG e REGN (2026-12-10): com o soquete do ESP32, o I²C, o ~CE e o ~QON descem do U1 e o
+    # Freerouting deixava estes dois sem ligar. É o traçado que ele fez na rev B: o REGN sai à
+    # esquerda, passa sob a fileira de baixo do U1 em B.Cu e sobe pela via no pad 1 do R4 (o R6
+    # ao lado, em F.Cu; o C3 também pela via no pad); o PROG sai à direita e desce ao R3 por B.Cu.
+    c.trilha("/REGN", F, [(54.1, 25.0), (53.5013, 25.0), (53.3388, 25.1625)])
+    c.via("/REGN", 53.3388, 25.1625)
+    c.via("/REGN", 52.2, 28.075)
+    c.trilha("/REGN", B, [(53.3388, 25.1625), (53.8075, 25.6312), (53.8075, 26.4675), (55.665, 28.325),
+                          (65.5, 28.325)])
+    c.trilha("/REGN", B, [(52.2, 28.075), (53.8075, 26.4675)])
+    c.via("/REGN", 65.5, 28.325)
+    c.trilha("/REGN", F, [(65.5, 28.325), (68.0, 28.325)])
+    c.trilha("/PROG", F, [(57.9, 25.0), (59.067, 25.0), (59.1466, 25.0796), (60.5201, 25.0796),
+                          (60.6731, 24.9266)])
+    c.via("/PROG", 60.6731, 24.9266)
+    c.trilha("/PROG", B, [(60.6731, 24.9266), (60.6731, 26.185), (61.8485, 27.3604)])
+    c.via("/PROG", 61.8485, 27.3604)
+    c.trilha("/PROG", F, [(61.8485, 27.3604), (62.0354, 27.3604), (63.0, 28.325)])
+    # ACDRV1, ACDRV2, SDRV, BTST2 e ~INT (2026-12-10): também como na rev B. Sem isso o Freerouting
+    # encostava o ACDRV2 no pino do ACDRV1 e não achava saída para o ~INT, preso entre o BAT, o PROG
+    # e o SDRV. O ACDRV2 passa entre os pads do C3; o ~INT desce em B.Cu entre as colunas R4/R5 e
+    # R6/R7 e chega ao J1-19 do DevKit (GPIO13) pela direita.
+    c.trilha("/ACDRV1", F, [(55.4, 26.9), (55.4, 27.427), (50.746, 32.08), (39.64, 32.08), (38.56, 31.0)])
+    c.trilha("/ACDRV2", F, [(55.0, 26.9), (55.0, 27.307), (53.965, 28.343), (53.296, 28.343),
+                            (52.932, 27.978), (52.932, 27.6), (52.632, 27.3), (44.965, 27.3)])
+    c.via("/ACDRV2", 44.965, 27.3)
+    c.trilha("/ACDRV2", B, [(44.965, 27.3), (38.56, 20.895), (38.56, 17.0)])
+    c.trilha("/SDRV", B, [(58.75, 22.75), (58.75, 26.23), (60.02, 27.5)])
+    c.via("/SDRV", 60.02, 27.5)                    # no pad 1 do C4
+    c.trilha("/BTST2", F, [(57.862, 25.4), (57.894, 25.431), (60.398, 25.431), (60.445, 25.478),
+                           (61.896, 25.478), (62.1, 25.274)])
+    c.via("/BTST2", 62.1, 25.274)
+    c.trilha("/BTST2", B, [(62.1, 25.274), (62.1, 21.0)])
+    c.trilha("/~{INT}", F, [(57.9, 24.6), (59.303, 24.6), (59.375, 24.528)])
+    c.via("/~{INT}", 59.375, 24.528)
+    c.trilha("/~{INT}", B, [(59.375, 24.528), (59.539, 24.364), (60.891, 24.364), (61.225, 24.698),
+                            (61.225, 25.187), (62.492, 26.454), (66.75, 26.454), (66.75, 36.6),
+                            (61.07, 42.28), (58.23, 42.28)])
 
     c.zona("GND", F, [ret(54.6, 24.0, 55.95, 26.4), ret(55.85, 23.7, 56.15, 24.1)])
     c.zona("/SYS", F, [ret(56.15, 24.0, 57.4, 26.4), ret(56.75, 23.7, 57.05, 24.1)])
@@ -245,8 +284,10 @@ def aplicar(board):
     c.zona("/BAT", F, [ret(58.0, 23.65, 59.4, 24.3), ret(59.2, 22.5, 70.0, 24.3),
                        ret(61.7, 21.8, 99.72, 24.3), ret(70.0, 21.8, 99.72, 25.6),
                        ret(94.28, 20.4, 99.72, 22.5)])
-    # BAT_PACK: F2 -> J3 e R8
-    c.zona("/BAT_PACK", F, [ret(94.28, 13.6, 114.75, 19.75), ret(103.4, 19.0, 104.6, 20.6)])
+    # BAT_PACK: J3 (XT30 de 90° na borda y = 0, pino 1 em 84; 11,5) -> F2 (pino 1 em cima) e R8 (sente
+    # junto do J3). Uma faixa entre o J3 e o F2, acima dos pads do J8 (y <= 7,5).
+    c.zona("/BAT_PACK", F, [ret(82.25, 9.75, 99.72, 13.25), ret(94.28, 9.75, 99.72, 15.57),
+                            ret(87.6, 12.0, 88.75, 15.6)])
 
     # VBUS: Q4 e Q2 (drenos) numa coluna, C5–C7, e uma faixa até os pinos 2/3 do U1.
     # A faixa estreita junto do U1 deixa passar STAT por cima e BTST1/REGN por baixo.
@@ -275,7 +316,8 @@ def aplicar(board):
     c.zona("/SYS", B, [ret(55.9, 16.5, 57.4, 26.4), ret(57.4, 16.5, 59.0, 21.9), ret(59.0, 16.5, 76.5, 20.2)])
 
     # ---- boosts: SYS nos indutores por fileiras de vias; +5V_HMI até J6/J7 ----------
-    for x0, ref in ((22.75, "L2"), (60.75, "L3")):
+    # (o U3 e vizinhos ficam U3_DX à direita das posições da rev B; placa_01.py usa o mesmo valor)
+    for x0, ref in ((22.75, "L2"), (60.75 + U3_DX, "L3")):
         for k in range(5):
             c.via("/SYS", x0 + 0.55 + 1.2 * k, 49.05)
         cap = x0 - 3.65                             # pad SYS de C23/C24 (C34/C35)
@@ -284,7 +326,7 @@ def aplicar(board):
     # VCC dos TPS61089 (pino 2 = saída do LDO interno): C21 (C32) colado no pino, com o GND
     # por via ao plano In1. O FSW (pino 1) sobe direto e passa por cima do capacitor até
     # o R14 (R19); o FB (pino 3) sai por baixo dele.
-    for dx, n in ((0.0, "H"), (38.0, "A")):
+    for dx, n in ((0.0, "H"), (38.0 + U3_DX, "A")):
         c.trilha(f"/VCC_{n}", F, [(24.83 + dx, 61.75), (23.5 + dx, 61.75)])
         c.trilha("GND", F, [(21.925 + dx, 61.45), (20.9 + dx, 61.45)], 0.4)
         c.via("GND", 20.9 + dx, 61.45)
@@ -298,10 +340,10 @@ def aplicar(board):
     c.via("GND", 89.95, 62.61)
 
     # nó de chaveamento: L2:2 (L3:2) -> pino 11 do TPS61089, com R14/C20 (R19/C31) nas pontas
-    for dx, rede in ((0.0, "/SW_H"), (38.0, "/SW_A")):
+    for dx, rede in ((0.0, "/SW_H"), (38.0 + U3_DX, "/SW_A")):
         c.zona(rede, F, [ret(22.75 + dx, 56.0, 29.67 + dx, 59.1), ret(25.45 + dx, 59.0, 26.55 + dx, 60.9)])
     c.zona("/+5V_HMI", F, [ret(26.12, 63.0, 27.22, 65.3), ret(25.3, 65.0, 26.7, 76.0),
                            ret(23.3, 68.9, 28.7, 70.05), ret(23.3, 74.1, 28.7, 75.6),
-                           ret(12.7, 75.4, 33.3, 81.5), ret(12.7, 75.4, 15.3, 85.3),
-                           ret(30.7, 75.4, 33.3, 85.3)])
+                           ret(9.0, 75.4, 28.7, 81.5), ret(9.0, 75.4, 11.6, 85.3),     # J6 (10,3; 84)
+                           ret(20.5, 75.4, 23.1, 85.3)])                               # J7 (21,8; 84)
     return c

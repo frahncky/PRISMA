@@ -5,8 +5,13 @@ Rodar com o Python do KiCad (gerar_pcb.py faz isso):
 
 Carrega os footprints, liga as redes aos pads, posiciona (tabela P), desenha o
 contorno e os planos internos (In1 = GND, In2 = SYS) e exporta o DSN do Freerouting.
+O soquete do ESP32-S3-DevKitC-1 vem da biblioteca do projeto (PRISMA.pretty, gravada por
+esquema_01.py ao lado do esquema, que é a pasta da PCB).
+
+Na caixa (caixa/caixa.scad) a placa fica girada 180°: a borda de cima daqui (y = 0) é a de
+baixo lá, de frente para a bateria; a de baixo daqui (y = 90) fica junto da parede de cima.
 """
-import math, re, sys
+import math, os, re, sys
 import pcbnew
 
 from kicad_env import FOOTPRINTS as KI
@@ -14,6 +19,8 @@ import cobre_fixo_01
 NET, PCB = sys.argv[1], sys.argv[2]
 W, H = 120.0, 90.0          # contorno da placa (mm)
 OX, OY = 50.0, 50.0         # origem do contorno na folha
+LOCAL = os.path.join(os.path.dirname(os.path.abspath(PCB)), "PRISMA.pretty")
+U3_DX = cobre_fixo_01.U3_DX  # o boost +5V_AUX (U3 e vizinhos) abriu espaço para o ESP32 (2026-12-10)
 
 # ---------- netlist (S-expression simples) ----------
 def tokens(text):
@@ -70,28 +77,35 @@ P = {
     "C12": (64.7, 18.5, 90), "C13": (67.2, 18.5, 90), "C14": (69.7, 18.5, 90), "C15": (72.2, 18.5, 90),
     "C16": (74.7, 18.5, 90), "C17": (62.8, 18.6, 90), "C18": (63.3, 22.1, 90), "C19": (65.9, 22.1, 90),
     "R3": (63, 27.5, 90), "R4": (65.5, 27.5, 90), "R5": (65.5, 30.5, 90), "R6": (68, 27.5, 90), "R7": (68, 30.5, 90),
-    # bateria
-    "J3": (113, 18, 270), "F2": (97, 18, 270), "R8": (104, 21.0, 270), "J4": (112, 34, 90),
-    # host e estado
-    "J5": (112, 52, 0), "R9": (103, 47, 90), "R10": (105.5, 47, 90), "R11": (108, 47, 90),
+    # bateria: XT30 (J3) e NTC (J4) de 90° na borda y = 0, de frente para a bateria na caixa; o
+    # BAT_PACK vai do J3 ao F2 por uma área de cobre (cobre_fixo_01.py) e o R8 sente junto do J3
+    "J3": (84, 11.5, 0), "F2": (97, 18, 270), "R8": (89, 15.3, 0), "J4": (71.4, 5.3, 180),
+    # host e estado. J5: soquete do ESP32-S3-DevKitC-1 (origem no J1-1), girado 180°: a antena passa
+    # 5,8 mm da borda y = 90 (sem cobre sob ela) e a USB do DevKit fica para y = 26,6. Entre as barras
+    # (x 37 a 56) cabe o que tiver menos de 11 mm de altura.
+    "J5": (58.23, 88.0, 180), "R9": (103, 47, 90), "R10": (105.5, 47, 90), "R11": (108, 47, 90),
     "R12": (103, 52, 90), "R13": (95, 42, 90), "D3": (95, 47, 90), "SW1": (97, 56, 0),
+    # 90°, na borda y = 0: J8 (cabo 2×8 até o J10 da placa 02; o corpo encosta na borda e os pinos
+    # passam 6 mm dela) e J9 (botão de painel, QON)
+    "J8": (90.6, 6.6, 90), "J9": (21.5, 5.3, 180),
     # boost +5V_HMI (U2)
     "U2": (26, 62, 0), "L2": (26, 53, 270), "C20": (29.2, 59.4, 90), "R14": (22.8, 59.1, 90),
     "C21": (22.7, 61.45, 180), "R15": (19.4, 61.6, 90), "R16": (19.4, 65.0, 90), "R17": (17.4, 61.6, 90),
     "C22": (17.4, 65.0, 90), "R18": (32.6, 63.4, 90),
     "C23": (18.2, 50.5, 180), "C24": (18.2, 54.0, 180), "C25": (30.8, 63.4, 90),
     "C26": (24.2, 68.0, 90), "C27": (27.8, 68.0, 90), "C28": (24.2, 73.2, 90), "C29": (27.8, 73.2, 90), "C30": (26, 64.6, 180),
-    "J6": (14, 84, 0), "J7": (32, 84, 0),
-    # boost +5V_AUX (U3)
-    "U3": (64, 62, 0), "L3": (64, 53, 270), "C31": (67.2, 59.4, 90), "R19": (60.8, 59.1, 90),
-    "C32": (60.7, 61.45, 180), "R20": (57.4, 61.6, 90), "R21": (57.4, 65.0, 90), "R22": (55.4, 61.6, 90),
-    "C33": (55.4, 65.0, 90), "R23": (70.6, 63.4, 90),
-    "C34": (56.2, 50.5, 180), "C35": (56.2, 54.0, 180), "C36": (68.8, 63.4, 90),
-    "C37": (62.2, 68.0, 90), "C38": (65.8, 68.0, 90), "C39": (62.2, 73.2, 90), "C40": (64, 64.6, 0),
+    # J6/J7 (bornes de 13,8 mm) à esquerda do soquete do ESP32, entre o furo H3 e a barra J3 do DevKit
+    "J6": (10.3, 84, 0), "J7": (21.8, 84, 0),
+    # boost +5V_AUX (U3): posições da rev B deslocadas de U3_DX para a direita, longe da barra J1 do DevKit
+    **{r: (x + U3_DX, y, a) for r, (x, y, a) in {
+        "U3": (64, 62, 0), "L3": (64, 53, 270), "C31": (67.2, 59.4, 90), "R19": (60.8, 59.1, 90),
+        "C32": (60.7, 61.45, 180), "R20": (57.4, 61.6, 90), "R21": (57.4, 65.0, 90), "R22": (55.4, 61.6, 90),
+        "C33": (55.4, 65.0, 90), "R23": (70.6, 63.4, 90),
+        "C34": (56.2, 50.5, 180), "C35": (56.2, 54.0, 180), "C36": (68.8, 63.4, 90),
+        "C37": (62.2, 68.0, 90), "C38": (65.8, 68.0, 90), "C39": (62.2, 73.2, 90), "C40": (64, 64.6, 0)}.items()},
     # liga/desliga, LDO, saídas auxiliares
     "SW2": (98, 72, 0), "R24": (92, 72, 90),
     "U4": (86, 62, 0), "C41": (83.1, 61.22, 270), "C42": (88.9, 61.83, 270), "R25": (95, 62, 90), "D4": (95, 66, 90),
-    "J8": (84, 82, 90),
     # rev B: RTC com bateria (bloco 8 do esquema_01.py). O DS3231 longe dos indutores e do BQ25798
     # (o TCXO compensa pela temperatura do próprio chip); a pilha no único vão de 24 × 21 mm.
     "BT1": (82, 37.5, 0), "U5": (102, 34, 0), "C43": (95.2, 30.8, 90), "C44": (108.8, 32.1, 90),
@@ -117,7 +131,7 @@ def mm(x, y):
 
 for ref, c in sorted(comps.items()):
     lib, name = c["fp"].split(":")
-    fp = pcbnew.FootprintLoad(f"{KI}/{lib}.pretty", name)
+    fp = pcbnew.FootprintLoad(LOCAL if lib == "PRISMA" else f"{KI}/{lib}.pretty", name)
     assert fp is not None, c["fp"]
     fp.SetReference(ref)
     fp.SetValue(c["value"])

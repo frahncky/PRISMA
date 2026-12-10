@@ -11,7 +11,7 @@ Lado da rede à esquerda de XB, sistema à direita, como na rev A. O que muda:
   * ISOW7741 (SOIC-20W) e ISO7762 (SOIC-16W) sobre a barreira, lado 1 (sistema) à direita;
   * ADC de corrente girado 90° e perto da borda de baixo: entradas para baixo, a ~30 mm
     dos conectores (trecho sem filtro e de 100 kΩ curto, por causa do Rogowski passivo);
-    SPI para cima (J10 no canto de cima à direita);
+    SPI para cima (J10 de 90° na borda de cima, à direita: o cabo sai rente à placa);
   * identificação dos sensores (DS2484, PCA9536, TMUX1108) entre o J10 e os conectores.
 
 Barreira: os pads dos isoladores começam a 3,625 mm do centro, então a faixa sem cobre
@@ -186,9 +186,12 @@ P["C37"] = (148, 75.5, 0)
 P["U9"] = (140, 90, 0)                             # TMUX1108
 P["C38"] = (146, 90, 90)
 P["R69"] = (134, 90, 90)                           # pull-down do EN do multiplexador
-P["J10"] = (148, 8, 0)
+# J10 de 90° (2026-12-10): corpo encostado na borda y = 0 e os pinos 6 mm para fora dela. Na caixa
+# essa borda fica de frente para o vão entre a placa 02 e a bateria; o pino 1 em x = 123 põe o plugue
+# (≈ 25 mm) todo abaixo do fim da nervura isolante da tampa (caixa.scad).
+P["J10"] = (123, 6.6, 90)
 for i, ref in enumerate(("R63", "R64", "R65", "R66", "R67", "R68")):
-    P[ref] = (142, 8 + 3.2 * i, 0)                 # pull-ups do CS, ~SYNC, ~DRDY e I2C
+    P[ref] = (124.5 + 3.0 * i, 11.5, 90)          # pull-ups do CS, ~SYNC, ~DRDY e I2C, logo abaixo do J10
 
 missing = sorted(set(comps) - set(P))
 assert not missing, missing
