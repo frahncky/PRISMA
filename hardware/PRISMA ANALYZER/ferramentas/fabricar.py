@@ -2,7 +2,8 @@
 
     python fabricar.py 01|02|03|04
 
-Lê a PCB de ferramentas/saida/<nome>/ e grava em ferramentas/saida/<nome>/fabricacao/:
+Lê o esquema e a PCB da pasta da placa (instalados por gerar_pcb.py --instalar) e grava em
+ferramentas/saida/<nome>/fabricacao/:
   - <nome>_gerber.zip: Gerber (cobre, máscara, pasta, serigrafia, contorno) e furação Excellon
     em mm, PTH e NPTH separados. Placas 01 e 02: 4 camadas de cobre; 03 e 04: 2 camadas
     (a 03 sem pasta, a 04 com pasta só na face F);
@@ -13,9 +14,10 @@ Lê a PCB de ferramentas/saida/<nome>/ e grava em ferramentas/saida/<nome>/fabri
   - pedido.txt (placas 01 e 02, também dentro do zip): o empilhamento a pedir. As PCBs não
     trazem stackup, e o padrão do fabricante põe 0,5 oz nas camadas internas.
 
-Recusa se o DRC final (drc_final.json) não estiver limpo ou for mais velho que a PCB, ou se
-algum arquivo de que a placa depende (esquema, placa_0X.py, scripts das etapas) mudou depois
-da geração (fontes.json, gravado por gerar_pcb.py): rode gerar_pcb.py antes. Os arquivos são de rascunho enquanto houver itens [conferir]
+Recusa se o DRC final (drc_final.json) não estiver limpo; se algum arquivo de que a placa
+depende (esquema_0X.py, placa_0X.py, scripts das etapas) mudou depois da geração (fontes.json);
+ou se o esquema e a PCB da pasta da placa não são os da última instalação (instalado.json):
+edição no KiCad, ou uma geração nova sem --instalar. Nos três casos, rode gerar_pcb.py --instalar. Os arquivos são de rascunho enquanto houver itens [conferir]
 na documentação da placa.
 """
 import json, os, sys, zipfile
@@ -45,18 +47,23 @@ def main():
     placa = sys.argv[1]
     nome = PROJETOS[placa]
     work = os.path.join(HERE, "saida", nome)
-    pcb, sch = (os.path.join(work, f"{nome}.{ext}") for ext in ("kicad_pcb", "kicad_sch"))
+    proj = os.path.join(os.path.dirname(HERE), nome)
+    pcb, sch = (os.path.join(proj, f"{nome}.{ext}") for ext in ("kicad_pcb", "kicad_sch"))
     rel = os.path.join(work, "drc_final.json")
+    refaz = f"rode gerar_pcb.py {placa} --instalar"
     if not os.path.exists(pcb) or not os.path.exists(rel):
-        sys.exit(f"sem PCB ou DRC em {work}: rode gerar_pcb.py {placa}")
-    if os.path.getmtime(rel) < os.path.getmtime(pcb):
-        sys.exit("o DRC final é mais velho que a PCB: rode gerar_pcb.py de novo")
+        sys.exit(f"sem PCB em {proj} ou sem DRC em {work}: {refaz}")
     mudadas = fontes_mudadas(work)
     if mudadas is None:
-        sys.exit(f"a placa não tem o registro das fontes (fontes.json): rode gerar_pcb.py {placa} de novo")
+        sys.exit(f"a placa não tem o registro das fontes (fontes.json): {refaz}")
     if mudadas:
-        sys.exit("mudaram depois da geração da placa:\n  " + "\n  ".join(mudadas)
-                 + f"\nrode gerar_pcb.py {placa} de novo")
+        sys.exit("mudaram depois da geração da placa:\n  " + "\n  ".join(mudadas) + f"\n{refaz}")
+    mudadas = fontes_mudadas(work, "instalado.json")
+    if mudadas is None:
+        sys.exit(f"a última geração não foi instalada na pasta da placa: {refaz}")
+    if mudadas:
+        sys.exit("não são os arquivos da última instalação (edição no KiCad?):\n  " + "\n  ".join(mudadas)
+                 + f"\n{refaz}")
     d = json.load(open(rel, encoding="utf-8"))
     erros = [v for v in d["violations"] if v["severity"] == "error"]
     if erros or d["unconnected_items"] or d["schematic_parity"]:

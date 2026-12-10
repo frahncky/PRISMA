@@ -19,8 +19,9 @@ Etapas (cada uma imprime um resumo):
 
 Sem --instalar, nada no projeto muda: o resultado fica em ferramentas/saida/<nome>/.
 Com --instalar (só com o DRC limpo), a pasta da placa no projeto recebe o esquema, o PDF do
-esquema, a PCB, a .kicad_pro e as bibliotecas locais (a placa anterior vai para
-<nome>.kicad_pcb.anterior). Edições feitas à mão no KiCad se perdem: mude os scripts.
+esquema, a PCB, a .kicad_pro e as bibliotecas locais, e essas cópias saem de saida/<nome>/,
+que fica só com o que não está no projeto (rota, netlist, relatórios, fabricação). A versão
+anterior fica no histórico do Git. Edições feitas à mão no KiCad se perdem: mude os scripts.
 
 Precisa de: KiCad 10 (KICAD_DIR), Java e Freerouting 2.x (FREEROUTING_JAR).
 """
@@ -143,9 +144,16 @@ def gravar_fontes(work):
         json.dump({_chave(c): h for c, h in FONTES.items()}, f, indent=1, ensure_ascii=False)
 
 
-def fontes_mudadas(work):
-    """Arquivos que mudaram (ou sumiram) desde a geração da placa em work; None sem registro."""
-    arq = os.path.join(work, "fontes.json")
+def gravar_instalados(work, caminhos):
+    """instalado.json: sha256 do esquema e da PCB copiados para a pasta da placa."""
+    with open(os.path.join(work, "instalado.json"), "w", encoding="utf-8") as f:
+        json.dump({_chave(os.path.abspath(c)): _sha(c) for c in caminhos}, f, indent=1, ensure_ascii=False)
+
+
+def fontes_mudadas(work, registro="fontes.json"):
+    """Arquivos que mudaram (ou sumiram) desde a geração da placa em work; None sem registro.
+    Com registro="instalado.json": os arquivos instalados na pasta da placa."""
+    arq = os.path.join(work, registro)
     if not os.path.exists(arq):
         return None
     with open(arq, encoding="utf-8") as f:
@@ -178,8 +186,13 @@ def drc(pcb, out, parity=False):
     cmd = [CLI, "pcb", "drc", "--format", "json", "-o", out, pcb]
     if parity:
         cmd.insert(3, "--schematic-parity")
-    subprocess.run(cmd, capture_output=True)
-    return json.load(open(out, encoding="utf-8"))
+    if os.path.exists(out):   # nunca ler o relatório de uma geração anterior
+        os.remove(out)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not os.path.exists(out):
+        sys.exit(f"DRC falhou (código {r.returncode}), sem relatório em {out}:\n{r.stdout}{r.stderr}")
+    with open(out, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def main():
@@ -201,8 +214,9 @@ def main():
     os.makedirs(work, exist_ok=True)
     sch, pro, pcb = (os.path.join(work, f"{nome}.{ext}") for ext in ("kicad_sch", "kicad_pro", "kicad_pcb"))
     net, dsn, ses = (os.path.join(work, f"{nome}.{ext}") for ext in ("net", "dsn", "ses"))
-    if os.path.exists(os.path.join(work, "fontes.json")):
-        os.remove(os.path.join(work, "fontes.json"))
+    for registro in ("fontes.json", "instalado.json"):   # uma geração nova invalida os dois
+        if os.path.exists(os.path.join(work, registro)):
+            os.remove(os.path.join(work, registro))
     registrar(__file__)
 
     print(f"1. pasta de trabalho: {work}")
@@ -254,7 +268,6 @@ def main():
 
     print("7. DRC final")
     d = drc(pcb, os.path.join(work, "drc_final.json"), parity=True)
-    registrar(sch)                                     # o esquema de trabalho, de onde sai a BOM
     gravar_fontes(work)
     erros = [v for v in d["violations"] if v["severity"] == "error"]
     avisos = collections.Counter(v["type"] for v in d["violations"] if v["severity"] != "error")
@@ -267,23 +280,28 @@ def main():
     if a.instalar:
         if not limpo:
             sys.exit("DRC com erros: a placa do projeto NÃO foi substituída")
-        alvo = os.path.join(proj, f"{nome}.kicad_pcb")
-        if os.path.exists(alvo):
-            shutil.copy(alvo, alvo + ".anterior")
-        shutil.copy(pcb, alvo)
-        shutil.copy(sch, os.path.join(proj, f"{nome}.kicad_sch"))
-        shutil.copy(pro, os.path.join(proj, f"{nome}.kicad_pro"))
+        pcb_p, sch_p, pro_p = (os.path.join(proj, f"{nome}.{ext}") for ext in ("kicad_pcb", "kicad_sch", "kicad_pro"))
+        run([CLI, "sch", "export", "pdf", "-o", os.path.join(proj, f"{nome}.pdf"), sch])
+        for origem, destino in ((pcb, pcb_p), (sch, sch_p), (pro, pro_p)):
+            shutil.copy(origem, destino)
         for lib in BIBLIOTECAS:
             origem, destino = os.path.join(work, lib), os.path.join(proj, lib)
             if os.path.isdir(origem):
                 shutil.copytree(origem, destino, dirs_exist_ok=True)
             elif os.path.exists(origem):
                 shutil.copy(origem, destino)
-        run([CLI, "sch", "export", "pdf", "-o", os.path.join(proj, f"{nome}.pdf"), sch])
-        print(f"instalada em {proj}: esquema, PDF e PCB (anterior em {nome}.kicad_pcb.anterior)")
         # o .kicad_pro do projeto agora é a cópia configurada: o registro passa a valer para ela
-        FONTES[os.path.abspath(os.path.join(proj, f"{nome}.kicad_pro"))] = _sha(pro)
+        FONTES[os.path.abspath(pro_p)] = _sha(pro)
         gravar_fontes(work)
+        gravar_instalados(work, (pcb_p, sch_p))
+        # saida/<nome>/ fica só com o que não está no projeto
+        copias = [pcb, sch, pro, os.path.join(work, f"{nome}.kicad_prl"), os.path.join(work, f"{nome}-backups")]
+        for c in copias + [os.path.join(work, lib) for lib in BIBLIOTECAS]:
+            if os.path.isdir(c):
+                shutil.rmtree(c)
+            elif os.path.exists(c):
+                os.remove(c)
+        print(f"instalada em {proj}: esquema, PDF e PCB")
     return 0 if limpo else 1
 
 
