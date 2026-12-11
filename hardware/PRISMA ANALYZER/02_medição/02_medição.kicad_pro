@@ -656,6 +656,10 @@
       {
         "netclass": "Power",
         "pattern": "/GNDP_ISO"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/+5V"
       }
     ]
   },

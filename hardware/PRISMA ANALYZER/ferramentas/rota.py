@@ -2,9 +2,10 @@
 
     python.exe rota.py <pcb> <ses> 01|02|03|04
 
-Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02: GND_ISO à esquerda e
-GND à direita da barreira, sem cruzá-la. A faixa da barreira vem da área de regra
-"barreira de isolação" que placa_02.py desenha.
+Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02: GND_ISO de um lado da barreira e
+GND do outro, sem cruzá-la. A faixa da barreira vem da área de regra "barreira de isolação"
+que placa_02.py desenha; o lado do GND_ISO é o dos pads dessa rede (rev B: esquerda;
+rev C: direita).
 """
 import sys
 import pcbnew
@@ -35,11 +36,17 @@ def zone(layer, net, x1, x2):
 
 barreira = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetZoneName() == "barreira de isolação"]
 assert barreira or not PLACA.startswith("02"), "placa 02 sem a área de regra da barreira"
+if barreira:
+    faixa = barreira[0].GetBoundingBox()
+    xs = [p.GetPosition().x for fp in board.GetFootprints() for p in fp.Pads() if p.GetNetname() == "/GND_ISO"]
+    lados = {"/GND_ISO": (bbox.GetLeft() + M, faixa.GetLeft()), "GND": (faixa.GetRight(), bbox.GetRight() - M)}
+    if sum(xs) / len(xs) > faixa.GetCenter().x:   # rede à direita da barreira
+        lados = {"/GND_ISO": lados["GND"], "GND": lados["/GND_ISO"]}
+    assert all(lados["/GND_ISO"][0] <= x <= lados["/GND_ISO"][1] for x in xs), "pad de GND_ISO do lado do sistema"
 for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
     if PLACA.startswith("02"):
-        faixa = barreira[0].GetBoundingBox()
-        zone(layer, "/GND_ISO", bbox.GetLeft() + M, faixa.GetLeft())
-        zone(layer, "GND", faixa.GetRight(), bbox.GetRight() - M)
+        for net, (x1, x2) in lados.items():
+            zone(layer, net, x1, x2)
     else:
         zone(layer, "GND", bbox.GetLeft() + M, bbox.GetRight() - M)
 board.BuildConnectivity()  # sem isso o preenchimento acha ilhas com a conectividade velha

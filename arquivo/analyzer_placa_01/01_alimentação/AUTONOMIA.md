@@ -1,5 +1,7 @@
 # PRISMA ANALYZER · Consumo e autonomia (estimativa, 2026-12-06)
 
+> Estudo da placa 01 rev B, arquivada em 2026-12-11 ([README do arquivo](../README.md)). Na rev C, a bateria é de um UPS comprado, ainda por escolher. O consumo do Pi 5 e da tela de 7" abaixo continua valendo para essa escolha.
+
 Estimativa para escolher o pack. **Nada aqui foi medido no aparelho.** Os números vêm de medições publicadas do Pi 5 e da Touch Display 2 de 7". A Raspberry não publica o consumo da tela de 10". Confira tudo com um medidor USB na bancada (ver "Medir" no fim).
 
 ## Consumo por bloco (na saída de 5 V)
@@ -35,7 +37,7 @@ Estimativa para escolher o pack. **Nada aqui foi medido no aparelho.** Os númer
 1. **~2,3 h de uso típico e ~3,4 h com a tela mais fraca.** É o suficiente para uma inspeção. Para campanhas longas, o uso é na tomada, ou no modo registrador quando existir.
 2. **A corrente por célula cai à metade.** No pico ficam 3,1 A por célula, folgado para células de capacidade alta, que não são as de alta descarga: 3,5 Ah e 10 A de descarga contínua bastam.
 3. **A placa 01 já foi pensada para isso.** O LEIAME prevê 1S2P com ICHG de 2–3 A, e o BATFET do BQ25798 aguenta 6 A RMS.
-4. **Cabe na caixa** como pack de 2 células lado a lado, soldadas por ponto, com a proteção (≈ 70 × 38 × 19 mm), no berço de 74 × 40 mm da tampa, embaixo da placa 01. Desde 2026-12-10, com a caixa de 68 mm de profundidade, o suporte de 2 vias (~78 × 42 × 20 mm) não cabe: o berço ficou menor para deixar espaço aos plugues de 90° da placa 01 ([caixa](../caixa/LEIAME.md)).
+4. **Cabe na caixa** como pack de 2 células lado a lado, soldadas por ponto, com a proteção (≈ 70 × 38 × 19 mm), no berço de 74 × 40 mm da tampa, embaixo da placa 01. Desde 2026-12-10, com a caixa de 68 mm de profundidade, o suporte de 2 vias (~78 × 42 × 20 mm) não cabe: o berço ficou menor para deixar espaço aos plugues de 90° da placa 01 ([caixa](../../../hardware/PRISMA%20ANALYZER/caixa/LEIAME.md)).
 
 Um 1S3P ou 1S2P de 21700 dá ~3,3 h, mas pede um suporte maior e pesa ~45–50 g a mais que o 1S2P de 18650. Fica como alternativa se 2,3 h não bastarem.
 

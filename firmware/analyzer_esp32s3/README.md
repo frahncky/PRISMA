@@ -244,7 +244,7 @@ Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arqu
 
 ## Carregador e bateria (`lib/analyzer_acq/bq25798`, firmware 0.16)
 
-Com `ANALYZER_CHARGER=1`, o ESP cuida do BQ25798 da [placa 01](../../hardware/PRISMA%20ANALYZER/01_alimentação/LEIAME.md) pelo I2C do J5 (0x6B), o mesmo barramento do RTC:
+Com `ANALYZER_CHARGER=1`, o ESP cuida do BQ25798 da [placa 01](../../arquivo/analyzer_placa_01/01_alimentação/LEIAME.md) (rev B, arquivada em 2026-12-11) pelo I2C do J5 (0x6B), o mesmo barramento do RTC:
 
 - **Partida:** confere o número de peça (REG48) e programa ICHG (`ANALYZER_ICHG_MA`, 2,5 A), o watchdog do chip em 40 s, a leitura de IBAT na descarga (EN_IBAT) e o ADC contínuo. Sem resposta, tenta de novo a cada 60 s.
 - **A cada 2 s:** renova o watchdog do chip (WD_RST) e lê o estado e o ADC. Se o ESP travar, o watchdog expira e o chip volta aos padrões seguros (1 A). Se os registradores voltaram ao padrão, o ESP reprograma e conta (`chg_restore`).

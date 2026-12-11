@@ -1,17 +1,17 @@
 """Arquivos de fabricação de uma placa já gerada por gerar_pcb.py.
 
-    python fabricar.py 01|02|03|04
+    python fabricar.py 02|03|04
 
 Lê o esquema e a PCB da pasta da placa (instalados por gerar_pcb.py --instalar) e grava em
 ferramentas/saida/<nome>/fabricacao/:
   - <nome>_gerber.zip: Gerber (cobre, máscara, pasta, serigrafia, contorno) e furação Excellon
-    em mm, PTH e NPTH separados. Placas 01 e 02: 4 camadas de cobre; 03 e 04: 2 camadas
+    em mm, PTH e NPTH separados. Placa 02: 4 camadas de cobre; 03 e 04: 2 camadas
     (a 03 sem pasta, a 04 com pasta só na face F);
   - bom.csv: lista de material agrupada por valor e footprint (do esquema);
   - posicao.csv: posição e rotação de cada peça, em mm (montagem automática);
   - montagem.pdf: contorno, F.Fab e serigrafia, com todas as referências
     (as que serigrafia.py mandou para a F.Fab aparecem aqui);
-  - pedido.txt (placas 01 e 02, também dentro do zip): o empilhamento a pedir. As PCBs não
+  - pedido.txt (placa 02, também dentro do zip): o empilhamento a pedir. As PCBs não
     trazem stackup, e o padrão do fabricante põe 0,5 oz nas camadas internas.
 
 Recusa se o DRC final (drc_final.json) não estiver limpo; se algum arquivo de que a placa
@@ -30,11 +30,7 @@ from kicad_env import CLI  # noqa: E402
 CAMADAS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts")
 CAMADAS_2 = "F.Cu,B.Cu,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"   # placa 03: 2 camadas, sem SMD
 CAMADAS_04 = "F.Cu,B.Cu,F.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"   # placa 04: 2 camadas, SMD na face F
-# Revisão de 2026-12-09, item 11 da placa 01: o plano SYS (In2) leva até 5 A.
 PEDIDO = {
-    "01": "4 camadas, FR4 1,6 mm.\nCobre: 1 oz (35 um) nas faces E 1 oz nas camadas internas (In1 = GND, In2 = SYS).\n"
-          "Nao aceitar 0,5 oz nas internas: o plano SYS da In2 conduz ate 5 A.\n"
-          "Ordem: F.Cu, In1.Cu, In2.Cu, B.Cu. Mascara nas duas faces; vias tampadas (tented).\n",
     "02": "4 camadas, FR4 1,6 mm.\nCobre: 1 oz nas faces, 0,5 ou 1 oz nas internas.\n"
           "Ordem: F.Cu, In1.Cu, In2.Cu, B.Cu. Mascara nas duas faces; vias tampadas (tented).\n"
           "Ranhuras da barreira de isolacao: fresar conforme Edge.Cuts.\n",

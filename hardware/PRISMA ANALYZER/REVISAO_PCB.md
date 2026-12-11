@@ -1,10 +1,12 @@
 # Revisão das PCBs do PRISMA ANALYZER (2026-12-09)
 
+> **Depois desta revisão (2026-12-10 e 11):** a placa 02 passou para a rev C (placa única, com o ESP32-S3 soldado, encaixada no Pi 5) e a placa 01 foi arquivada em [arquivo/analyzer_placa_01](../../arquivo/analyzer_placa_01/README.md), com os scripts dela. O que está abaixo vale para a rev B das duas, que fica no histórico do Git (commit `0bc2844`).
+
 Revisão das placas que vão para fabricação:
 
 | Placa | Arquivo | Gerada em |
 |---|---|---|
-| 01 alimentação rev B | [01_alimentação.kicad_pcb](01_alimentação/01_alimentação.kicad_pcb) | 2026-12-06 |
+| 01 alimentação rev B | [01_alimentação.kicad_pcb](../../arquivo/analyzer_placa_01/01_alimentação/01_alimentação.kicad_pcb) (arquivada) | 2026-12-06 |
 | 02 medição rev B | [02_medição.kicad_pcb](02_medição/02_medição.kicad_pcb) | 2026-12-06 |
 | 03 adaptador dos M8 | [03_adaptador_m8.kicad_pcb](03_adaptador_m8/03_adaptador_m8.kicad_pcb) | 2026-12-06 |
 | 04 áudio | [04_audio.kicad_pcb](04_audio/04_audio.kicad_pcb) | 2026-12-08 |

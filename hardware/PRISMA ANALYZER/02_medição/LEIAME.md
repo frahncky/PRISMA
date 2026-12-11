@@ -1,6 +1,6 @@
-# PRISMA ANALYZER · 02 Medição (rev B)
+# PRISMA ANALYZER · 02 Medição (rev C)
 
-**Estado:** esquema proposto, 2026-12-04. ERC sem erros nem avisos (`kicad-cli`). PCB gerada em 2026-12-06 (`gerar_pcb.py 02`, DRC limpo; ver [PCB](#pcb-rascunho-gerado)). Ainda não há protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar; os que já foram conferidos estão em [Conferido nos datasheets](#conferido-nos-datasheets-2026-12-06).
+**Estado:** rev C (2026-12-10): a placa passou a ser a única placa própria do aparelho, com o ESP32-S3 soldado e encaixada no Raspberry Pi 5 como HAT ([o que muda](#o-que-muda-na-rev-c-2026-12-10)). ERC sem erros nem avisos (`kicad-cli`); PCB gerada com `gerar_pcb.py 02` ([PCB](#pcb-rascunho-gerado)). Ainda não há protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar; os que já foram conferidos estão em [Conferido nos datasheets](#conferido-nos-datasheets-2026-12-06).
 
 Arquivos: [02_medição.kicad_sch](02_medição.kicad_sch), [02_medição.pdf](02_medição.pdf) e [02_medição.kicad_pcb](02_medição.kicad_pcb). Não edite no KiCad: o esquema sai de [ferramentas/esquema_02.py](../ferramentas/esquema_02.py) e a placa de [ferramentas/placa_02.py](../ferramentas/placa_02.py), e os dois são gerados e instalados aqui por:
 
@@ -9,7 +9,7 @@ cd "hardware/PRISMA ANALYZER/ferramentas"
 python gerar_pcb.py 02 --instalar
 ```
 
-A rev A (2 × ADS131M04, isolação básica) está no histórico do Git, na tag `placas-rev-a`.
+A rev A (2 × ADS131M04, isolação básica) está no histórico do Git, na tag `placas-rev-a`. A rev B (a mesma medição, ligada por cabo ao ESP32-S3 da placa 01) está no histórico até o commit `0bc2844`.
 
 A rev B leva a placa ao que a [especificação metrológica](../../../docs/analyzer/especificacao-metrologica.md) pede para a classe S com alta confiabilidade:
 - **A cadeia se autoverifica:** referência externa e temperatura medidas o tempo todo.
@@ -18,7 +18,24 @@ A rev B leva a placa ao que a [especificação metrológica](../../../docs/analy
 
 As decisões de sensor estão em [Decisões do usuário](#decisões-do-usuário).
 
-## O que muda em relação à rev A
+## O que muda na rev C (2026-12-10)
+
+Decisão do usuário (2026-12-10): tela de 7", uma placa própria só, alimentação comprada (módulo UPS com 18650). A rev C junta a medição da rev B, o ESP32-S3 e o encaixe no Pi ([caixa/conceito_hat_7.md](../caixa/conceito_hat_7.md)). A medição (blocos 1–8 do esquema) não muda: mesmos ADCs, isoladores, divisores, filtros, autoteste e identificação dos sensores, com as mesmas referências de peça.
+
+| Item | Rev B | Rev C | Por quê |
+|---|---|---|---|
+| Placas | 02 + placa 01 (ESP, carregador, boosts) + 03 + 04 | **só a 02**, encaixada na barra de 40 pinos do Pi 5 | a parte que precisa ser própria é a medição; o resto se compra pronto |
+| ESP32-S3 | DevKitC-1 encaixado na placa 01; SPI por cabo de 80 mm (J10–J8) | **ESP32-S3-WROOM-1-N8R8 soldado**; SPI direto aos ADCs | sem cabo de SPI entre placas; PSRAM de 8 MB |
+| +3V3 | vinha da placa 01 | **BD33FC0WEFJ** (1 A, HTSOP-8 com pad térmico), dos 5 V do Pi; EN no 3,3 V do Pi | no STANDBY do Pi (5 V ligado, 3,3 V desligado) a placa desliga e não alimenta os GPIOs do Pi pelas costas |
+| Ligação com o Pi | USB do DevKit | **UART0** do ESP nos GPIO14/15 do Pi, 100 Ω em série; o Pi grava o firmware pela mesma UART (EN e IO0 pelos GPIO4 e GPIO5) | sem USB nem cabo; gravação sem abrir a caixa |
+| EEPROM do HAT+ | — | **24LC32** em ID_SD/ID_SC, 3,9 kΩ, WP em alto com ponto de teste (TP1) | a especificação HAT+ (RP-008281) pede para o Pi reconhecer a placa |
+| Tela | cabo de alimentação nos pinos 2/4 e 6 do Pi | **J11** (1 × 3 de 90°: 5 V, 5 V, GND), porque a placa ocupa a barra | o cabo da Touch Display 2 continua o mesmo |
+| Falha do isoPower | não lida (o J10 não tinha pino livre) | EN/FLT do ISOW7741 no **IO21** do ESP | diagnóstico da alimentação isolada |
+| Sensores de corrente | JST PH vertical na borda de baixo | **JST PH de 90°** na borda de cima (os M8 vão para a parede de cima da caixa) | chicote curto, longe do Pi e do conversor do UPS |
+| Placa | 160 × 120 mm; lado da rede com 78,6 mm | **186 × 118 mm**; lado da rede com **62 mm**; furos M2,5 nos do Pi + 4 M3 | é a área atrás da tela de 7", e o lado da rede não fica sobre o Pi |
+| Divisores | uma fileira horizontal por fase, MELF a 9 mm | **uma coluna por fase**, MELF a 7,6 mm, colunas a 8 mm (5,4 mm entre pads de fases diferentes) | cabem nos 62 mm, ao lado do ADC |
+
+## O que muda da rev A para a rev B
 
 | Item | Rev A | Rev B | Por quê |
 |---|---|---|---|
@@ -29,7 +46,7 @@ As decisões de sensor estão em [Decisões do usuário](#decisões-do-usuário)
 | Entrada de corrente | jack P2, carga 27 Ω + jumper, ÷2 | **M8 4 pinos com trava**, só entrada em tensão, polarização 100k | sem jumper, sem secundário de TC aberto, sensor identificado |
 | Identificação do sensor | — | EEPROM 1-Wire DS28E07 no plugue; DS2484 + TMUX1108 + PCA9536 no I2C | razão, fase, classe e número de série vêm do sensor |
 | Isoladores | ADuM5402 + ADuM1400 (**básica**, 2,5 kV) | **ISOW7741** (isoPower + SPI) + **ISO7762** (clock, ~SYNC, ~DRDY), reforçados | CAT III 300 V em campo |
-| Interface com o ESP | J10 2×6, um SPI | J10 **2×8**: dois SPI independentes + I2C | ADS131M08 tem 10 palavras por amostra: em série não cabe no período |
+| Interface com o ESP | J10 2×6, um SPI | J10 **2×8**: dois SPI independentes + I2C (na rev C, o ESP fica na placa) | ADS131M08 tem 10 palavras por amostra: em série não cabe no período |
 
 ## Mapa de canais
 
@@ -171,7 +188,7 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
   - ADR4525: ≤ 0,95 mA.
 
   Somam menos de 30 mA, com folga de 2× sobre os 60 mA.
-- **EN/FLT.** O pino funciona **ou** como entrada **ou** como saída de falha. Aqui ele é entrada, com pull-up de 10 kΩ, e o conversor fica sempre ligado. Para ler a falha, ele precisa ir a um GPIO do ESP com pull-up ≥ 5 kΩ, mas o J10 não tem pino livre.
+- **EN/FLT.** O pino funciona **ou** como entrada **ou** como saída de falha. Aqui ele é entrada, com pull-up de 10 kΩ, e o conversor fica sempre ligado. Na rev C ele vai também ao IO21 do ESP, que lê a falha (nível baixo). O GPIO fica como entrada: se o firmware o puser em saída baixa, desliga o isoPower.
 - **EMI (datasheet, 12.1 e Figura 12-1).** O esquema e a PCB seguem o leiaute de referência:
   - 10 nF em 0402 a menos de 1 mm dos pinos VDD (9), VIO (1), VISOOUT (12) e VISOIN (20);
   - 1 µF e 10 µF em seguida;
@@ -180,24 +197,42 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
 
   Falta medir o ruído nos canais 6–7 em bancada.
 
-## Interface com o ESP32-S3 (J10, 2×8)
+## ESP32-S3 e encaixe no Pi 5 (bloco 9, rev C)
 
-| Pino | Sinal | Pino | Sinal |
+**Barra do Pi (J10, fêmea 2 × 20 na face de baixo).** Só estes pinos são usados; os outros ficam livres. Por exemplo, o I2S dos GPIO18–21 fica para a voz, se um dia ela for pelo Pi.
+
+| Pino do Pi | Função no Pi | Na placa |
+|---|---|---|
+| 2, 4 | 5 V | +5V: regulador U11 e conector da tela J11 |
+| 1, 17 | 3,3 V | PI_3V3: EN do U11, EEPROM do HAT e seus pull-ups (nada mais) |
+| 6, 9, 14, 20, 25, 30, 34, 39 | GND | GND |
+| 8 | GPIO14 (TXD) | RXD0 do ESP, por 100 Ω (R74) |
+| 10 | GPIO15 (RXD) | TXD0 do ESP, por 100 Ω (R75) |
+| 7 | GPIO4 | EN do ESP, por 1 kΩ (R71) |
+| 29 | GPIO5 | IO0 do ESP, por 1 kΩ (R73) |
+| 27, 28 | ID_SD, ID_SC | EEPROM 24LC32 do HAT+ (U12), pull-ups de 3,9 kΩ |
+
+**GPIOs do ESP32-S3-WROOM-1-N8R8 (U10).** Os de SPI e I2C são os mesmos do firmware ([README](../../../firmware/analyzer_esp32s3/README.md)). Os GPIO35–37 ficam livres porque são da PSRAM octal.
+
+| Sinal | GPIO | Sinal | GPIO |
 |---|---|---|---|
-| 1 | +3V3 (placa 01) | 2 | GND |
-| 3 | SCLK_I | 4 | SCLK_V |
-| 5 | MOSI_I | 6 | MOSI_V |
-| 7 | MISO_I | 8 | MISO_V |
-| 9 | ~CS_I | 10 | ~CS_V |
-| 11 | ~DRDY_I | 12 | ~DRDY_V |
-| 13 | ~SYNC/~RESET | 14 | SDA |
-| 15 | SCL | 16 | GND |
+| SCLK_I | 4 | SCLK_V | 12 |
+| MOSI_I | 5 | MOSI_V | 11 |
+| MISO_I | 6 | MISO_V | 7 |
+| ~CS_I | 15 | ~CS_V | 16 |
+| ~DRDY_I | 17 | ~DRDY_V | 18 |
+| ~SYNC/~RESET | 8 | falha do isoPower (EN/FLT, entrada) | 21 |
+| SDA | 1 | SCL | 2 |
+| UART com o Pi (TXD0, RXD0) | 43, 44 | EN, IO0 | comandados pelo Pi e pelos botões SW1 e SW2 |
 
 - **Dois SPI.** O ADS131M08 manda 10 palavras de 24 bits por amostra (status, 8 canais, CRC), ou seja, 240 bits. A 8 MHz cada ADC leva 30 µs:
   - em série, os dois somam ≈ 64 µs, mais que o período de 62,5 µs;
   - com SPI2 e SPI3 do ESP32-S3 lendo em paralelo, ≈ 32 µs.
-- **I2C.** DS2484 (0x18) e PCA9536 (0x41), com pull-ups de 2,2 kΩ na placa 02.
-- **Conector (2026-12-10).** O J10 é uma barra macho 2×8 de 90°: os pinos ficam paralelos à placa e saem 6 mm da borda. Um cabo 2×8, pino a pino, liga o J10 ao J8 da placa 01, onde o ESP32-S3 fica encaixado ([chicotes.md](../caixa/chicotes.md)). Os pull-ups R63–R68 ficam logo abaixo do J10.
+- **I2C.** DS2484 (0x18) e PCA9536 (0x41), com pull-ups de 2,2 kΩ.
+- **Alimentação.** O U11 (BD33FC0WEFJ, 1 A) tira o +3V3 dos 5 V do Pi. O consumo é de ~180 mA em média, com picos de ~450 mA no Wi-Fi; o regulador dissipa 0,3 W em média, pelo pad térmico com vias. O EN do U11 vem do 3,3 V do Pi, com 100 kΩ ao GND (R76). No STANDBY do Pi (5 V ligado, 3,3 V desligado, como a especificação HAT+ prevê), a placa desliga inteira. Assim o ESP não alimenta os GPIOs do Pi pelas costas.
+- **Corrente na barra.** A tela puxa 450 mA, e a placa ~200 mA. Os dois passam pelos pinos de 5 V; o UPS precisa entregar isso além do Pi **[conferir no módulo escolhido]**.
+- **Gravação pelo Pi.** Põe o GPIO5 em baixo (IO0) e dá um pulso de reset no GPIO4 (EN). Depois roda o esptool na UART (`/dev/ttyAMA0`, com `--before no_reset`) e solta o GPIO5 com outro pulso de reset. Em uso normal, os dois GPIOs ficam como entrada (o pull-up padrão do Pi nos GPIO4 e 5 não atrapalha). Na bancada, o mesmo se faz com os botões EN (SW1) e BOOT (SW2).
+- **Barra fêmea.** O vão entre o Pi e a placa é de 18 mm no estudo da caixa, porque a placa cobre as USB e a Ethernet do Pi. Isso pede uma barra de corpo alto ou uma barra comum com extensor **[conferir a altura das USB e escolher a barra]**. O footprint é o de uma barra 2 × 20 comum; a posição dos furos não muda.
 
 ## Impacto no firmware
 
@@ -210,37 +245,49 @@ Um sensor sem EEPROM, ou com CRC errado, entra como **"não identificado"**. Nes
    - a ROM de cada sensor usado na calibração (calibrar com um sensor e medir com outro vira diagnóstico).
 4. ~~Integrador do Rogowski (tipo 3).~~ Feito no firmware 0.5 (seleção manual por canal; com a rev B, pela EEPROM).
 5. Temperaturas, `g` das referências e ruído dos canais em curto: na linha `pq_selftest` (firmware 0.10), com os achados no diagnóstico do app; os sensores identificados, no `pq_sensor`.
+6. **Rev C (a fazer):**
+   - ligação com o Pi pela UART0 (GPIO43/44), no lugar da USB CDC. O ROM do ESP32-S3 escreve na mesma UART na partida, e o app do Pi precisa ignorar o que não for linha `pq_*`;
+   - sem BQ25798 e sem DS3231: o relógio passa a ser o do Pi;
+   - leitura da falha do isoPower no IO21;
+   - um ambiente da rev C no `platformio.ini` (módulo N8R8, sem DevKit).
 
 Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a identificação pode ser simulada no app.
 
 ## PCB (rascunho gerado)
 
-![placa 02 rev B em 3D](3d.png)
+![placa 02 rev C em 3D](3d.png)
 
-<sub>Render do KiCad (`ferramentas/vitrine.py`). O lado da rede fica à esquerda, com a ranhura da barreira no meio. Na caixa: [como vai ficar](../caixa/LEIAME.md#como-vai-ficar).</sub>
+<sub>Render do KiCad (`ferramentas/vitrine.py`), vista pela face dos componentes, que olha para a tampa de trás da caixa. É o espelho da vista de frente do [estudo da caixa](../caixa/conceito_hat_7.md): aqui o lado da rede fica à direita.</sub>
 
 `python gerar_pcb.py 02` gera o esquema e a placa em `ferramentas/saida/02_medição/`; com `--instalar`, copia o esquema, o PDF e a PCB para esta pasta. As posições estão em [ferramentas/placa_02.py](../ferramentas/placa_02.py).
 
-Resultado em 2026-12-06: 160 × 120 mm, 4 camadas, 149 peças (com as redes LT5400 no lugar de 6 resistores soltos, e o C46 do isoPower). DRC sem erros, tudo conectado, paridade com o esquema, sem avisos. A serigrafia sai de `serigrafia.py`: quase todas as referências ao lado da peça; 6 a 10 (varia com a rota do Freerouting) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
+**Resultado da rev C (2026-12-10):**
 
-Gerada de novo em 2026-12-09, com as correções da [revisão](../REVISAO_PCB.md): barreira de 7,2 mm, 3 mm entre a alta tensão e as outras redes, furos do lado da rede sem cobre em volta. DRC sem erros nem avisos, tudo conectado, paridade com o esquema. Medido na placa nova: 7,2 mm entre os lados em todas as camadas; 3,0 mm de cada fileira de alta tensão até qualquer outra rede, em todas as camadas.
+- **Placa:** 186 × 118 mm, 4 camadas, 174 peças. A rota do Freerouting tem 1143 trilhas e 231 vias, mais 9 vias de costura. As referências que não acham lugar livre (9) ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
+- **DRC:** sem erros, tudo conectado, paridade com o esquema. Sobram 2 avisos de serigrafia do ESP32-S3, de propósito: o módulo encosta na borda de cima, com a antena para fora do cobre.
+- **Medido por script na placa roteada:**
+  - 7,20 mm entre o cobre dos dois lados da barreira, nas quatro camadas;
+  - nenhuma trilha ou via na área da antena;
+  - pinos 1, 2 e 39 do J10 sobre os do Pi;
+  - furos M2,5 sobre os furos do Pi.
+- **Isolação e alta tensão:** as distâncias da alta tensão são as da rev B, conferidas pelo DRC (classe HV, `.kicad_dru` de 3 mm, áreas de regra "alta tensão L1…PE" e "furo do lado da rede").
 
-Gerada de novo em 2026-12-10, com o J10 de 90° na borda (pino 1 em (123; 6,6)) e os pull-ups logo abaixo dele, para a caixa ficar mais rasa: DRC sem erros, tudo conectado, paridade com o esquema. Sobram 8 avisos de serigrafia do J10 passando da borda, de propósito: o corpo do conector encosta nela. A barreira e as distâncias da alta tensão são as mesmas (áreas de regra e classe HV conferidas pelo DRC).
-
-| Região | O que tem | Por quê |
+| Região (coordenadas da placa) | O que tem | Por quê |
 |---|---|---|
-| Esquerda (rede, x < 78,6 mm) | bornes na borda; cada fase numa linha com os 4 MELF a 9 mm de passo (3 mm entre pads) e a perna baixa | sem plano nem área de cobre a 3 mm dos pads de alta tensão, em todas as camadas (áreas de regra "alta tensão L1…PE"); trilhas de outras redes a ≥ 2,75 mm (classe HV); pulso dividido por 4 |
-| Meio dos divisores | TH1 (NTC da tensão) | mede a temperatura dos resistores que derivam |
-| Junto do U1 | filtros dos 6 canais colados nos pinos; ADR4525 (U2), divisor da referência e 47 kΩ logo abaixo | trecho filtrado curto; referência e ADC na mesma temperatura |
-| Barreira (x = 82 mm) | U3 ISOW7741 e U4 ISO7762, lado 1 à direita; faixa sem cobre de 7,2 mm em todas as camadas e ranhura fresada fora dos corpos | ver abaixo |
-| Direita, embaixo | U5 girado 90° (entradas para baixo, SPI para cima), filtros nos pinos; conectores na borda de baixo com ESD e polarização junto do pino; TH2 entre os conectores | o trecho sem filtro, de 100 kΩ, fica em 43–56 mm (era ~70 mm com o ADC no alto): importa com o Rogowski passivo, de µV/A |
-| Direita, em cima | J10, pull-ups, DS2484, PCA9536 e TMUX1108 | SPI e I2C longe das entradas analógicas |
+| Embaixo, à direita, sobre nada do Pi (x 124–186) | quatro colunas de divisor (L1, L2, L3, PE), MELF a 7,6 mm; perna baixa em cima, fio do borne embaixo (y 87,5, na folga entre os bornes N e PE da parede) | sem plano nem área de cobre a 3 mm dos pads de alta tensão, em todas as camadas; 5,4 mm entre pads de fases diferentes |
+| Em cima, à direita | U1, filtros, ADR4525, LT5400 e o lado 2 dos isoladores: a disposição da rev B girada 180° em volta do U1 | mantém o desacoplamento do isoPower e os filtros nos pinos, já revisados |
+| Barreira (x = 120,31, encostada na borda do Pi) | U4 ISO7762 (y 25) e U3 ISOW7741 (y 45), lado 1 à esquerda; ranhura fora dos corpos; o furo M2,5 do Pi (y 34,5) fica entre os dois | faixa sem cobre de 7,2 mm em todas as camadas |
+| Alto, no meio | ESP32-S3-WROOM-1, antena na borda de cima, sem cobre embaixo nem 15 mm para os lados; botões EN e BOOT; oscilador entre o ESP e o ISO7762 | SPI curto para os dois lados; o SPI da tensão tem 34–59 mm até o ISOW7741 |
+| Alto, à esquerda, fora do Pi | JST de 90° (IN, IC, IB, IA), ESD e 100 kΩ logo abaixo de cada um; U5 com os filtros nos pinos; ADR4525, LT5400 e NTC da corrente; identificação dos sensores ao lado | trecho sem filtro de 18–34 mm (43–56 na rev B); longe do PMIC do Pi e do conversor do UPS |
+| Faixa da barra de 40 pinos (y 82–85) | J10 na face de baixo | é onde o Pi está |
+| Embaixo da barra, sobre o UPS | regulador U11, EEPROM do HAT (U12, TP1), J11 da tela | 5 V e ID_SD/ID_SC curtos até a barra |
 
-Comprimentos medidos depois da rota (filtro → pino do ADC): 7–19 mm por perna, com diferença P/N de até 6 mm (V2). Com τ ≈ 2–7 µs, essa diferença dá um atraso da ordem de ps: não importa. O Freerouting não roteia em par; se a bancada mostrar ruído de modo comum nos canais de corrente, rotear os pares IA–IN à mão, lado a lado, sobre o plano de GND.
+- **Face de baixo.** Fica lisa: só a barra J10 é de furo passante sobre o Pi. Os JST, o J11 e os fios dos bornes ficam fora da área do Pi, porque os pinos sairiam a 2–4 mm do cooler e das USB.
+- **Clock.** O CLK_8M vai do X1 (junto do ISO7762) ao U5 por 92 mm, com 33 Ω na saída e sobre o plano de GND. O ADC de tensão recebe o clock pelo isolador, a poucos milímetros.
 
 **Barreira.** Com SOIC-16W/20W, os pads dos dois lados ficam a 7,25 mm entre si (pad a 3,625 mm do centro). Por isso a faixa sem cobre fica em 2 × 3,6 mm (7,2 mm entre as áreas de cobre; até 2026-12-09 era 2 × 3,4 = 6,8 mm): ela só fica mais larga com isoladores de corpo extra-largo (≈ 14,5 mm). A ranhura sob os corpos não dá para fazer sem cortar a placa em duas. Para CAT III 300 V (decidida em 2026-12-06), as fontes secundárias pedem até 6,5 mm, e a faixa atual basta. Se o texto da IEC 61010-1 pedir mais de 7,2 mm **[conferir]**, ou se a categoria voltar a ser CAT III 600 V, a saída é o encapsulamento extra-largo, e `XB`/`BAR` de `placa_02.py` mudam. `rota.py` lê a faixa da própria placa (área de regra "barreira de isolação").
 
-Para revisar à mão no KiCad antes de fabricar:
+Para revisar à mão no KiCad antes de fabricar (itens da rev B; a disposição do isoPower é a mesma, girada 180°):
 
 - ~~Conectores de painel ligados por fio.~~ Resolvido em 2026-12-06: os M8 vão soldados na [placa 03](../03_adaptador_m8/LEIAME.md), com cabo JST–JST pino a pino; bornes com fio de PTFE de 600 V ([chicotes.md](../caixa/chicotes.md)).
 - Laço do isoPower: o leiaute já segue a Figura 12-1 (C41/C42/C14, FB2/FB4, áreas de regra "ISOW7741 sem plano"). Medido por script na placa gerada em 2026-12-06:
@@ -250,7 +297,6 @@ Para revisar à mão no KiCad antes de fabricar:
   - **Feito (2026-12-06): C46**, 10 nF 0402 entre VISOOUT e GND2, em pé entre os pinos 12 e 13 do U3 (x 75,2, y 36,8, a 0,04 mm do contorno do C41). O pino 13 ganhou um laço curto (pino 12 → C46 → pino 13, ≈ 2 mm). A corrente de chaveamento dos dois pinos de GND2 fecha junto do chip: o 11 pelo C41 e o 13 pelo C46.
   - O caminho de baixa frequência do pino 13 até a FB4 continua, porque a rede é uma só. Agora ele passa pela face de baixo, com 2 vias, fora da zona de 4 mm. DRC final: 0 erros, 0 avisos, paridade 0.
   - Se o ruído irradiado aparecer na bancada, comparar com o leiaute da EVM da TI.
-- Tamanho da placa: com a caixa impressa definida, os 160 × 120 mm cabem na coluna da esquerda (girada 90°). Não é preciso encolher.
 - Serigrafia: conferir a leitura das referências e onde pôr as que ficaram na F.Fab (ou deixar só no desenho de montagem).
 
 ## Decisões do usuário
@@ -260,6 +306,7 @@ Para revisar à mão no KiCad antes de fabricar:
 - **Divisor de tensão:** Vishay MMB 0207 HV, 499 kΩ ±1 % (2026-12-06), pela margem de pulso. A deriva térmica fica com a correção pelo NTC, calibrada em cada aparelho.
 - **Categoria de medição:** CAT III 300 V ao terra (2026-12-06), em vez de CAT III 600 V. Cobre 127/220, 220/380 e 277/480 V com neutro aterrado.
 - **Padrão de calibração:** ainda não definido. O projeto não depende dele; as rotas estão em [calibracao.md](../../../docs/analyzer/calibracao.md).
+- **Arquitetura (2026-12-10):** tela Touch Display 2 de 7"; uma placa própria só (esta), com o ESP32-S3 soldado e encaixada no Pi 5 como HAT; alimentação por módulo UPS comprado no lugar da placa 01. Daí a rev C.
 
 ## Isolação: o que a CAT III 600 V pede (2026-12-06)
 
@@ -302,7 +349,17 @@ Caminhos:
 | ADR4525 (classe B) | Analog Devices, cópia da RS | Erro inicial ±0,02 %, 2 ppm/°C máx. (−40 a 125 °C); VIN de 3 a 15 V, queda ≤ 500 mV sem carga; IQ 700 µA típ. / 950 µA máx.; saída ≥ 1 µF; pino 8 = TP, "do not connect"; deriva de longo prazo 25 ppm (1000 h a 60 °C) | O esquema já atende (1 µF na saída, 100 nF na entrada, pino 8 livre) |
 | Pulso dos MELF | Vishay 28880 (MMA 0204 HV, MMB 0207 HV) | 340 kΩ a 10 MΩ (E96: 499 kΩ existe), ±1 %, ±50 ppm/K, < 2 ppm/V, Umax 1000 V AC rms/DC, 2 × Umax em sobrecarga curta, 1 W a 70 °C, ESD 4 kV | Escolhido pelo usuário em 2026-12-06 |
 
-## Pendências da rev B
+## Pendências da rev C
+
+- [ ] Altura das USB e da Ethernet do Pi 5, vão entre as placas (18 mm no estudo) e a barra fêmea que dá esse vão.
+- [ ] Posição do conector de alimentação nas costas da Touch Display 2, para conferir o caminho do cabo até o J11 (embaixo, x ≈ 85–92 mm).
+- [ ] Módulo UPS: 5 V para o Pi, a tela (450 mA) e esta placa (~200 mA, picos de ~450 mA) pela barra de 40 pinos.
+- [ ] RTC com bateria: o DS3231 da rev B saiu com a placa 01. O Pi 5 tem RTC próprio, com conector de bateria na placa, e pode passar a hora ao ESP pela UART. Falta decidir e ajustar o firmware (`ANALYZER_RTC`).
+- [ ] Firmware da rev C (item 6 de [Impacto no firmware](#impacto-no-firmware)).
+- [ ] Conteúdo da EEPROM do HAT+ (fabricante, produto, overlay da UART) e a gravação pelo Pi.
+- [ ] Revisão manual da PCB nova, como a da rev B ([REVISAO_PCB.md](../REVISAO_PCB.md)): isolação, laço do isoPower, antena do ESP, serigrafia.
+
+## Pendências da rev B (a medição, que continua igual na rev C)
 
 - [x] Datasheets do ADS131M08, ISOW7741, ISO7762 e ESD9B5.0 conferidos ([tabela](#conferido-nos-datasheets-2026-12-06)). O esquema ganhou o REFIN com 100 nF e o desacoplamento do isoPower conforme o leiaute de referência (ERC limpo, 152 peças; PCB regenerada com DRC limpo).
 - [ ] Ainda **[conferir]**:
@@ -314,4 +371,4 @@ Caminhos:
 - [ ] PCB: revisão manual (itens em [PCB](#pcb-rascunho-gerado)) e barreira mais larga, se a norma pedir (depende do encapsulamento extra-largo). Revisão feita em 2026-12-09 ([REVISAO_PCB.md](../REVISAO_PCB.md)). Corrigido e gerado de novo no mesmo dia: 3 mm entre a alta tensão e as outras redes (era 1,5 mm); barreira de 7,2 mm (era 6,8 mm entre as áreas de cobre); furos do lado da rede sem cobre em volta. Desacoplamento aproximado depois (U1 pino 26, U3 pino 14 e U6 a 1,9–2,5 mm dos capacitores). Falta a leitura da serigrafia no KiCad.
 - [x] Firmware: itens 1–5 acima (testado no PC, firmware 0.10).
 - [ ] Bancada da primeira placa: [roteiro e critérios](../../../docs/analyzer/bancada-rev-b.md) (`scripts/bancada_analyzer.py`).
-- [x] RTC com bateria: fica na placa 01 rev B (DS3231SN + CR2032, I2C 0x68 no J5; ver o LEIAME da 01). Firmware 0.11 com `ANALYZER_RTC=1`; esquema em `ferramentas/esquema_01.py` e PCB gerada (`gerar_pcb.py 01`, DRC limpo). Revisão manual da PCB feita em 2026-12-09.
+- [x] RTC com bateria (rev B): ficava na placa 01 rev B (DS3231SN + CR2032, I2C 0x68), arquivada em 2026-12-11 em [arquivo/analyzer_placa_01](../../../arquivo/analyzer_placa_01/README.md). Firmware 0.11 com `ANALYZER_RTC=1`. Na rev C a placa 01 sai, e o RTC com bateria fica por resolver (ver as pendências da rev C).

@@ -1,4 +1,6 @@
-# PRISMA ANALYZER · 01 Alimentação (rev B)
+# PRISMA ANALYZER · 01 Alimentação (rev B, arquivada)
+
+> **Arquivada em 2026-12-11.** Na rev C, o PRISMA ANALYZER tem uma placa própria só, a [02 medição](../../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md), encaixada no Raspberry Pi 5 com o ESP32-S3 soldado. O carregador e a bateria passam a ser de um UPS comprado. Esta placa fica como estava (rev B, DRC limpo em 2026-12-10), só para consulta. Os comandos citados abaixo (`gerar_pcb.py 01`, `ferramentas/…`) valem no commit `0bc2844`, quando ela ainda ficava em `hardware/PRISMA ANALYZER/01_alimentação/`. Ver o [README do arquivo](../README.md).
 
 Placa de alimentação do medidor portátil: carrega uma bateria 1S Li-ion e gera **+5V_HMI** (Raspberry + tela), **+5V_AUX** (ESP32-S3, circuito de medição, sensores) e **+3V3**.
 
@@ -61,7 +63,7 @@ D+/D− ficam abertos. A detecção BC1.2 cai em "adaptador desconhecido" (3 A),
 
 ![placa 01 rev B em 3D](3d.png)
 
-<sub>Render do KiCad (`ferramentas/vitrine.py`). Na caixa: [como vai ficar](../caixa/LEIAME.md#como-vai-ficar).</sub>
+<sub>Render do KiCad (`ferramentas/vitrine.py`). Na caixa: [como vai ficar](../../../hardware/PRISMA%20ANALYZER/caixa/LEIAME.md#como-vai-ficar).</sub>
 
 **Estado:** esquema de 2026-12-06, com o bloco 9 em 2026-12-10. ERC sem erros nem avisos (`kicad-cli`). No [ferramentas/esquema_01.py](../ferramentas/esquema_01.py), os blocos 1 a 7 vêm da rev A, o bloco 8 é o RTC e o bloco 9, o ESP32-S3 encaixado e os conectores de 90° (J8, J9).
 
@@ -91,7 +93,7 @@ Para a caixa ficar mais rasa (de 85 para 68 mm), as ligações entre as placas p
 | Peça | Posição (mm, canto superior esquerdo) | Por quê |
 |---|---|---|
 | J5, soquete do DevKit (2 × fêmea 1×22, 8,5 mm de altura) | J1-1 em (58,23; 88), girado 180° | fora da sombra do Pi (x 63–120, y 0–49); a antena passa 5,85 mm além da borda y = 90, sem cobre embaixo; entre as barras (x 37 a 56) só cabem peças com menos de 11 mm |
-| J8, barra 2×8 de 90° | pino 1 em (90,6; 6,6) | cabo pino a pino até o J10 da placa 02 ([chicotes.md](../caixa/chicotes.md)) |
+| J8, barra 2×8 de 90° | pino 1 em (90,6; 6,6) | cabo pino a pino até o J10 da placa 02 ([chicotes.md](../../../hardware/PRISMA%20ANALYZER/caixa/chicotes.md)) |
 | J9, JST PH de 2 vias e 90° | (21,5; 5,3) | botão de painel, em paralelo com o SW1 (~QON) |
 | J3, XT30PW-M | pino 1 em (84; 11,5) | plugue da bateria de frente para o pack; antes ele apontava para a nervura e a placa 02 |
 | J4, JST PH de 2 vias e 90° | (71,4; 5,3) | NTC do pack |
@@ -110,7 +112,7 @@ Os conectores da borda y = 0 (J3, J4, J8, J9) ficam de frente para a bateria na 
 - [x] Rev B: DS3231SN e CR2032 no esquema (bloco 8 do `esquema_01.py`).
 - [x] Rev B: U5, C43, C44 e BT1 posicionados e roteados (`gerar_pcb.py 01`, DRC limpo).
 - [x] Rev B: nenhuma trilha de sinal sob a pilha (áreas proibidas em `placa_01.py`).
-- [x] Rev B: projeto da rev B no KiCad (instalado nesta pasta em 2026-12-09). A pilha não vai mais na borda da placa: com a caixa impressa, a 18650 fica num suporte abaixo da placa 01 ([caixa](../caixa/LEIAME.md)).
+- [x] Rev B: projeto da rev B no KiCad (instalado nesta pasta em 2026-12-09). A pilha não vai mais na borda da placa: com a caixa impressa, a 18650 fica num suporte abaixo da placa 01 ([caixa](../../../hardware/PRISMA%20ANALYZER/caixa/LEIAME.md)).
 - [ ] Layout: laços de comutação curtos (VBUS/PMID/SYS caps no U1; VIN/VOUT caps nos U2/U3), plano de GND contínuo, trilhas de 5 A no SYS/BAT/+5V_HMI.
 
 ## PCB
@@ -144,7 +146,7 @@ Os conectores da borda y = 0 (J3, J4, J8, J9) ficam de frente para a bateria na 
 - **Carregador.** L1 logo acima do BQ25798, com SW1/SW2 curtos. Capacitores de PMID à esquerda; SYS e BAT à direita, colados nos pinos.
 - **Vias de costura.** 18 vias de GND e SYS ao lado de capacitores que estavam sem via próxima, ligando-os direto aos planos internos. Todas testadas contra colisão e conferidas no DRC.
 
-**Revisão de 2026-12-09** ([REVISAO_PCB.md](../REVISAO_PCB.md)): a rev B tinha seis caminhos de potência críticos (VIN_USB com 0,23 mm; SW1, SW2, SYS e PMID no BQ25798; a entrada do L2 com uma via só). Corrigido no mesmo dia: o cobre de potência agora é desenhado antes do Freerouting (`ferramentas/cobre_fixo_01.py`), com o L1, os capacitores do PMID, do BAT e do SYS e os FETs de entrada reposicionados. Medidas e o que ainda limita em [Correções feitas na placa 01](../REVISAO_PCB.md#correções-feitas-na-placa-01-2026-12-09). Ainda a revisar à mão no KiCad antes de fabricar:
+**Revisão de 2026-12-09** ([REVISAO_PCB.md](../../../hardware/PRISMA%20ANALYZER/REVISAO_PCB.md)): a rev B tinha seis caminhos de potência críticos (VIN_USB com 0,23 mm; SW1, SW2, SYS e PMID no BQ25798; a entrada do L2 com uma via só). Corrigido no mesmo dia: o cobre de potência agora é desenhado antes do Freerouting (`ferramentas/cobre_fixo_01.py`), com o L1, os capacitores do PMID, do BAT e do SYS e os FETs de entrada reposicionados. Medidas e o que ainda limita em [Correções feitas na placa 01](../../../hardware/PRISMA%20ANALYZER/REVISAO_PCB.md#correções-feitas-na-placa-01-2026-12-09). Ainda a revisar à mão no KiCad antes de fabricar:
 
 - [x] **Ligação BQ25798 → bateria.** Faixa de BAT de 1,6 mm junto dos pinos a 3,5 mm até o F2; BAT_PACK de 4,2 mm até o J3; R8 junto do J3.
 - [x] **Saída +5V_HMI.** Zona em F.Cu do pino 6 a J6/J7: 0,72 mm junto ao C30, ≥ 1,4 mm no resto.

@@ -45,17 +45,17 @@ def test_fim_de_linha_nao_conta(tmp_path):
 
 
 def test_segue_os_modulos_locais_importados():
-    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "placa_01.py"))
+    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "esquema_02.py"))
     nomes = {os.path.basename(c) for c in gerar_pcb.FONTES}
-    assert {"placa_01.py", "cobre_fixo_01.py", "kicad_env.py"} <= nomes
-    assert "placa_02.py" not in nomes
+    assert {"esquema_02.py", "sch_lib.py", "kicad_env.py"} <= nomes   # kicad_env vem pelo sch_lib
+    assert "esquema_03.py" not in nomes
 
 
 def test_caminho_relativo_a_pasta_do_analyzer(tmp_path):
-    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "placa_01.py"))
+    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "placa_02.py"))
     gerar_pcb.gravar_fontes(str(tmp_path))
     reg = json.loads((tmp_path / "fontes.json").read_text(encoding="utf-8"))
-    assert "ferramentas/placa_01.py" in reg
+    assert "ferramentas/placa_02.py" in reg
     assert gerar_pcb.fontes_mudadas(str(tmp_path)) == []
 
 

@@ -1,5 +1,7 @@
 // Vitrine do PRISMA ANALYZER: a caixa com as placas reais (STL do KiCad) no lugar dos blocos de montagem().
-// Gerada por ferramentas/vitrine.py, que exporta os STL das placas para ferramentas/saida/vitrine/ e renderiza
+// Caixa da rev B, com as placas 01 e 02 rev B: a placa 01 foi arquivada (arquivo/analyzer_placa_01/) e o
+// vitrine.py parou de gerar estas vistas em 2026-12-11 (versão que gerava: commit 0bc2844).
+// Era gerada por ferramentas/vitrine.py, que exporta os STL das placas para ferramentas/saida/vitrine/ e renderiza
 // as vistas. A bacia e a tampa vêm de stl/, os mesmos arquivos que vão para a impressora.
 // Peças de compra (tela, Raspberry Pi, bornes, M8, pack) continuam como volumes aproximados.
 include <caixa.scad>

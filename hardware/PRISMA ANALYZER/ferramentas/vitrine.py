@@ -1,17 +1,15 @@
-"""Imagens de como o PRISMA ANALYZER vai ficar: as placas em 3D e a caixa montada com elas.
+"""Render 3D das placas do PRISMA ANALYZER, das PCBs instaladas por gerar_pcb.py --instalar.
 
-    python vitrine.py            # tudo: renders das placas e vistas da caixa
-    python vitrine.py --placas   # só os renders das placas (KiCad)
+    python vitrine.py
 
-Usa as PCBs das pastas das placas (instaladas por gerar_pcb.py --instalar) e os STL da caixa em
-caixa/stl/ (exporte de novo, como diz o caixa/LEIAME.md, depois de mudar o caixa.scad). Os STL das placas, intermediários, ficam em saida/vitrine/ (fora do Git).
+Saída: 02_medição/3d.png, 03_adaptador_m8/3d.png e 04_audio/3d.png (render do KiCad).
 
-Saída:
-    01_alimentação/3d.png, 02_medição/3d.png, 03_adaptador_m8/3d.png, 04_audio/3d.png   render do KiCad
-    caixa/img/vitrine_*.png                                                       caixa/vitrine.scad
+As vistas da caixa montada (caixa/img/vitrine_*.png, de caixa/vitrine.scad) são da caixa da
+rev B, com as placas 01 e 02 rev B, e o script parou de gerá-las em 2026-12-11: a placa 01 foi
+arquivada (arquivo/analyzer_placa_01/) e a 02 rev C não cabe naquela caixa. A versão que as
+gerava está no commit 0bc2844. Voltam quando a caixa nova (caixa/conceito_hat_7.scad) virar projeto.
 
-Requisitos: KiCad 10 (kicad-cli, ver kicad_env.py) e OpenSCAD 2021.01 (OPENSCAD, padrão
-C:/Program Files/OpenSCAD/openscad.exe).
+Requisito: KiCad 10 (kicad-cli, ver kicad_env.py).
 """
 import os
 import subprocess
@@ -22,26 +20,13 @@ from kicad_env import CLI
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
-SAIDA = os.path.join(AQUI, "saida")
-STL = os.path.join(SAIDA, "vitrine")
-CAIXA = os.path.join(RAIZ, "caixa")
-OPENSCAD = os.environ.get("OPENSCAD", "C:/Program Files/OpenSCAD/openscad.exe" if os.name == "nt" else "openscad")
 
-# nome no vitrine.scad: (PCB do projeto, render de saída), relativos à pasta PRISMA ANALYZER
+# (PCB do projeto, render de saída), relativos à pasta PRISMA ANALYZER
 PLACAS = {
-    "p01": ("01_alimentação/01_alimentação.kicad_pcb", "01_alimentação/3d.png"),
     "p02": ("02_medição/02_medição.kicad_pcb", "02_medição/3d.png"),
     "p03": ("03_adaptador_m8/03_adaptador_m8.kicad_pcb", "03_adaptador_m8/3d.png"),
     "p04": ("04_audio/04_audio.kicad_pcb", "04_audio/3d.png"),
 }
-
-# vistas da caixa: (arquivo, câmera eye x,y,z,centro x,y,z, variáveis do vitrine.scad)
-VISTAS = [
-    ("vitrine_frente.png", "420,520,330,127,-42,100", {}),
-    ("vitrine_dentro_frente.png", "330,470,300,127,-50,100", {"tela_on": "false", "bacia_alpha": "0.15"}),
-    ("vitrine_tras_aberta.png", "-140,-560,400,127,-50,100", {"tampa_on": "false"}),
-    ("vitrine_tras_fechada.png", "-160,-540,360,127,-42,100", {}),
-]
 
 
 def rodar(cmd):
@@ -63,31 +48,10 @@ def render_placa(nome):
            "-o", os.path.join(RAIZ, PLACAS[nome][1]), pcb(nome)])
 
 
-def stl_placa(nome):
-    base = os.path.join(STL, nome)
-    rodar([CLI, "pcb", "export", "stl", "-f", "--board-only", "-o", base + "_placa.stl", pcb(nome)])
-    rodar([CLI, "pcb", "export", "stl", "-f", "--subst-models", "--no-board-body", "-o", base + "_comp.stl", pcb(nome)])
-
-
-def vista(arquivo, camera, variaveis):
-    cmd = [OPENSCAD, "-o", os.path.join(CAIXA, "img", arquivo), "--imgsize=1800,1250", "--colorscheme=Tomorrow",
-           "--projection=p", f"--camera={camera}"]
-    for k, v in variaveis.items():
-        cmd += ["-D", f"{k}={v}"]
-    rodar(cmd + [os.path.join(CAIXA, "vitrine.scad")])
-
-
 def main():
-    os.makedirs(STL, exist_ok=True)
-    with ThreadPoolExecutor(4) as ex:
-        tarefas = [ex.submit(render_placa, n) for n in PLACAS]
-        if "--placas" not in sys.argv:
-            tarefas += [ex.submit(stl_placa, n) for n in PLACAS]
-        for t in tarefas:
+    with ThreadPoolExecutor(len(PLACAS)) as ex:
+        for t in [ex.submit(render_placa, n) for n in PLACAS]:
             t.result()
-        if "--placas" not in sys.argv:
-            for t in [ex.submit(vista, *v) for v in VISTAS]:
-                t.result()
     print("ok")
 
 

@@ -5,7 +5,7 @@ pino ganha um toco de fio com um rótulo de rede, um símbolo de GND ou um "não
 Usado pelos esquema_0X.py:
 
     import sch_lib as s
-    s.start("01_alimentação", "<uuid da folha>")
+    s.start("02_medição", "<uuid da folha>")
     s.R("10k", "SDA", "+3V3", x, y)          # resistor entre duas redes
     s.place("Device", "LED", ...)            # qualquer símbolo, pinos por número ou nome
     s.write("saida.kicad_sch", "A3", "Título", "2026-12-01", "A", "comentário")

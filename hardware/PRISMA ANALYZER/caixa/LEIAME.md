@@ -1,5 +1,8 @@
 # Caixa do PRISMA ANALYZER (impressa em 3D)
 
+> [!IMPORTANT]
+> **2026-12-10:** a tela passa a ser a Touch Display 2 de **7"**, e o aparelho fica com uma placa própria só, a de medição, encaixada no Pi 5. A placa de medição já foi refeita para isso ([02 rev C](../02_medição/LEIAME.md)); esta caixa (10,1", placas 01 e 02) ainda não. O estudo da caixa nova, com as medidas da rev C, está em [conceito_hat_7.md](conceito_hat_7.md).
+
 **Decisão do usuário (2026-12-06):** a caixa inteira é impressa em 3D, numa **Bambu Lab P2S** (volume de 256 × 256 × 256 mm), em **PLA**. Ela substitui a OKW CARRYTEC L (B4213208). A tela continua sendo a de 10,1".
 
 O modelo paramétrico está em [caixa.scad](caixa.scad) (OpenSCAD 2021.01). As peças prontas para fatiar estão em [stl/](stl/), e as vistas em [img/](img/).
@@ -13,7 +16,7 @@ openscad caixa.scad                      # montagem com tela, Pi, placas e conec
 
 ## Como vai ficar
 
-As placas da rev B em 3D (modelos do KiCad) dentro da caixa atual. A tela, o Raspberry Pi, o DevKit do ESP32 (encaixado na placa 01), os bornes, os M8 e o pack são volumes aproximados. As imagens saem de [vitrine.scad](vitrine.scad), por `python ferramentas/vitrine.py`.
+As placas da rev B em 3D (modelos do KiCad) dentro da caixa atual. A tela, o Raspberry Pi, o DevKit do ESP32 (encaixado na placa 01), os bornes, os M8 e o pack são volumes aproximados. As imagens saíram de [vitrine.scad](vitrine.scad), pelo `ferramentas/vitrine.py` até o commit `0bc2844`; desde que a placa 01 foi arquivada (2026-12-11), o script só faz o render das placas.
 
 | Por fora | Pela frente, sem a tela e com a caixa transparente |
 |---|---|
@@ -21,7 +24,7 @@ As placas da rev B em 3D (modelos do KiCad) dentro da caixa atual. A tela, o Ras
 | **Por trás, sem a tampa** | **Por trás, fechada** |
 | ![trás, aberta](img/vitrine_tras_aberta.png) | ![trás, fechada](img/vitrine_tras_fechada.png) |
 
-As placas: [01 rev B](../01_alimentação/3d.png), [02 rev B](../02_medição/3d.png) e [03](../03_adaptador_m8/3d.png). A [placa 04](../04_audio/LEIAME.md) (áudio) e o alto-falante saíram da caixa em 2026-12-08.
+As placas: [01 rev B](../../../arquivo/analyzer_placa_01/01_alimentação/3d.png) (arquivada), 02 rev B (no histórico; a pasta [02_medição](../02_medição/3d.png) já tem a rev C) e [03](../03_adaptador_m8/3d.png). A [placa 04](../04_audio/LEIAME.md) (áudio) e o alto-falante saíram da caixa em 2026-12-08.
 
 ## Peças
 
@@ -94,7 +97,7 @@ As medidas em negrito são as usadas hoje. Se outra medida servir melhor, troque
 - **Raspberry Pi 5:** nas costas da tela, na furação própria (M2,5, 49 × 58 mm).
 - **Placa 02 (medição, 160 × 120 mm):** girada 90° no sentido horário, na coluna da esquerda (x 4–124, y 6,5–166,5 mm), centrada na altura. Fica com o lado dos bornes para cima e os JST J6–J9 para a esquerda. É presa em 4 colunas da tampa: as 2 da direita com insertos M3; as 2 da esquerda têm furo passante, porque os parafusos delas também fecham a caixa (ver **Fechamento**). Os dois furos de cima ficam do lado da rede da placa, então os dois parafusos de cima são de **náilon**: o de fechamento e também o da direita, que entra no inserto (M3 de náilon, cabeça cilíndrica). A placa não tem cobre em volta desses furos ([revisão das PCBs](../REVISAO_PCB.md), 2026-12-09).
 - **Placa 01 (alimentação, 120 × 90 mm):** girada 180°, em cima à direita (x 129–249, y 14–104 mm). O USB-C (J1) e o jack (J2) ficam junto da lateral direita. O XT30 (J3), o NTC (J4), o cabo da placa 02 (J8) e o botão de painel (J9) são de 90° e ficam na borda de baixo, de frente para a bateria. O ESP32-S3-DevKitC-1 fica encaixado nela (J5, x 189,5–214,9 mm), com a antena para cima, 5,85 mm além da borda da placa e longe de metal.
-- **Bateria 1S2P (2 × 18650):** decisão de 2026-12-06, ver [AUTONOMIA.md](../01_alimentação/AUTONOMIA.md).
+- **Bateria 1S2P (2 × 18650):** decisão de 2026-12-06, ver [AUTONOMIA.md](../../../arquivo/analyzer_placa_01/01_alimentação/AUTONOMIA.md) (placa 01, arquivada).
   - Fica num berço da tampa, embaixo da placa 01: vão de 74 × 40 mm (x 155–229, y 128–168), parede de 8 mm, até 0,5 mm da parede de baixo.
   - O pack é de células **soldadas por ponto**, com a placa de proteção (≈ 70 × 38 × 19 mm). O suporte de 2 vias (≈ 78 × 42 mm) não cabe mais desde 2026-12-10: o berço desceu para deixar 7 mm entre o plugue do XT30 e o pack, para dobrar os fios, e saiu do caminho do chicote J10–J8 (x < 153).
   - O pack apoia em 3 trilhos de 2,5 mm. Duas abraçadeiras passam por baixo dele, entre os trilhos, e saem pelos vãos de 6 mm das paredes.
