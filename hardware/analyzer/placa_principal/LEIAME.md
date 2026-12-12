@@ -208,7 +208,7 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 **Resultado da rev F (2026-12-12):**
 
-- **Placa:** 176,9 × 104 mm (o contorno da CrowPanel), 4 camadas, 214 peças. A rota tem cerca de 1540 trilhas e 330 vias, contando as de costura. As referências que não acham lugar livre ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
+- **Placa:** 176,9 × 104 mm (o contorno da CrowPanel), 4 camadas, 214 peças. A rota tem cerca de 1520 trilhas e 330 vias, contando as de costura. As referências que não acham lugar livre ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
 - **DRC:** sem erros, tudo conectado, paridade com o esquema. Sobram 2 avisos de serigrafia do ESP32-S3, que encosta na borda de cima, com a antena para fora do cobre.
 - **Isolação e alta tensão:** fosso de 7,2 mm em volta da ilha; as distâncias da alta tensão são as da rev B, conferidas pelo DRC (classe HV, `.kicad_dru` de 3 mm, áreas de regra "alta tensão L1…PE" e "furo da ilha").
 - **Isoladores:** o bloco do U1, do ADR4525 e dos isoladores tem as mesmas posições da rev B, 23 mm mais abaixo. Valem as conferências do laço do isoPower abaixo.

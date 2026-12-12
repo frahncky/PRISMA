@@ -355,8 +355,10 @@ place("Connector_Generic", "Conn_01x02", nref("J"), "botão do painel (QON, GND)
       {"1": "QON", "2": "GND"}, "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal")
 place("Diode", "BAT54W", nref("D"), "BAT54W", 660.4, 391.16, {"A": "BTN_PWR", "K": "QON", "NC": "NC"})
 R("10k", "+3V3", "BTN_PWR", 675.64, 391.16)
-place("Connector_Generic", "Conn_01x02", nref("J"), "pack 1S2P 18650 com BMS (BAT+, BAT−)", 581.66, 416.56,
-      {"1": "VBAT", "2": "GND"}, "Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical")
+# Pack: XH de 90° com 2 contatos por polo (2 × 3 A). O VH de 90° tem 8,7 mm de altura e não cabe sob a
+# tampa, a 8 mm da placa; o pico é de ≈ 3,8 A (tela com 2 A pelo boost e a bateria em 3,0 V).
+place("Connector_Generic", "Conn_01x04", nref("J"), "pack 1S2P 18650 com BMS (BAT+ ×2, BAT− ×2)", 581.66, 416.56,
+      {"1": "VBAT", "2": "VBAT", "3": "GND", "4": "GND"}, J_HMI_PWR)
 place("Connector_Generic", "Conn_01x02", nref("J"), "NTC do pack (10k B3435)", 627.38, 416.56,
       {"1": "TS", "2": "GND"}, "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal")
 pwr_flag("SYS", 632.46, 281.94)

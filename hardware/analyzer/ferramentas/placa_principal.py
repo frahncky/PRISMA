@@ -262,10 +262,12 @@ P["C68"] = (57.5, 11.4, 0)
 P["BT1"] = (54, 35, 0)                             # CR1220 (Keystone 3000)
 
 # --- HMI: J10 junto do J2 (UART0_OUT) da CrowPanel; J11 na borda direita ---
-# Conectores de 90° com a abertura para a borda: o cabo dá a volta na borda até a CrowPanel.
+# O J10 abre para a borda: o cabo dá a volta na borda (folga de baixo da caixa) até o J2 da CrowPanel.
+# Na borda direita, os conectores de 90° (J11, J13, J14, J15) abrem para DENTRO da placa: a caixa não tem
+# folga à direita. Na frente de cada um fica uma faixa de 10 mm sem peças, para o plugue e a dobra dos fios.
 P["J10"] = (21, 7.3, 180)                          # UART0_OUT: pinos 1–4 em x 21, 19, 17, 15
-P["J11"] = (167, 64, 90)                           # UART_5V_IN (só +5V_HMI e GND)
-P["C47"] = (161.5, 60, 90)                         # 22 µF no +5V_HMI
+P["J11"] = (174, 56.5, 270)                        # UART_5V_IN (só +5V_HMI e GND); pinos 1–4 em y 56,5–64
+P["C47"] = (168, 51.5, 0)                          # 22 µF no +5V_HMI
 
 # --- USB-C na borda de cima ---
 P["J12"] = (134, 4.3, 180)
@@ -275,7 +277,7 @@ for i, ref in enumerate(("R74", "R75", "R76", "R77")):
 
 # --- carregador BQ25895 e bateria ---
 P["U12"] = (149.5, 16, 0)
-P["L1"] = (159.2, 16, 0)                           # CHG_SW -> SYS
+P["L1"] = (159.2, 15, 0)                           # CHG_SW -> SYS
 P["C51"] = (144.6, 11.6, 90)                       # VBUS 1 µF
 P["C52"] = (144.6, 15.6, 90)                       # PMID 10 µF
 P["C54"] = (144.6, 19.6, 90)                       # REGN 4,7 µF
@@ -284,13 +286,13 @@ P["R78"] = (149.5, 20.6, 0)                        # ILIM 120 Ω
 P["R79"] = (147, 23.0, 0)                          # TS: 5,23 kΩ e 30,1 kΩ
 P["R80"] = (147, 24.8, 0)
 P["C57"] = (154.4, 10.6, 90)                       # VBAT 10 µF
-P["C55"] = (160, 22.4, 0)                          # SYS 10 µF
-P["C56"] = (160, 25.0, 0)
+P["C55"] = (166, 14, 90)                           # SYS 10 µF
+P["C56"] = (168.6, 14, 90)
 P["D13"] = (141, 23.5, 0)                          # LED de carga
 P["R81"] = (141, 25.5, 0)
-P["J14"] = (166.2, 11, 0)                          # pack 1S2P (VH)
-P["J15"] = (170, 24, 90)                           # NTC do pack, abertura para a borda direita
-P["J13"] = (170, 33, 90)                           # botão do painel
+P["J14"] = (174, 21.5, 270)                        # pack 1S2P (XH 4 vias): VBAT em y 21,5 e 24, GND em 26,5 e 29
+P["J15"] = (175, 72, 270)                          # NTC do pack (PH 2)
+P["J13"] = (175, 80, 270)                          # botão do painel (PH 2)
 P["D14"] = (166, 39, 0)                            # BAT54W: o ESP lê o botão
 P["SW3"] = (166, 43, 0)                            # LIGA
 
@@ -302,10 +304,10 @@ for i, ref in enumerate(("C58", "C59", "C60")):
     P[ref] = (153, 30.4 + 2.8 * i, 0)              # +5V_BST 22 µF
 P["R84"] = (148, 38.4, 0)                          # FB 750 kΩ / 100 kΩ
 P["R85"] = (148, 40.2, 0)
-P["Q1"] = (159, 33, 0)                             # AO3401A
-P["C62"] = (159, 36.8, 0)
-P["R87"] = (159, 38.6, 0)
-P["R88"] = (159, 40.4, 0)
+P["Q1"] = (159, 34, 0)                             # AO3401A
+P["C62"] = (159, 37.8, 0)
+P["R87"] = (159, 39.6, 0)
+P["R88"] = (159, 41.4, 0)
 P["Q2"] = (153, 41, 0)                             # 2N7002
 
 # --- buck-boost de 3,3 V ---

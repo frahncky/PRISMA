@@ -51,7 +51,8 @@ D = z_tampa + tt;                                            // profundidade tot
 
 // --- interior: folgas em volta das placas e faixa de cima (bornes e pack) ---
 fe = 0.6;                                                    // esquerda
-fd = 12;                                                     // direita: plugues de 90° do J11, J13 e J15 além da borda
+fd = 1.5;                                                    // direita: a USB-C da CrowPanel vai até x 177,9; os plugues
+                                                             // de 90° (J11, J13, J14, J15) ficam sobre a placa
 fb = 8;                                                      // embaixo: plugue do J10, que dá a volta até o J2 da CrowPanel
 faixa = 41;                                                  // em cima: pack 1S2P (37 mm) e corpo dos bornes
 IX0 = -fe;  IX1 = PW + fd;  IY0 = -faixa;  IY1 = PH + fb;
@@ -83,7 +84,9 @@ bornes = [["L1", 10], ["L2", 30], ["L3", 50], ["N", 70], ["PE", 90]];  // x, na 
 borne_porca = 19.5;  borne_corpo = [12, 34];                 // Ø da porca e corpo (Ø, comprimento) por dentro [conferir]
 z_borne = (tf + z_tampa) / 2;
 reforco = 1.5;                                               // parede de 4 mm em volta dos furos de painel
-botao = [182.4, 10.2, 13, 23];                               // x, furo, porca, corpo: botão de 10 mm na face de cima [conferir]
+// Botão liga/desliga de 8 mm na face DIREITA, no vão entre as placas, entre as duas USB-C da CrowPanel
+// (y 46–58): a porca (envelope de Ø13) cabe nos 15 mm do vão. Não há lugar na faixa ao lado do pack.
+botao = [52, 18, 8.2, 13, 20];                               // y, z, furo, porca, corpo [conferir]
 m8_x = [112, 128, 144, 160];  m8_y = 9;                      // J6–J9, saem pela tampa
 m8_d = 12.4;                                                 // rosca M12 × 1; furo redondo: o conector é soldado na placa
 usb = [134, 13, 8, z_topo + 1.24];                            // USB-C J12 na parede de baixo: x, largura, altura, z do centro
@@ -93,9 +96,7 @@ pack = [xb + 2 + 0.6, IY0 + 1.5, 70, 37, 18.5];              // x, y, compriment
 z_pack = tf + 2;                                             // apoiado em 3 trilhos de 2 mm
 
 // --- fixação ---
-ins_d = 4.2;  ins_h = 6;                                     // inserto M3 de latão
 piloto = 2.6;                                                // furo para a rosca macho do espaçador M-F (M3 × 6)
-coluna = [IX1 - 4, -8];                                      // coluna da tampa na faixa, no compartimento do pack
 
 $fn = 48;
 
@@ -140,19 +141,19 @@ module vol_borne(x) {
     translate([x, Y0 - 12, z_borne]) rotate([-90, 0, 0]) cylinder(d = 15, h = 12);  // por fora
 }
 module vol_botao() {
-    translate([botao[0], IY0 + reforco, z_borne]) rotate([-90, 0, 0]) cylinder(d = botao[2], h = 3, $fn = 6);
-    translate([botao[0], IY0, z_borne]) rotate([-90, 0, 0]) cylinder(d = botao[1] - 0.4, h = botao[3]);
+    translate([IX1 - 3, botao[0], botao[1]]) rotate([0, 90, 0]) cylinder(d = botao[3], h = 3);
+    translate([IX1 - botao[4], botao[0], botao[1]]) rotate([0, 90, 0]) cylinder(d = botao[2] - 0.4, h = botao[4]);
+    translate([X1, botao[0], botao[1]]) rotate([0, 90, 0]) cylinder(d = 11, h = 4);       // por fora
 }
 // plugues dos conectores [x0, y0, z0, x1, y1, z1] (estimados pelo catálogo) [conferir]
-plugues = [[176.3, 38.0, z_topo + 0.3, 183.5, 49.5, z_topo + 6.0],     // J11 (XH 4 vias): 5 V da tela
-           [176.3, 69.3, z_topo + 0.3, 181.0, 74.6, z_topo + 4.8],     // J13 (PH 2): botão
-           [176.3, 78.4, z_topo + 0.3, 181.0, 83.6, z_topo + 4.8],     // J15 (PH 2): NTC
+// Os de 90° da borda direita abrem para dentro: plugue e dobra dos fios na faixa livre de peças da placa.
+plugues = [[157.0, 38.0, z_topo + 0.3, 164.7, 49.5, z_topo + 6.0],     // J11 (XH 4 vias): 5 V da tela
+           [157.0, 73.0, z_topo + 0.3, 164.7, 84.5, z_topo + 6.0],     // J14 (XH 4 vias): pack
+           [161.0, 20.3, z_topo + 0.3, 168.7, 25.7, z_topo + 4.8],     // J13 (PH 2): botão
+           [161.0, 28.3, z_topo + 0.3, 168.7, 33.7, z_topo + 4.8],     // J15 (PH 2): NTC
            [13.5, 103.0, z_topo + 0.3, 22.5, 107.0, z_topo + 4.8],     // J10 (PH 4): UART até a CrowPanel
            [13.0, 96.0, z_crow_costas, 23.0, 101.8, z_crow_costas + 11.5],   // plugue no J2 da CrowPanel (HY2.0)
-           [169.4, 13.8, z_crow_costas, 174.7, 25.8, z_crow_costas + 11.5],  // plugue no J10 da CrowPanel (XH)
-           [162.0, 89.0, z_topo, 170.5, 97.0, z_topo + 6.0]];               // J14 sem o header: fios do pack
-                                                                            // soldados nos furos (o B2P-VH tem 9,4 mm
-                                                                            // e 16,5 com o plugue; não cabe)
+           [169.4, 13.8, z_crow_costas, 174.7, 25.8, z_crow_costas + 11.5]]; // plugue no J10 da CrowPanel (XH)
 module vol_fora() {
     for (x = m8_x) vol_m8(x);
     for (b = bornes) vol_borne(b[1]);
@@ -191,10 +192,6 @@ module frente() {
             bloco(IX0 - 0.01, yb - 2, tf - 0.01, xb + 2, yb, z_placa - 0.5);
             // reforço dos furos de painel
             for (b = bornes) reforco_cima(b[1], z_borne, borne_d + 10);
-            reforco_cima(botao[0], z_borne, botao[1] + 8);
-            // coluna da tampa no compartimento do pack
-            translate([coluna[0], coluna[1], tf - 0.01]) cylinder(d = 8.5, h = z_tampa - tf + 0.01);
-            translate([coluna[0], coluna[1] - 4.25, tf - 0.01]) cube([IX1 - coluna[0] + 0.01, 8.5, z_tampa - tf + 0.01]);
             // berço do pack: 3 trilhos de 2 mm e paredes de 10 mm (a parede da rede faz o lado esquerdo)
             for (i = [0 : 2]) bloco(pack[0] + 8 + i * 25, pack[1] + 2, tf - 0.01, pack[0] + 12 + i * 25,
                                     pack[1] + pack[3] - 2, z_pack);
@@ -215,8 +212,7 @@ module frente() {
                 cube([jan[0] + 2 * chanfro_jan, jan[1] + 2 * chanfro_jan, 1 + 0.01]);
         }
         for (b = bornes) furo_cima(b[1], z_borne, borne_d);
-        furo_cima(botao[0], z_borne, botao[1]);
-        translate([coluna[0], coluna[1], z_tampa - ins_h - 3]) cylinder(d = ins_d, h = ins_h + 3.1);
+        translate([IX1 - 1, botao[0], botao[1]]) rotate([0, 90, 0]) cylinder(d = botao[2], h = t + 2);
         // USB-C do aparelho (J12): abertura para a capa do plugue entrar [conferir com o cabo]
         translate([usb[0] - usb[1] / 2, IY1 - 0.1, usb[3] - usb[2] / 2])
             cube([usb[1], t + 1, usb[2]]);
@@ -226,8 +222,8 @@ module frente() {
         // marcações
         for (b = bornes) texto(b[0], 4.5, b[1], IY0 + 6);
         texto("CAT III 300 V", 5, 50, IY0 + 15);
-        texto("PRISMA ANALYZER", 6, 145, IY0 + 20);
-        texto("I/O", 3.5, botao[0], IY0 + 6);
+        texto("PRISMA ANALYZER", 6, (xb + 2 + IX1) / 2, IY0 + 20);
+        texto("I/O", 3, (vidro[0] + vidro[2] + X1) / 2, botao[0]);   // o botão fica na face direita, nesta altura
     }
 }
 
@@ -255,7 +251,6 @@ module tampa() {
         // a faixa de cima fica com 1 mm, por baixo da borda da parede
         bloco(IX0 - 1, IY0 - 1, z_tampa + 1, IX1 + 1, IY0 + 1.2 + 0.3, D + 1);
         for (f = furos) escareado(f[0], f[1]);
-        escareado(coluna[0], coluna[1]);
         for (x = m8_x) translate([x, m8_y, z_tampa - 1]) cylinder(d = m8_d, h = tt + 2);
         // ventilação (saída) no alto do compartimento do pack, longe da rede
         for (y = [IY0 + 6 : 4 : IY0 + 30]) translate([pack[0] + 6, y, z_tampa - 1]) cube([pack[2] - 12, 2, tt + 2]);
@@ -269,12 +264,11 @@ module teste() {
         union() {
             cube([90, 30, t]);                                          // parede, impressa em pé
             translate([15, 15, t - 0.01]) cylinder(d = borne_d + 10, h = reforco);
-            translate([40, 15, t - 0.01]) cylinder(d = botao[1] + 8, h = reforco);
             translate([0, 30, 0]) cube([90, 2, 20]);                    // pé
             translate([82, 8, 0]) cylinder(d = 7, h = z_crow - tf + t);
         }
         translate([15, 15, -1]) cylinder(d = borne_d, h = 10);
-        translate([40, 15, -1]) cylinder(d = botao[1], h = 10);
+        translate([40, 15, -1]) cylinder(d = botao[2], h = 10);
         translate([63, 15, -1]) cylinder(d = m8_d, h = 10);
         translate([82, 8, z_crow - tf + t - 5.5]) cylinder(d = piloto, h = 6);
     }
@@ -318,8 +312,9 @@ else if (peca == "conferencia") intersection() {
         for (x = m8_x) translate([x, m8_y, z_tampa - 4.45]) cylinder(d = 16.1, h = 4.4, $fn = 6);
         for (b = bornes) translate([b[1], IY0 + reforco + 4.05, z_borne]) rotate([-90, 0, 0])
             cylinder(d = borne_corpo[0], h = borne_corpo[1] - 4.1 - reforco);
-        translate([botao[0], IY0 + reforco + 3.05, z_borne]) rotate([-90, 0, 0])
-            cylinder(d = botao[1] - 0.5, h = botao[3] - 3.1 - reforco);
+        translate([IX1 - 2.95, botao[0], botao[1]]) rotate([0, 90, 0]) cylinder(d = botao[3] - 0.1, h = 2.9);
+        translate([IX1 - botao[4] + 0.05, botao[0], botao[1]]) rotate([0, 90, 0])
+            cylinder(d = botao[2] - 0.5, h = botao[4] - 3.1);
         bloco(0.05, 0.05, z_placa + 0.05, PW - 0.05, PH - 0.05, z_topo - 0.05);
     }
 }

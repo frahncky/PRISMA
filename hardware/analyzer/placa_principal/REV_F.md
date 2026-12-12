@@ -118,8 +118,10 @@ resincroniza pela quebra de linha.
 - **BQ25895** (I2C 0x6A, mesmo barramento do DS2484/PCA9536): 1S, NVDC, carga
   até 5 A. O SYS alimenta tudo, com ou sem USB.
 - **Pack 1S2P 18650** fora da placa, com proteção própria (BMS) e NTC até o
-  pino TS do BQ25895. Conector do pack: JST VH (J14); o NTC vai num PH de 2
-  pinos (J15).
+  pino TS do BQ25895. Conector do pack: JST XH de 90° com 4 vias (J14), 2
+  contatos por polo (2 × 3 A para o pico de ≈ 4 A). O VH de 90° tem 8,7 mm de
+  altura e não cabe sob a tampa, a 8 mm da placa. O NTC vai num PH de 2 pinos
+  (J15).
 - **Boost para os 5 V da tela:** TPS61022 (chave de 8 A), saída de 5,1 V para
   compensar o Schottky da CrowPanel. Meta: 2 A contínuos com a bateria em
   3,0 V. **[conferir]** a corrente de saída real nessa condição, no datasheet e
@@ -203,8 +205,8 @@ em todo o contorno. Não há ranhura nem corte.
 | Canto de cima à esquerda | J10 (UART0_OUT), junto do J2 da CrowPanel |
 | Esquerda, x 0–24, y 14–40 | sem cobre: antena do ESP32-C6 da CrowPanel, embaixo |
 | Em cima, ao centro | ESP32-S3 com a antena na borda; DS3231 e CR1220 à esquerda dele |
-| Canto de cima à direita | USB-C na borda de cima, BQ25895, boost da tela, TPS63001; bateria (VH), NTC e botão na borda direita |
-| Borda direita, y ≈ 64 | J11 (5 V da tela) |
+| Canto de cima à direita | USB-C na borda de cima, BQ25895, boost da tela, TPS63001; J14 (pack) na borda direita, y 21,5–29 |
+| Borda direita | J11 (5 V da tela, y 56,5–64), J15 (NTC, y 72) e J13 (botão, y 80) |
 | Canto de baixo à direita | medição de corrente: os quatro M8 em fila (IA, IB, IC, IN, vistos pela tampa), ADC U5 e identificação |
 
 ## Orçamento de energia (hipótese, medir na bancada)
@@ -234,5 +236,7 @@ precisam aguentar.
       1,5 A.
 - [ ] Atualizar a especificação de autonomia, o firmware do S3 (BQ25895,
       CC pelo ADC, DS3231, chave da tela). A caixa já foi refeita ([caixa](../caixa/LEIAME.md)).
-- [ ] J14 (pack) horizontal (B2PS-VH): o vertical não cabe sob a tampa; no protótipo, os fios vão
-      soldados direto nos furos.
+- [x] Conectores de 90° da borda direita (J11, J13, J14, J15) com a abertura
+      para dentro da placa e uma faixa de 10 mm sem peças na frente de cada um,
+      para o plugue e a dobra dos fios: a caixa ficou sem folga à direita. O J14
+      virou XH de 90° com 4 vias (o vertical não cabia sob a tampa).
