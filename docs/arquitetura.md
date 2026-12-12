@@ -14,7 +14,9 @@ Qt roda na thread principal; aquisição serial em QThread. Para altas taxas, im
 ### HMI do produto: CrowPanel Advance 7" P4 (2026-12-12)
 
 A interface passa a ser a **Elecrow CrowPanel Advance 7" ESP32-P4 (DHE04107D,
-V2.0)**: 1024 × 600, MIPI DSI, touch GT911 e ESP32-C6 para Wi-Fi/BT. Ela
+V2.0)**: 1024 × 600, MIPI DSI e touch GT911. Dentro dela, o **P4 cuida só da
+interface** e o **ESP32-C6 cuida da rede** (Wi-Fi, MQTT/TLS e NTP), com firmware
+nosso e ligação ao P4 por SDIO (decisão de 2026-12-12). Ela
 substitui a HMI S3 de 800 × 480 descrita abaixo. O S3 de medição continua igual
 e fala com a HMI pelo conector UART0_OUT da CrowPanel (HY2.0-4P, 3,3 V); a
 placa principal alimenta a tela pelo UART_5V_IN. Ver a

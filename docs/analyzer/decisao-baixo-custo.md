@@ -16,7 +16,7 @@ pequena produção e tela de 7 polegadas em 800 × 480, desde que legível**.
 > | Processador | ESP32-P4NRW32, 16 MB de flash, 32 MB de PSRAM |
 > | Versão exigida | **V2.0**, a única com P4 revisão 3.2 (ver 3.3); ESP-IDF 5.5.3+ ou 6.0+ |
 > | Tela | 7", IPS, **1024 × 600**, MIPI DSI, 400 cd/m², touch capacitivo GT911 |
-> | Rádio | ESP32-C6-MINI-1 (Wi-Fi 6, BT 5.3) por SDIO; o P4 não tem rádio próprio |
+> | Rede | ESP32-C6-MINI-1-N4 (Wi-Fi 6, BT 5.3) ligado ao P4 só por SDIO. **Decisão de 2026-12-12: o C6 roda firmware nosso com Wi-Fi, MQTT/TLS e NTP; o P4 fica só com a interface** |
 > | Ligação com a medição | Conector UART0_OUT (HY2.0-4P: GND, 3V3, TXD1, RXD1), 3,3 V; 5 V da tela pelo UART_5V_IN (XH2.54-4P) |
 > | Outros recursos | microSD, RTC (V2.0), entrada de bateria PH2.0-2P, áudio |
 > | Alimentação | 5 V / 2 A por USB-C ou XH2.54-4P; **o fabricante cita 8 a 10 W** |
@@ -32,6 +32,26 @@ pequena produção e tela de 7 polegadas em 800 × 480, desde que legível**.
 > - **Firmware:** `firmware/hmi_esp32p4` passa a ser o alvo do produto. É
 >   preciso trocar o BSP da placa de avaliação Espressif pelo da CrowPanel e
 >   redesenhar as páginas para 1024 × 600.
+> - **Rede no C6:** o P4 reinicia o C6 pelo GPIO32 (C6_EN), mas o BOOT (IO9) e a UART0 do
+>   C6 só vão a pontos de teste (P36, P21, P25, P37, P31 = GND). A primeira gravação do C6
+>   é feita por esses pontos, com um gabarito de pinos; as seguintes, por OTA. O protocolo
+>   P4 ↔ C6 roda sobre SDIO (o C6 como escravo SDIO), no lugar do ESP-Hosted de fábrica.
+> - **O C6 é o responsável por toda atualização e toda comunicação externa** (decisão de
+>   2026-12-12). Ele recebe e confere as atualizações do próprio C6, do P4 e do S3, e todo
+>   dado que entra e sai por Wi-Fi/MQTT. O caminho é C6 → SDIO → P4 → UART → S3, porque o
+>   C6 não tem ligação com o S3 nem acesso ao BOOT/EN do P4. Regras:
+>   - O C6 baixa um **pacote único** com as três imagens e um manifesto (versões e versões
+>     compatíveis do protocolo), **assinado**. O MQTT avisa e reporta o estado; o arquivo
+>     vem por HTTPS (MQTT não é bom para binários grandes).
+>   - O C6 confere a assinatura antes de repassar. O P4 grava a própria imagem na partição
+>     OTA livre enquanto recebe os blocos (os 4 MB do C6 não comportam a imagem do P4). A
+>     imagem do S3 fica guardada no P4 e segue pela UART para a OTA do S3.
+>   - Cada chip parte da imagem nova e, se não confirmar que está funcionando, volta para
+>     a anterior. A ordem é S3, P4 e C6 por último, para não perder o canal de atualização.
+>   - Não atualizar o S3 durante uma medição registrada sem aviso na tela; o S3 só troca
+>     de imagem quando a aquisição está parada.
+>   - O caminho de serviço continua: USB-C da placa principal para o S3 e pontos de teste
+>     para o C6.
 > - **Pinagem:** a wiki da Elecrow repete alguns pinos (IO34, IO39, IO40) em
 >   mais de uma função. Conferir no esquema do fabricante antes de usar.
 > - **Compra:** em 2026-12-12 a placa aparecia sem estoque em elecrow.com, sem
