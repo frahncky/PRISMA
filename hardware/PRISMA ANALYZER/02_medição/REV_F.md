@@ -42,6 +42,26 @@ M8 IA IB IC IN ────────┤
 As placas 03 (adaptador M8) e 04 (áudio) deixam de ser usadas. Os M8 já estão
 na placa desde a rev D.
 
+## Sensores de corrente: pinças OEM com alavanca (2026-12-12)
+
+O usuário decidiu usar **pinças de corrente com alavanca** (aperta para abrir,
+como a garra de um alicate amperímetro), compradas **direto de fabricante OEM**
+com cabo e conector nossos. O pedido de cotação está em
+[`../sensores/RFQ_clamp_OEM.md`](../sensores/RFQ_clamp_OEM.md).
+
+- **Saída de 333 mV rms** no fundo de escala, com resistor de carga dentro da
+  pinça. Com 120 % de In, o pico fica em cerca de 0,57 V, dentro dos ±1,2 V do
+  ADS131M08 com ganho 1. **As entradas da placa não mudam.**
+- **Cabo com M8 macho de 4 pinos** (1 = sinal +, 2 = sinal −, 3 = 1-Wire, 4 =
+  GND/blindagem), compatível com o Phoenix 1694376 da placa.
+- **DS28E07 dentro do corpo da pinça,** gravado por nós na calibração com o
+  modelo, a escala e as correções de relação e fase. O DS2484 da placa lê esse
+  chip.
+- **Modelos pedidos:** 100 A (garra de 20 mm ou mais), 1000 A (garra de 50 mm
+  ou mais) e, como opção, 5 A. Precisão de 0,5 % e fase de 0,5°, com relatório
+  de ensaio por unidade.
+- O Rogowski continua aceito pela placa. Esta decisão não o tirou.
+
 ## O que fica
 
 - Blocos 1–8: as entradas de tensão, os dois ADS131M08, a barreira reforçada,
