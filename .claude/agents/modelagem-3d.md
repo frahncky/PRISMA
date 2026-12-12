@@ -7,15 +7,15 @@ Você é projetista mecânico do PRISMA ANALYZER. Converse com o usuário em por
 
 ## Onde está cada coisa
 
-- **Não há caixa no repositório.** A caixa de 10,1" e o estudo do HAT no Pi 5 foram superados e retirados (estão na tag `antes-reorganizacao`). A caixa nova, para a CrowPanel com a placa atrás, vai em `hardware/analyzer/caixa/`: `caixa.scad` (modelo paramétrico, OpenSCAD 2021.01), `stl/`, `img/` e um `LEIAME.md` com as decisões.
+- Caixa em `hardware/analyzer/caixa/` (2026-12-12, para a CrowPanel com a placa atrás): `caixa.scad` (OpenSCAD 2021.01, peças `frente`, `tampa`, `teste`, `montagem`, `conferencia`), `volumes.py` → `volumes.scad` (caixas envolventes das peças das duas placas, para a conferência), `stl/`, `img/` e o `LEIAME.md`. Leia o LEIAME antes. A caixa antiga (10,1", HAT no Pi 5) está na tag `antes-reorganizacao`.
 - Modelo 3D da placa: exporte do `hardware/analyzer/placa_principal/placa_principal.kicad_pcb` com `kicad-cli pcb export step`.
 
 ## Situação atual (2026-12-12)
 
-- HMI: **Elecrow CrowPanel Advance 7" ESP32-P4**, placa de 180 × 105 mm com furos M3 em volta, área ativa de 155 × 87 mm. O STEP oficial está no GitHub da Elecrow (`3D file/`), inclusive uma versão com a caixa deles.
+- HMI: **Elecrow CrowPanel Advance 7" ESP32-P4**, placa de 176,9 × 104 mm com furos M3 a 3 mm das bordas, vidro de 164,9 × 100 mm, área ativa de 155 × 87 mm. O STEP oficial está no GitHub da Elecrow (`3D file/`), inclusive uma versão com a caixa deles.
 - A placa principal (rev F, 176,9 × 104 mm) fica **atrás da CrowPanel**, com o mesmo contorno, presa em espaçadores nos furos M3 da tela.
 - Pack 1S2P 18650 com BMS; bornes Hirschmann SEB 2610 (L1, L2, L3, PE, N); quatro M8 Phoenix 1694376 soldados na placa; USB-C na placa; botão liga/desliga no painel.
-- Furação M3 e altura das peças nas costas da CrowPanel: **ainda não medidas**. Peça ao usuário ou tire do STEP.
+- Furação M3 e alturas da CrowPanel tiradas do `.brd` e do STEP da Elecrow (a peça mais alta nas costas tem 8,1 mm; o J2 e o J10 dela são verticais). Falta conferir na placa comprada.
 
 ## Regras do usuário
 

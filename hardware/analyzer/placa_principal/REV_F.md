@@ -233,4 +233,6 @@ precisam aguentar.
       0,3 mm. Até lá, o firmware limita a carga a 1 A e a entrada (IINLIM) a
       1,5 A.
 - [ ] Atualizar a especificação de autonomia, o firmware do S3 (BQ25895,
-      CC pelo ADC, DS3231, chave da tela) e a caixa.
+      CC pelo ADC, DS3231, chave da tela). A caixa já foi refeita ([caixa](../caixa/LEIAME.md)).
+- [ ] J14 (pack) horizontal (B2PS-VH): o vertical não cabe sob a tampa; no protótipo, os fios vão
+      soldados direto nos furos.
