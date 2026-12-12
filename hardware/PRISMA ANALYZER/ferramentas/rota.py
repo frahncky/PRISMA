@@ -2,10 +2,10 @@
 
     python.exe rota.py <pcb> <ses> 01|02|03|04
 
-Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02: GND_ISO de um lado da barreira e
-GND do outro, sem cruzá-la. A faixa da barreira vem da área de regra "barreira de isolação"
-que placa_02.py desenha; o lado do GND_ISO é o dos pads dessa rede (rev B: esquerda;
-rev C: direita).
+Placa 01: GND em F.Cu e B.Cu na placa toda. Placa 02: as faces externas recebem os mesmos
+contornos de GND e GND_ISO que placa_02.py desenha na In1 (ilha da rede e o resto da placa,
+com o fosso entre os dois). A placa precisa ter a área de regra "barreira de isolação", e
+todo pad de GND_ISO tem de cair dentro do contorno da ilha.
 """
 import sys
 import pcbnew
@@ -17,7 +17,7 @@ bbox = board.GetBoardEdgesBoundingBox()
 M = pcbnew.FromMM(0.5)
 
 
-def zone(layer, net, x1, x2):
+def zone(layer, net, pontos):
     zn = pcbnew.ZONE(board)
     zn.SetLayer(layer)
     zn.SetNetCode(board.FindNet(net).GetNetCode())
@@ -28,27 +28,32 @@ def zone(layer, net, x1, x2):
     zn.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     ol = zn.Outline()
     ol.NewOutline()
-    for x, y in [(x1, bbox.GetTop() + M), (x2, bbox.GetTop() + M), (x2, bbox.GetBottom() - M),
-                 (x1, bbox.GetBottom() - M)]:
+    for x, y in pontos:
         ol.Append(x, y)
     board.Add(zn)
 
 
-barreira = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetZoneName() == "barreira de isolação"]
-assert barreira or not PLACA.startswith("02"), "placa 02 sem a área de regra da barreira"
-if barreira:
-    faixa = barreira[0].GetBoundingBox()
-    xs = [p.GetPosition().x for fp in board.GetFootprints() for p in fp.Pads() if p.GetNetname() == "/GND_ISO"]
-    lados = {"/GND_ISO": (bbox.GetLeft() + M, faixa.GetLeft()), "GND": (faixa.GetRight(), bbox.GetRight() - M)}
-    if sum(xs) / len(xs) > faixa.GetCenter().x:   # rede à direita da barreira
-        lados = {"/GND_ISO": lados["GND"], "GND": lados["/GND_ISO"]}
-    assert all(lados["/GND_ISO"][0] <= x <= lados["/GND_ISO"][1] for x in xs), "pad de GND_ISO do lado do sistema"
+if PLACA.startswith("02"):
+    assert any(z.GetIsRuleArea() and z.GetZoneName() == "barreira de isolação" for z in board.Zones()), \
+        "placa 02 sem a área de regra da barreira"
+    planos = {z.GetNetname(): z for z in board.Zones()
+              if not z.GetIsRuleArea() and z.GetLayer() == pcbnew.In1_Cu}
+    assert set(planos) == {"GND", "/GND_ISO"}, sorted(planos)
+    ilha = planos["/GND_ISO"].Outline()
+    fora = [p for fp in board.GetFootprints() for p in fp.Pads()
+            if p.GetNetname() == "/GND_ISO" and not ilha.Contains(p.GetPosition())]
+    assert not fora, f"pad de GND_ISO fora da ilha: {fora[0].GetParentFootprint().GetReference()}"
+    contornos = {}
+    for net, z in planos.items():
+        o = z.Outline().Outline(0)
+        contornos[net] = [(o.CPoint(i).x, o.CPoint(i).y) for i in range(o.PointCount())]
 for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
     if PLACA.startswith("02"):
-        for net, (x1, x2) in lados.items():
-            zone(layer, net, x1, x2)
+        for net, pontos in contornos.items():
+            zone(layer, net, pontos)
     else:
-        zone(layer, "GND", bbox.GetLeft() + M, bbox.GetRight() - M)
+        zone(layer, "GND", [(bbox.GetLeft() + M, bbox.GetTop() + M), (bbox.GetRight() - M, bbox.GetTop() + M),
+                            (bbox.GetRight() - M, bbox.GetBottom() - M), (bbox.GetLeft() + M, bbox.GetBottom() - M)])
 board.BuildConnectivity()  # sem isso o preenchimento acha ilhas com a conectividade velha
 pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 pcbnew.SaveBoard(PCB, board)

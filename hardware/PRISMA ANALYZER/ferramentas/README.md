@@ -1,6 +1,6 @@
 # Ferramentas do PRISMA ANALYZER (KiCad 10)
 
-Scripts que geram os esquemas e as PCBs das placas [02_medição](../02_medição/LEIAME.md), [03_adaptador_m8](../03_adaptador_m8/LEIAME.md) e [04_audio](../04_audio/LEIAME.md). Cada placa tem dois scripts, `esquema_0X.py` e `placa_0X.py`, e uma pasta no projeto com o resultado instalado: esquema, PDF e PCB. A placa 02 está na rev C (a placa única, encaixada no Pi 5); a rev A fica no histórico do Git, na tag `placas-rev-a`.
+Scripts que geram os esquemas e as PCBs das placas [02_medição](../02_medição/LEIAME.md), [03_adaptador_m8](../03_adaptador_m8/LEIAME.md) e [04_audio](../04_audio/LEIAME.md). Cada placa tem dois scripts, `esquema_0X.py` e `placa_0X.py`, e uma pasta no projeto com o resultado instalado: esquema, PDF e PCB. A placa 02 está na rev F (a placa única, atrás da tela CrowPanel P4, com o contorno dela); a rev A fica no histórico do Git, na tag `placas-rev-a`.
 
 A placa 01 (alimentação, rev B) foi arquivada em 2026-12-11 em [arquivo/analyzer_placa_01](../../../arquivo/analyzer_placa_01/README.md), junto com os scripts que só ela usava (`esquema_01.py`, `placa_01.py`, `cobre_fixo_01.py`, `alargar.py`, `ajustes.py`, `lacos_boost.py`). Na rev C, o carregador e a bateria são de um UPS comprado.
 
@@ -55,7 +55,7 @@ Em qualquer recusa, o caminho é `gerar_pcb.py <placa> --instalar`. Enquanto hou
 |---|---|---|
 | `kicad_env.py` | — | caminhos do KiCad e do Freerouting |
 | `sch_lib.py` | Python | símbolos das bibliotecas do KiCad, fios, rótulos, GND, PWR_FLAG e escrita do `.kicad_sch` |
-| `esquema_02.py` | Python | placa 02 rev C ([LEIAME](../02_medição/LEIAME.md)), e o símbolo do LT5400 em `PRISMA.kicad_sym`; posições em `placa_02.py` |
+| `esquema_02.py` | Python | placa 02 rev F ([LEIAME](../02_medição/LEIAME.md)), e o símbolo do LT5400 em `PRISMA.kicad_sym`; posições em `placa_02.py` |
 | `esquema_03.py` | Python | placa 03, adaptador dos M8 ([LEIAME](../03_adaptador_m8/LEIAME.md)), e o footprint do M8 em `PRISMA.pretty`; PCB com `gerar_pcb.py 03` (posições em `placa_03.py`) |
 | `esquema_04.py` | Python | placa 04, áudio do Raspberry Pi 5 ([LEIAME](../04_audio/LEIAME.md)): MAX98357A e ICS-43434 no I2S; PCB com `gerar_pcb.py 04` (posições em `placa_04.py`) |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
@@ -70,4 +70,4 @@ Em qualquer recusa, o caminho é `gerar_pcb.py <placa> --instalar`. Enquanto hou
 ## Decisões que estão no código
 
 - **Folga mínima global de 0,1 mm** (`REGRAS` em `gerar_pcb.py`). Veio da placa 01 (FETs VSON com pads a 0,14 mm). As net classes das placas atuais pedem 0,15 mm ou mais.
-- **Barreira (placa 02).** `XB` e `BAR` em `placa_02.py` definem a faixa sem cobre (área de regra "barreira de isolação" em todas as camadas). `rota.py` lê a faixa dessa área para separar o GND_ISO do GND e acha o lado do GND_ISO pelos pads dessa rede (na rev C a rede fica à direita); não há valor repetido para manter igual.
+- **Barreira (placa 02).** Na rev F, a rede fica numa ilha cercada por um fosso de 7,2 mm, sem ranhura. `XB`, `YB`, `BAR` e `R_ILHA` em `placa_02.py` definem a ilha, o fosso (área de regra "barreira de isolação" em todas as camadas) e os planos da In1/In2. `rota.py` copia para as faces de fora os contornos de GND e GND_ISO da In1 e confere que todo pad de GND_ISO cai na ilha; não há valor repetido para manter igual.

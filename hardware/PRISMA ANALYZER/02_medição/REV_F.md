@@ -1,12 +1,14 @@
 # Revisão F — placa principal com a HMI CrowPanel P4
 
 **Estado (2026-12-12):** o esquema sai de `ferramentas/esquema_02.py` (blocos 9–11
-novos). A PCB ainda não foi refeita: `placa_02.py` continua com o contorno do Pi
-e não serve para a rev F. Os arquivos instalados nesta pasta continuam na rev C/D.
+novos) e a PCB de `ferramentas/placa_02.py`, refeita para a rev F (contorno da
+CrowPanel e ilha isolada; ver "Placa e isolação" abaixo).
 
 **Decisões do usuário (2026-12-12):** autonomia de cerca de 2 h com pack
 **1S2P**; a placa fica **atrás da CrowPanel**, presa em espaçadores nos furos M3
-dela, com o mesmo contorno (180 × 105 mm).
+dela, com o mesmo contorno (**176,9 × 104 mm**, cantos de raio 3 mm, lido do
+`.brd` da Elecrow). A barreira com ranhura da rev C foi recusada ("feia", com
+risco de quebrar a placa): vale a **ilha isolada**, sem corte nenhum.
 
 A HMI do produto passou a ser a **Elecrow CrowPanel Advance 7" ESP32-P4,
 V2.0** ([decisão](../../../docs/analyzer/decisao-baixo-custo.md)). O Pi, o
@@ -116,8 +118,8 @@ resincroniza pela quebra de linha.
 - **BQ25895** (I2C 0x6A, mesmo barramento do DS2484/PCA9536): 1S, NVDC, carga
   até 5 A. O SYS alimenta tudo, com ou sem USB.
 - **Pack 1S2P 18650** fora da placa, com proteção própria (BMS) e NTC até o
-  pino TS do BQ25895. Conector de pack JST XH ou parafuso, a definir com a
-  caixa.
+  pino TS do BQ25895. Conector do pack: JST VH (J14); o NTC vai num PH de 2
+  pinos (J15).
 - **Boost para os 5 V da tela:** TPS61022 (chave de 8 A), saída de 5,1 V para
   compensar o Schottky da CrowPanel. Meta: 2 A contínuos com a bateria em
   3,0 V. **[conferir]** a corrente de saída real nessa condição, no datasheet e
@@ -164,6 +166,47 @@ medição.
 | 48 | Botão liga/desliga |
 | 0 | BOOT; 3, 45, 46 são strapping, sem uso |
 
+## Placa e isolação (2026-12-12)
+
+A placa tem o contorno e os furos da CrowPanel: 176,9 × 104 mm, M3 em (3, 3),
+(173,9, 3), (3, 101) e (173,9, 101), vista pela face dos componentes (que olha
+para a tampa traseira). Os pontos da CrowPanel caem nela em x igual e
+y = 104 − y do Eagle.
+
+**Ilha isolada.** A rede fica numa ilha no canto de baixo à esquerda
+(x < 78,4 mm, y > 52 mm). Um fosso contínuo de **7,2 mm sem cobre em todas as
+camadas** separa a ilha do resto da placa. O fosso tem forma de L e canto
+arredondado: raio de 5 mm por dentro e de 12,2 mm por fora, com a mesma largura
+em todo o contorno. Não há ranhura nem corte.
+
+- Os isoladores (ISOW7741, ISO7762) atravessam o trecho vertical do fosso. Os
+  pads deles ficam a 7,25 mm um do outro. A tabela mais conservadora pede
+  6,5 mm para isolação reforçada a 300 V, e a ranhura não é exigida.
+- Planos: GND_ISO e VISO na ilha, GND e +3V3 no resto, nas camadas internas. O
+  `rota.py` copia os mesmos contornos para as faces de fora.
+- Alta tensão: nada de cobre a menos de 3,0 mm dos pads de fase e dos nós dos
+  divisores, como na rev C.
+- O furo da ilha (canto de baixo à esquerda) fica sem plano nem via num quadrado de
+  20 mm. Isso dá 7,2 mm até um espaçador metálico de 5,5 mm. Mesmo assim, use
+  **parafuso e espaçador de náilon** nesse furo.
+- Margem extra, fora da placa:
+  - verniz isolante (conformal coating) na ilha e no fosso;
+  - parede na tampa traseira sobre o fosso;
+  - folha de poliimida entre a ilha e as costas da CrowPanel;
+  - laminado com CTI ≥ 600 no pedido da placa, se o fabricante tiver.
+
+**Disposição:**
+
+| Região | O que tem |
+|---|---|
+| Ilha, canto de baixo à esquerda | U1, ADR4525, isoladores; divisores em colunas (PE, L3, L2, L1, N), com os fios dos bornes na borda de baixo |
+| Canto de cima à esquerda | J10 (UART0_OUT), junto do J2 da CrowPanel |
+| Esquerda, x 0–24, y 14–40 | sem cobre: antena do ESP32-C6 da CrowPanel, embaixo |
+| Em cima, ao centro | ESP32-S3 com a antena na borda; DS3231 e CR1220 à esquerda dele |
+| Canto de cima à direita | USB-C na borda de cima, BQ25895, boost da tela, TPS63001; bateria (VH), NTC e botão na borda direita |
+| Borda direita, y ≈ 64 | J11 (5 V da tela) |
+| Canto de baixo à direita | medição de corrente: os quatro M8 em fila (IA, IB, IC, IN, vistos pela tampa), ADC U5 e identificação |
+
 ## Orçamento de energia (hipótese, medir na bancada)
 
 | Carga | Potência |
@@ -183,10 +226,11 @@ precisam aguentar.
 - [ ] Medir o consumo da CrowPanel comprada (brilho máximo e mínimo, Wi-Fi
       ligado e desligado).
 - [ ] Ordem dos pinos dos dois conectores da CrowPanel (multímetro).
-- [ ] Furação M3 da CrowPanel: medir na placa ou tirar do STEP da Elecrow
-      (`3D file/`) para fazer o novo `placa_02.py`. Ver a altura das peças nas
-      costas da tela para escolher os espaçadores.
-- [ ] Refazer `placa_02.py` com o contorno de 180 × 105 mm. A barreira, a
-      folga de alta tensão e as regras da rev C continuam valendo.
+- [ ] Conferir na placa comprada a furação M3 tirada do `.brd` e a altura das
+      peças nas costas da tela, para escolher os espaçadores (10–12 mm
+      previstos).
+- [ ] Áreas de cobre de potência (VBUS, SYS, VBAT) no lugar das trilhas de
+      0,3 mm. Até lá, o firmware limita a carga a 1 A e a entrada (IINLIM) a
+      1,5 A.
 - [ ] Atualizar a especificação de autonomia, o firmware do S3 (BQ25895,
-      TUSB320, DS3231M, chave da tela) e a caixa.
+      CC pelo ADC, DS3231, chave da tela) e a caixa.

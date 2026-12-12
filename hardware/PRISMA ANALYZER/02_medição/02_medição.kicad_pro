@@ -677,8 +677,44 @@
         "pattern": "/GNDP_ISO"
       },
       {
+        "netclass": "Power",
+        "pattern": "/VBUS"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/PMID"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/SYS"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/VBAT"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/CHG_SW"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/BST_SW"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/+5V_BST"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/BB_L1"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/BB_L2"
+      },
+      {
         "netclass": "Power5V",
-        "pattern": "/+5V"
+        "pattern": "/+5V_HMI"
       }
     ]
   },

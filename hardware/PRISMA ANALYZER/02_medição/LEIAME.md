@@ -1,10 +1,13 @@
-# PRISMA ANALYZER · 02 Medição (rev C)
+# PRISMA ANALYZER · 02 Placa principal (rev F)
 
-**Revisão F em desenvolvimento (2026-12-12):** a placa passa a ficar atrás da
-HMI Elecrow CrowPanel Advance 7" P4 e reúne medição, ESP32-S3, bateria 1S2P,
-alimentação da tela e relógio. Veja o [escopo e as peças](REV_F.md). O esquema
-já sai de `ferramentas/esquema_02.py`; a PCB e os arquivos desta pasta ainda
-são da rev C/D. As notas sobre CM5 e rev D abaixo são histórico.
+**Revisão F (2026-12-12):** a placa fica atrás da HMI Elecrow CrowPanel Advance
+7" P4, com o contorno e os furos dela (176,9 × 104 mm), e reúne medição,
+ESP32-S3, bateria 1S2P, alimentação da tela e relógio. A rede fica numa **ilha
+isolada** cercada por um fosso de 7,2 mm sem cobre, sem ranhura. Veja o
+[escopo, as peças e a disposição](REV_F.md). O esquema, o PDF e a PCB desta
+pasta são os da rev F, gerados por `ferramentas/gerar_pcb.py 02 --instalar`.
+O DRC final está sem erros, sem itens desconectados e com o esquema em paridade.
+Abaixo, o que fala de Pi 5, HAT, CM5, rev C, rev D ou ranhura é histórico.
 
 **Arquitetura escolhida em 2026-12-11:** uma PCB principal própria com Raspberry
 Pi Compute Module, medição, áudio e alimentação integrados. Veja a
