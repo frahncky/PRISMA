@@ -64,7 +64,7 @@ O aparelho fica **girado 180°** em relação à vista do KiCad:
 
 - a ilha da rede, que no KiCad fica embaixo à esquerda, vai para cima à esquerda, logo abaixo dos bornes;
 - a USB-C vai para baixo;
-- **a imagem da tela gira por software:** 180° no LVGL ou na PPA do P4 [pendente no firmware].
+- **a imagem da tela gira por software:** 180° no LVGL, com o toque junto (opção `PRISMA HMI → Tela girada 180 graus` do [firmware da HMI](../../../firmware/hmi_esp32p4/README.md), ligada por padrão) [conferir na placa].
 
 ```text
        L1   L2   L3   N   PE
@@ -251,4 +251,4 @@ O PLA comum é HB (UL 94) e amolece por volta de 55–60 °C. A CrowPanel dissip
 - **Plugues de 90°.** O comprimento real dos plugues do J11, J13, J14, J15 e J10 e a dobra dos fios sob a tampa (8 mm). A folga de baixo (8 mm) depende do J10.
 - **Botão de 8 mm.** Medida da porca e comprimento do corpo (o modelo usa Ø 13 mm de envelope e 20 mm).
 - **Pé e apoio.** Os M8 saem por trás, então o aparelho não deita de costas com os cabos ligados. Falta um pé de apoio dobrável ou uma alça.
-- **Imagem girada.** Girar a imagem em 180° no firmware da HMI.
+- **Imagem girada.** Conferir na CrowPanel a imagem e o toque girados em 180° pelo firmware da HMI.

@@ -97,7 +97,16 @@ void app_main(void) {
     lv_display_t *display=bsp_display_start();
     ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
     ESP_ERROR_CHECK(bsp_display_backlight_on());
-    if (bsp_display_lock(1000)) {hmi_ui_create(command); bsp_display_unlock();}
+    if (bsp_display_lock(1000)) {
+#if CONFIG_PRISMA_HMI_ROTATE_180
+        // Na caixa do ANALYZER a tela fica girada 180 graus. O bsp_display_start() liga o sw_rotate
+        // do esp_lvgl_port, que gira cada area antes de mandar ao painel; o LVGL 9 converte o toque.
+        // Em 180 graus a resolucao logica nao muda (1024 x 600), entao a UI nao muda.
+        lv_display_set_rotation(display,LV_DISPLAY_ROTATION_180);
+#endif
+        hmi_ui_create(command);
+        bsp_display_unlock();
+    }
     else ESP_ERROR_CHECK(ESP_ERR_TIMEOUT);
 #if !CONFIG_PRISMA_HMI_DEMO
     // Initialize shared board I2C/expander before mounting SD.

@@ -33,6 +33,12 @@ no S3 e nos dois ADS131M08. Não é um firmware completo do Analyzer.
 
 ## O que existe
 
+- Tela girada 180° (`PRISMA HMI → Tela girada 180 graus`, ligado por padrão):
+  na caixa do ANALYZER a CrowPanel fica com os bornes em cima e a USB-C embaixo.
+  O LVGL gira a imagem (`sw_rotate` do esp_lvgl_port, ligado pelo
+  `bsp_display_start()`) e o toque. Não vale com `BSP_DISPLAY_LVGL_AVOID_TEAR`,
+  em que o BSP desliga o `sw_rotate`. Falta conferir na placa, e trocar pela
+  PPA do P4 (`LVGL_PORT_ENABLE_PPA`) se a rotação por software pesar.
 - Painel LVGL inicial com VA/VB/VC, IA/IB/IC/IN, potência ativa e frequência.
 - DEMO com aviso explícito de valores sintéticos; nenhuma UART usada nesse modo.
 - Recepção UART 921600, linhas JSON limitadas a 8192 bytes, sincronização por

@@ -2,6 +2,13 @@ menu "PRISMA HMI"
 config PRISMA_HMI_DEMO
     bool "Demonstracao com dados sinteticos, sem UART"
     default y
+config PRISMA_HMI_ROTATE_180
+    bool "Tela girada 180 graus (montagem na caixa do ANALYZER)"
+    default y
+    help
+        Na caixa, a CrowPanel fica de cabeca para baixo em relacao ao
+        desenho da Elecrow: bornes em cima e USB-C embaixo. O LVGL gira a
+        imagem e o toque. Desligue so para usar a tela solta na bancada.
 config PRISMA_HMI_UART_RX
     int "GPIO RX: recebe TX do S3"
     range -1 54
