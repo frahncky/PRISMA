@@ -28,6 +28,11 @@
  * que encaixa no Raspberry Pi 5 como HAT. O host é o Pi, pela UART0 (GPIO43/44); o IO21 lê
  * a falha do isoPower. Sem a placa 01 (arquivada): sem RTC nem carregador, e a hora vem do
  * Pi (o RTC dele), pelo comando de relógio, como já vinha da USB.
+ * Rev F (ANALYZER_REV_F=1): a medição da rev B na placa principal, atrás da CrowPanel P4
+ * (hardware/analyzer/placa_principal/REV_F.md). Dois caminhos confiáveis: a USB nativa (PC) e a
+ * UART0 (GPIO43/44, 921600) até o P4 da CrowPanel, a interface do aparelho. Na mesma placa:
+ * DS3231 (RTC), BQ25895 (carregador, limite de entrada pelo CC da USB-C nos IO9/IO10) e a
+ * falha do isoPower no IO21.
  */
 #include <Arduino.h>
 #include <ESPmDNS.h>
@@ -51,7 +56,7 @@
 
 #include "ads131m.h"
 #include "analyzer_acq.h"
-#include "bq25798.h"
+#include "bq25895.h"
 #include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
@@ -104,6 +109,24 @@
 #if ANALYZER_REV_C && !ANALYZER_REV_B
 #error "ANALYZER_REV_C pede ANALYZER_REV_B=1 (a medição é a mesma da rev B)"
 #endif
+// 1 = rev F: a medição da rev B na placa principal, atrás da CrowPanel P4, com RTC e carregador.
+#ifndef ANALYZER_REV_F
+#define ANALYZER_REV_F 0
+#endif
+#if ANALYZER_REV_F && (!ANALYZER_REV_B || ANALYZER_REV_C)
+#error "ANALYZER_REV_F pede ANALYZER_REV_B=1 e ANALYZER_REV_C=0 (ambiente analyzer_revf)"
+#endif
+#if ANALYZER_REV_F && !ARDUINO_USB_CDC_ON_BOOT
+#error "Rev F: o PC fica na USB nativa e a HMI na UART0; compile com ARDUINO_USB_CDC_ON_BOOT=1"
+#endif
+// UART0 (GPIO43/44) até a CrowPanel na rev F: mesmas linhas e comandos da USB. A UART0 também
+// solta as mensagens do ROM na partida; o leitor da HMI se ressincroniza pela quebra de linha.
+#ifndef ANALYZER_HMI_UART
+#define ANALYZER_HMI_UART ANALYZER_REV_F
+#endif
+#ifndef ANALYZER_HMI_BAUD
+#define ANALYZER_HMI_BAUD 921600
+#endif
 // Ligação com o host. Rev A/B: USB CDC (o baud não conta). Rev C: UART0 do ESP32-S3 (GPIO43/44)
 // até a UART0 do Pi (GPIO14/15, /dev/ttyAMA0). A saída tem ~18 KB/s em média, com pq_wave de
 // ~6 KB, e 115200 baud (11,5 KB/s) não dá conta; 921600 dá 92 KB/s.
@@ -117,7 +140,7 @@
 // tensão fica sem alimentação. Só entrada: em saída baixa o GPIO desligaria o conversor.
 // -1 = não ligado (rev A e B).
 #ifndef ANALYZER_PIN_ISO_FLT
-#define ANALYZER_PIN_ISO_FLT (ANALYZER_REV_C ? 21 : -1)
+#define ANALYZER_PIN_ISO_FLT ((ANALYZER_REV_C || ANALYZER_REV_F) ? 21 : -1)
 #endif
 // Rev B: o SPI do ADC de tensão tem SCLK e MOSI próprios (J10 pinos 4 e 6). Mapa completo
 // da rev B no README (seção Pinos).
@@ -174,7 +197,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.17.0"
+#define ANALYZER_FIRMWARE "0.18.0"
 #endif
 
 // ---------- watchdog ----------
@@ -197,24 +220,35 @@
 #define ANALYZER_PIN_SCL 2
 #endif
 
-// ---------- RTC com bateria (placa 01 rev B, arquivada) ----------
-// DS3231SN no I2C do J5 (0x68), o mesmo barramento do BQ25798 e da identificação dos
-// sensores (pinos ANALYZER_PIN_SDA/_SCL). Sem RTC na placa: 0.
+// ---------- RTC com bateria (placa principal rev F) ----------
+// DS3231SN no I2C (0x68), o mesmo barramento do BQ25895 e da identificação dos sensores
+// (pinos ANALYZER_PIN_SDA/_SCL). Sem RTC na placa: 0.
 #ifndef ANALYZER_RTC
-#define ANALYZER_RTC 0
+#define ANALYZER_RTC ANALYZER_REV_F
 #endif
-// ---------- carregador e bateria (placa 01 rev B, arquivada) ----------
-// BQ25798 no I2C do J5 (0x6B): ICHG, IINDPM por entrada, watchdog do chip e leitura da
-// bateria na linha de estado (lib/analyzer_acq/bq25798). Sem a placa 01 no J5: 0.
+// ---------- carregador e bateria (placa principal rev F) ----------
+// BQ25895 no I2C (0x6A): ICHG, IINLIM pelo CC da USB-C, watchdog do chip e leitura da
+// bateria na linha de estado (lib/analyzer_acq/bq25895). Sem carregador na placa: 0.
 #ifndef ANALYZER_CHARGER
-#define ANALYZER_CHARGER 0
+#define ANALYZER_CHARGER ANALYZER_REV_F
 #endif
 #ifndef ANALYZER_ICHG_MA
-#define ANALYZER_ICHG_MA 2500  // 1S2P de 18650: 0,36 C (AUTONOMIA.md)
+#define ANALYZER_ICHG_MA 960  // trilhas de 0,3 mm da rev F; 1S2P de 18650 aguentaria mais
+#endif
+#ifndef ANALYZER_IINLIM_MAX_MA
+#define ANALYZER_IINLIM_MAX_MA 1500  // idem, até a placa ganhar áreas de cobre de potência
+#endif
+// CC1 e CC2 da USB-C (ADC1, 10 kΩ em série, Rd de 5,1 kΩ na placa): a fonte anuncia a
+// corrente pelo Rp. -1 = sem leitura: IINLIM de 500 mA.
+#ifndef ANALYZER_PIN_CC1
+#define ANALYZER_PIN_CC1 (ANALYZER_REV_F ? 9 : -1)
+#endif
+#ifndef ANALYZER_PIN_CC2
+#define ANALYZER_PIN_CC2 (ANALYZER_REV_F ? 10 : -1)
 #endif
 #define ANALYZER_I2C (ANALYZER_SENSOR_ID || ANALYZER_RTC || ANALYZER_CHARGER)
 #if ANALYZER_REV_C && (ANALYZER_RTC || ANALYZER_CHARGER)
-#error "Rev C não tem a placa 01 (DS3231, BQ25798): a hora vem do Pi e a bateria é do UPS"
+#error "Rev C não tem RTC nem carregador: a hora vem do Pi e a bateria é do UPS"
 #endif
 
 // ---------- rede (opcional, com include/secrets.h) ----------
@@ -647,6 +681,9 @@ void processing(void *) {
 
 // ---------- saída: USB CDC e um cliente TCP ----------
 uint32_t usbDropBytes = 0, tcpDropBytes = 0;
+#if ANALYZER_HMI_UART
+uint32_t hmiDropBytes = 0;
+#endif
 
 #if ANALYZER_WIFI
 WiFiServer tcpServer(PRISMA_TCP_PORT);
@@ -752,6 +789,10 @@ void writeOut(const uint8_t *data, size_t len) {
     if (Serial.availableForWrite() >= static_cast<int>(len)) Serial.write(data, len);
     else usbDropBytes += len;  // host sem ler: a linha incompleta é descartada pelo parser
   }
+#if ANALYZER_HMI_UART
+  if (Serial0.availableForWrite() >= static_cast<int>(len)) Serial0.write(data, len);
+  else hmiDropBytes += len;  // UART cheia: a HMI descarta a linha incompleta
+#endif
 #if ANALYZER_WIFI
   if (tcpClient && tcpClient.connected()) {
     const size_t sent = tcpClient.write(data, len);
@@ -1004,17 +1045,29 @@ void serviceRtc() {}
 bq::Setup chargerSetup() {
   bq::Setup s;
   s.ichgMa = ANALYZER_ICHG_MA;
+  s.iinlimMaxMa = ANALYZER_IINLIM_MAX_MA;
   return s;
 }
 bq::Charger charger(wireBus, chargerSetup());
-void serviceCharger() { charger.service(millis()); }
+void serviceCharger() {
+#if ANALYZER_PIN_CC1 >= 0 && ANALYZER_PIN_CC2 >= 0
+  // CC a cada 500 ms (a fonte só muda o Rp ao plugar); o carregador usa no passo seguinte.
+  static uint32_t lastCc = 0;
+  if (millis() - lastCc >= 500) {
+    lastCc = millis();
+    const uint32_t cc1 = analogReadMilliVolts(ANALYZER_PIN_CC1), cc2 = analogReadMilliVolts(ANALYZER_PIN_CC2);
+    charger.setSourceMa(bq::typecSourceMa(static_cast<uint16_t>(cc1), static_cast<uint16_t>(cc2)));
+  }
+#endif
+  charger.service(millis());
+}
 #else
 void serviceCharger() {}
 #endif
 
 // Campos do carregador na linha de estado (chg, bat_*: ver docs/analyzer/protocolo.md).
 const char *chargerText() {
-  static char text[256];
+  static char text[320];
 #if ANALYZER_CHARGER
   charger.statusFields(text, sizeof text);
 #else
@@ -1135,7 +1188,8 @@ void handle(const pqjson::Command &cmd, bool usb) {
   sendInfo();
 }
 
-// Comandos do host: uma linha JSON por comando, pela USB ou pelo TCP.
+// Comandos do host: uma linha JSON por comando, pela USB, pela UART da HMI (rev F) ou pelo TCP.
+// usb = caminho com acesso físico (USB e HMI): só ele muda calibração e relógio.
 struct LineIn {
   bool usb;
   char buf[128];
@@ -1156,6 +1210,9 @@ struct LineIn {
   }
 };
 LineIn usbIn{true};
+#if ANALYZER_HMI_UART
+LineIn hmiIn{true};
+#endif
 #if ANALYZER_WIFI
 LineIn tcpIn{false};
 #endif
@@ -1219,6 +1276,17 @@ void serviceIso() {}
 const char *isoText() { return ""; }
 #endif
 
+// Bytes que não couberam na UART da HMI (rev F): a HMI parou de ler ou a saída passou de 92 KB/s.
+const char *hmiText() {
+  static char text[40];
+#if ANALYZER_HMI_UART
+  snprintf(text, sizeof text, ",\"hmi_drop_bytes\":%lu", static_cast<unsigned long>(hmiDropBytes));
+#else
+  text[0] = 0;
+#endif
+  return text;
+}
+
 const char *rtcText() {
   static char text[96];
 #if ANALYZER_RTC
@@ -1247,7 +1315,7 @@ const char *mqttText() {
 }
 
 void sendStatus() {
-  char line[1280];  // pior caso (todos os contadores no máximo, RTC, MQTT, carregador e isoPower): ~1090
+  char line[1408];  // pior caso (contadores no máximo, RTC, MQTT, carregador, isoPower e HMI): ~1150
   const uint32_t acqMax = acqMaxUs.exchange(0), procMax = procMaxUs.exchange(0);
   const int n = snprintf(
       line, sizeof line,
@@ -1256,7 +1324,7 @@ void sendStatus() {
       "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"gain_err\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
       "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
-      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu,\"reset\":%d,\"wdt\":%d%s%s%s%s}}\r\n",
+      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu,\"reset\":%d,\"wdt\":%d%s%s%s%s%s}}\r\n",
       !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
       static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
       adcIdI, adcIdV, static_cast<unsigned long>(spiHzI), static_cast<unsigned long>(spiHzV),
@@ -1272,7 +1340,7 @@ void sendStatus() {
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
       static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), resetReason(),
       watchdogOk && !wdtJoinFailures.load() ? 1 : 0,
-      rtcText(), mqttText(), chargerText(), isoText());
+      rtcText(), mqttText(), chargerText(), isoText(), hmiText());
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
@@ -1295,6 +1363,15 @@ void setup() {
   Serial.setTxBufferSize(16384);
   Serial.setRxBufferSize(1024);
   Serial.begin(ANALYZER_HOST_BAUD);  // rev C: UART0 nos GPIO43/44 (usb_drop_bytes conta os dela)
+#if ANALYZER_HMI_UART
+  Serial0.setTxBufferSize(16384);
+  Serial0.setRxBufferSize(1024);
+  Serial0.begin(ANALYZER_HMI_BAUD);  // UART0, GPIO44 (RX) e GPIO43 (TX), até a CrowPanel
+#endif
+#if ANALYZER_PIN_CC1 >= 0 && ANALYZER_PIN_CC2 >= 0
+  analogSetPinAttenuation(ANALYZER_PIN_CC1, ADC_11db);  // até ~3,1 V; o CC vai até 2,04 V
+  analogSetPinAttenuation(ANALYZER_PIN_CC2, ADC_11db);
+#endif
 #if ANALYZER_PIN_ISO_FLT >= 0
   pinMode(ANALYZER_PIN_ISO_FLT, INPUT);  // o pull-up é o da placa
 #endif
@@ -1346,6 +1423,9 @@ void setup() {
 void loop() {
   loopWdt.feed();
   for (int budget = 256; budget-- && Serial.available();) usbIn.feed(Serial.read());
+#if ANALYZER_HMI_UART
+  for (int budget = 256; budget-- && Serial0.available();) hmiIn.feed(Serial0.read());
+#endif
   serviceNetwork();
   serviceSensors();
   serviceSelfTest();

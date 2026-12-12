@@ -180,7 +180,7 @@ A calibração v3 usa `t[0]` como temperatura do divisor (`div_tc`), e o `save` 
 
 ### `status`: diagnóstico (a cada 5 s)
 
-Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s). Com o carregador da placa 01 (firmware 0.16, `ANALYZER_CHARGER=1`), o grupo `adc` traz também `chg` e `bat_*`: tensão, corrente e carga estimada da bateria, entrada ativa, estado da carga, NTC e falhas ([tabela](../../firmware/analyzer_esp32s3/README.md#carregador-e-bateria-libanalyzer_acqbq25798-firmware-016)).
+Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s). Com o carregador BQ25895 da placa principal rev F (firmware 0.18, `ANALYZER_CHARGER=1`), o grupo `adc` traz também `chg`, `bat_*`, `in_*` e `chg_*`: tensão, corrente de carga e carga estimada da bateria, fonte, limite de entrada pelo CC da USB-C, estado da carga, NTC e falhas ([tabela](../../firmware/analyzer_esp32s3/README.md#carregador-e-bateria-libanalyzer_acqbq25895-firmware-018)). Os campos do BQ25798 (firmware 0.16 e 0.17) saíram: `bat_in` passou a 0/1, `bat_ma` só vem com fonte e `chg_temp` não existe mais. Na rev F as linhas saem também pela UART0 até a CrowPanel, e `hmi_drop_bytes` conta o que não coube nela.
 
 ### Marcas (`flags`)
 

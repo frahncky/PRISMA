@@ -46,7 +46,7 @@
 #include "ads131m.h"
 #include "analyzer_acq.h"
 #include "analyzer_cal.h"
-#include "bq25798.h"
+#include "bq25895.h"
 #include "pq_core.h"
 #include "pq_json.h"
 #include "sensor_id.h"
@@ -1225,65 +1225,76 @@ int rtcMode() {
   return 0;
 }
 
-// BQ25798 simulado no I2C: banco de registradores (16 bits com o MSB no endereço
-// menor), WD_RST, watchdog que devolve os padrões e falha do barramento.
-class SimBq25798 : public i2c::Bus {
+// BQ25895 simulado no I2C: registradores de 8 bits, WD_RST, falhas que zeram na leitura,
+// watchdog que devolve os padrões e falha do barramento.
+class SimBq25895 : public i2c::Bus {
  public:
   bool present = true, failIchg = false;  // failIchg: só a escrita do ICHG falha
-  uint8_t reg[0x50] = {};
+  uint8_t reg[0x15] = {};
   uint8_t pointer = 0;
-  int kicks = 0, ichgWrites = 0, iindpmWrites = 0;
-  SimBq25798() { defaults(); }
-  void defaults() {  // padrões do chip com PROG de 4,7 kΩ: ICHG 1 A, IINDPM 3 A, ADC desligado
-    set16(0x03, 100);
-    set16(0x06, 300);
-    reg[0x10] = 0x85;  // WATCHDOG 40 s
-    reg[0x14] = 0x16;  // EN_IBAT = 0
-    reg[0x2E] = 0x30;
-    reg[0x48] = 0x19;  // PN 011, DEV_REV 1
+  uint8_t faultNow = 0, faultLatched = 0, ntc = 0;  // REG0C: falhas (zeram na leitura) e NTC (ao vivo)
+  int kicks = 0, iinlimWrites = 0;
+  SimBq25895() { defaults(); }
+  void defaults() {  // padrões do chip
+    reg[0x00] = 0x48;  // EN_ILIM, IINLIM 500 mA
+    reg[0x02] = 0x3D;  // ICO, HVDCP, MAXC e AUTO_DPDM ligados; ADC parado
+    reg[0x03] = 0x3A;  // CHG_CONFIG
+    reg[0x04] = 0x20;  // ICHG 2048 mA
+    reg[0x07] = 0x9D;  // WATCHDOG 40 s
+    reg[0x14] = 0x39;  // PN 111, DEV_REV 1
   }
-  void expire() {  // o watchdog do chip expirou: padrões e WD_STAT
+  void expire() {  // o watchdog do chip expirou: padrões e WATCHDOG_FAULT
     defaults();
-    reg[0x1B] |= 0x20;
+    faultLatched |= 0x80;
   }
-  void set16(uint8_t r, int v) {
-    reg[r] = (uint8_t)((uint16_t)v >> 8);
-    reg[r + 1] = (uint8_t)v;
+  void fault(uint8_t f) {
+    faultNow = f;
+    faultLatched |= f;
   }
-  int get16(uint8_t r) const { return (int16_t)((reg[r] << 8) | reg[r + 1]); }
+  // Fonte e ADC (o que o chip mediria). chrg: CHRG_STAT; tsCode: TSPCT.
+  void input(bool vbus, int chrg, bool dpm = false) {
+    reg[0x0B] = (uint8_t)((vbus ? 0x60 : 0) | (chrg << 3) | (vbus ? 0x04 : 0));
+    reg[0x13] = dpm ? 0x40 : 0;
+  }
+  void adc(int vbat, int vsys, int vbus, int ichg, int tsCode = 82) {
+    reg[0x0E] = (uint8_t)((vbat - 2304) / 20);
+    reg[0x0F] = (uint8_t)((vsys - 2304) / 20);
+    reg[0x10] = (uint8_t)tsCode;
+    reg[0x11] = vbus ? (uint8_t)(0x80 | (vbus - 2600) / 100) : 0;
+    reg[0x12] = (uint8_t)(ichg / 50);
+  }
+  int iinlimMa() const { return 100 + 50 * (reg[0] & 0x3F); }
   bool write(uint8_t addr, const uint8_t *data, size_t n) override {
-    if (!present || addr != bq::kAddr || !n || (failIchg && n > 1 && data[0] == 0x03)) return false;
+    if (!present || addr != bq::kAddr || !n || (failIchg && n > 1 && data[0] == 0x04)) return false;
     pointer = data[0];
     for (size_t i = 1; i < n; ++i, ++pointer) {
-      if (pointer == 0x10 && (data[i] & 0x08)) {  // WD_RST: renova e limpa WD_STAT; o bit volta a 0
+      if (pointer == 0x03 && (data[i] & 0x40)) {  // WD_RST: renova; o bit volta a 0
         ++kicks;
-        reg[0x1B] &= (uint8_t)~0x20;
-        reg[0x10] = (uint8_t)(data[i] & ~0x08);
+        reg[0x03] = (uint8_t)(data[i] & ~0x40);
         continue;
       }
-      if (pointer == 0x04) ++ichgWrites;
-      if (pointer == 0x07) ++iindpmWrites;
-      reg[pointer] = data[i];
+      if (pointer == 0x00) ++iinlimWrites;
+      if (pointer < 0x0B) reg[pointer] = data[i];  // 0x0B..0x14 só leitura
     }
     return true;
   }
   bool read(uint8_t addr, uint8_t *data, size_t n) override {
     if (!present || addr != bq::kAddr) return false;
-    for (size_t i = 0; i < n; ++i) data[i] = reg[(uint8_t)(pointer + i) % sizeof reg];
+    for (size_t i = 0; i < n; ++i) {
+      const uint8_t p = (uint8_t)(pointer + i);
+      if (p == 0x0C) {
+        data[i] = (uint8_t)(faultLatched | ntc);
+        faultLatched = faultNow;
+      } else {
+        data[i] = p < sizeof reg ? reg[p] : 0;
+      }
+    }
     return true;
   }
   void waitUs(uint32_t) override {}
-  // Entradas e ADC (o que o chip mediria).
-  void adc(int vbat, int ibat, int vsys, int vbus, double tdie) {
-    set16(0x33, ibat);
-    set16(0x35, vbus);
-    set16(0x3B, vbat);
-    set16(0x3D, vsys);
-    set16(0x41, (int)(tdie * 2));
-  }
 };
 
-// acq_check charger: partida, ICHG, IINDPM por entrada, watchdog, leitura e estimativa.
+// acq_check charger: partida, ICHG, IINLIM pelo CC, watchdog, leitura e estimativa.
 // Imprime a linha de estado de cada cenário ("{...}") e "ok charger".
 int chargerMode() {
   expect(bq::socFromOcv(2900) == 0 && bq::socFromOcv(3000) == 0 && bq::socFromOcv(4200) == 100 &&
@@ -1293,131 +1304,132 @@ int chargerMode() {
   bool monotonic = true;
   for (int mv = 3000; mv < 4200; mv += 5) monotonic &= bq::socFromOcv((float)mv + 5) >= bq::socFromOcv((float)mv);
   expect(monotonic, "curva crescente");
+  expect(bq::typecSourceMa(0, 0) == 0 && bq::typecSourceMa(190, 20) == 0 && bq::typecSourceMa(420, 0) == 500 &&
+             bq::typecSourceMa(650, 0) == 500 && bq::typecSourceMa(10, 670) == 1500 &&
+             bq::typecSourceMa(0, 900) == 1500 && bq::typecSourceMa(1220, 0) == 1500 &&
+             bq::typecSourceMa(1240, 0) == 3000 && bq::typecSourceMa(1650, 30) == 3000,
+         "corrente anunciada pelo CC");
 
   auto show = [](const bq::Charger &c) {
-    char f[256];
+    char f[320];
     const size_t n = c.statusFields(f, sizeof f);
     expect(n > 0 && f[0] == ',', "campos da linha de estado");
     printf("{%s}\n", f + 1);
   };
 
-  SimBq25798 sim;
-  bq::Setup setup;  // 2,5 A; 3,3 A no jack; 3 A no USB-C
+  SimBq25895 sim;
+  bq::Setup setup;  // 960 mA; entrada até 1,5 A
   bq::Charger c(sim, setup);
   uint32_t now = 1000;
 
-  // Sem placa 01: chg 0, tenta de novo só depois de kRetryMs.
+  // Sem resposta: chg 0, tenta de novo só depois de kRetryMs.
   sim.present = false;
   c.service(now);
-  expect(!c.present(), "sem BQ25798");
+  expect(!c.present(), "sem BQ25895");
   show(c);
   sim.present = true;
+  sim.faultLatched = 0x80;  // o watchdog expirou antes da partida do ESP
+  sim.input(false, 0);      // na bateria, 3,704 V
+  sim.adc(3704, 3684, 0, 0, 127);  // sem fonte o TS não vale: saturado não quer dizer sem pack
   c.service(now += 1000);
   expect(!c.present(), "espera kRetryMs para tentar de novo");
   c.service(now += bq::kRetryMs);
-  expect(c.present() && sim.get16(0x03) == 250 && (sim.reg[0x10] & 0x07) == 5 && (sim.reg[0x14] & 0x20) &&
-             sim.reg[0x2E] == 0x80,
-         "configura ICHG 2,5 A, watchdog 40 s, EN_IBAT e ADC contínuo");
-  expect(sim.kicks == 1, "renova o watchdog na primeira leitura");
+  expect(c.present() && (sim.reg[0x04] & 0x7F) == 15 && (sim.reg[0x02] & 0x4D) == 0x40 &&
+             (sim.reg[0x07] & 0x30) == 0x10 && (sim.reg[0x02] & 0x10),
+         "configura ICHG 960 mA, ADC contínuo, sem BC1.2, watchdog 40 s; ICO fica");
+  expect(sim.kicks == 1 && c.restores() == 0, "renova o watchdog; a falha de antes da partida não conta");
 
-  // Outro chip no endereço: recusa.
+  // Outro chip no endereço (BQ25890, PN 011): recusa.
   {
-    SimBq25798 other;
-    other.reg[0x48] = 0x21;  // PN 100
+    SimBq25895 other;
+    other.reg[0x14] = 0x19;
     bq::Charger o(other, setup);
     o.service(0);
-    expect(!o.present() && other.get16(0x03) == 100, "outro número de peça: não configura");
+    expect(!o.present() && other.reg[0x04] == 0x20, "outro número de peça: não configura");
   }
 
-  // Na bateria, descarregando 2,31 A a 3,712 V: VOCV = 3712 + 2310 × 0,06 = 3850,6 → 60 %.
-  sim.reg[0x1D] = 0x01;  // VBAT_PRESENT
-  sim.adc(3712, -2310, 3700, 0, 41.5);
+  // Na bateria, 3,704 V: descarga estimada de 6 W / 3,704 V = 1620 mA;
+  // VOCV = 3704 + 1620 × 0,06 = 3801 → 51,9 %.
   c.service(now += bq::kStepMs);
-  expect(c.reading().battery && c.reading().input == bq::Input::None && fabsf(c.percent() - 60.09f) < 0.1f,
-         "estimativa compensada pela queda no pack");
-  expect(sim.kicks == 2, "renova o watchdog a cada passo");
+  expect(c.reading().battery && c.reading().input == bq::Input::None && c.reading().ts == bq::Ts::Normal &&
+             fabsf(c.percent() - 51.87f) < 0.1f,
+         "na bateria: estimativa compensada pela descarga estimada");
+  expect(sim.kicks == 2 && sim.iinlimWrites == 0, "renova o watchdog a cada passo; sem fonte não mexe no IINLIM");
   c.service(now += 500);
   expect(sim.kicks == 2, "passo de kStepMs");
   show(c);
 
-  // Filtro: um pico de corrente (partida do Pi) mexe pouco.
-  sim.adc(3500, -6000, 3480, 0, 45);  // VOCV 3860
+  // USB-C que anuncia 3 A: IINLIM fica em 1,5 A (trilhas da rev F); carregando em 950 mA.
+  c.setSourceMa(3000);
+  sim.input(true, 2);
+  sim.adc(3904, 3924, 5000, 950);
   c.service(now += bq::kStepMs);
-  const float afterPeak = c.percent();
-  expect(afterPeak > 60.0f && afterPeak < 61.0f, "pico filtrado (30 s)");
-  sim.adc(3712, -2310, 3700, 0, 41.5);
+  expect(c.reading().input == bq::Input::Usb && sim.iinlimMa() == 1500 && (sim.reg[0] & 0x40) &&
+             c.reading().charge == 3 && c.reading().ichgMa == 950 && c.reading().ts == bq::Ts::Normal,
+         "USB-C de 3 A: IINLIM 1,5 A, EN_ILIM mantido");
+  const int writes = sim.iinlimWrites;
   c.service(now += bq::kStepMs);
-
-  // Jack de 12 V: IINDPM 3,3 A; carregando em CC.
-  sim.reg[0x1B] = 0x0B;  // VBUS, AC1, PG
-  sim.reg[0x1C] = (uint8_t)(3 << 5);
-  sim.adc(3950, 2400, 3960, 12010, 52);
-  c.service(now += bq::kStepMs);
-  expect(c.reading().input == bq::Input::Jack && sim.get16(0x06) == 330 && c.reading().charge == 3,
-         "jack: IINDPM 3,3 A");
-  const int writes = sim.iindpmWrites;
-  c.service(now += bq::kStepMs);
-  expect(sim.iindpmWrites == writes, "IINDPM certo: não regrava");
+  expect(sim.iinlimWrites == writes, "IINLIM certo: não regrava");
   show(c);
 
-  // Só USB-C: 3 A. A BC1.2 do chip trocou para 500 mA ao plugar: corrigido no passo.
-  sim.reg[0x1B] = 0x0D;  // VBUS, AC2, PG
-  sim.set16(0x06, 50);
-  sim.adc(3950, 800, 3960, 5020, 48);
+  // Fonte de 500 mA (USB padrão) e fonte sem Rp no CC: 500 mA. Fonte no limite: in_dpm.
+  c.setSourceMa(500);
   c.service(now += bq::kStepMs);
-  expect(c.reading().input == bq::Input::Usb && sim.get16(0x06) == 300, "USB-C: IINDPM 3 A");
+  expect(sim.iinlimMa() == 500, "USB padrão: 500 mA");
+  c.setSourceMa(1500);
+  c.service(now += bq::kStepMs);
+  expect(sim.iinlimMa() == 1500, "Type-C 1,5 A");
+  c.setSourceMa(0);
+  sim.input(true, 2, true);
+  c.service(now += bq::kStepMs);
+  expect(sim.iinlimMa() == 500 && c.reading().inputLimited, "sem Rp: 500 mA; no limite");
+  c.setSourceMa(3000);
+  sim.input(true, 2);
 
   // Watchdog do chip expirou (ESP parado): padrões de volta, reprogramado e contado.
   sim.expire();
-  sim.reg[0x1B] |= 0x0D;
   c.service(now += bq::kStepMs);
-  expect(c.restores() == 1 && sim.get16(0x03) == 250 && (sim.reg[0x14] & 0x20) && sim.reg[0x2E] == 0x80,
-         "watchdog expirado: reprogramado");
+  expect(c.restores() == 1 && (sim.reg[0x04] & 0x7F) == 15 && (sim.reg[0x02] & 0x4D) == 0x40 &&
+             sim.iinlimMa() == 1500,
+         "watchdog expirado: reprogramado, IINLIM de volta");
   c.service(now += bq::kStepMs);
   expect(c.restores() == 1, "uma vez só");
 
-  // Jack e USB-C presentes: o chip pode estar em qualquer um, vale o menor limite.
-  sim.reg[0x1B] = 0x0F;  // VBUS, AC1, AC2, PG
-  sim.set16(0x06, 330);
-  c.service(now += bq::kStepMs);
-  expect(c.reading().input == bq::Input::Jack && c.reading().bothInputs && sim.get16(0x06) == 300,
-         "duas entradas: IINDPM 3 A");
-  sim.reg[0x1B] = 0x0D;
-
   // Voltou ao padrão e a escrita falha: chg 0 (o app avisa) e nova tentativa.
   sim.expire();
-  sim.reg[0x1B] |= 0x0D;
   sim.failIchg = true;
   c.service(now += bq::kStepMs);
   expect(!c.present() && c.restores() == 1, "não reprogramou: chg 0");
   sim.failIchg = false;
   c.service(now += bq::kRetryMs);
-  expect(c.present() && sim.get16(0x03) == 250 && c.restores() == 1, "reprogramado na nova tentativa");
+  expect(c.present() && (sim.reg[0x04] & 0x7F) == 15 && c.restores() == 1, "reprogramado na nova tentativa");
 
   // Carga completa: 100 % (filtrado a partir do valor anterior).
-  sim.reg[0x1C] = (uint8_t)(7 << 5);
-  sim.adc(4190, 0, 4200, 5020, 40);
+  sim.input(true, 3);
+  sim.adc(4184, 4204, 5000, 0);
   for (int k = 0; k < 120; ++k) c.service(now += bq::kStepMs);
-  expect(c.percent() > 99.9f, "carga completa = 100 %");
+  expect(c.percent() > 99.9f && c.reading().charge == 7, "carga completa = 100 %");
 
-  // NTC: quente; falha de sobretensão na entrada; temperatura do chip negativa.
-  sim.reg[0x1F] = 0x01;
-  sim.reg[0x20] = 0x40;  // VBUS_OVP
-  sim.adc(4190, 0, 4200, 5020, -3.5);
+  // NTC quente e sobretensão na bateria: a falha some da leitura, mas fica kFaultHoldMs.
+  sim.ntc = 6;
+  sim.fault(0x08);
   c.service(now += bq::kStepMs);
-  expect(c.reading().ts == bq::Ts::Hot && c.reading().fault == 0x4000 && c.reading().dieC == -3.5f,
-         "TS quente, falha e temperatura");
+  sim.faultNow = sim.faultLatched = 0;  // a falha passou antes da leitura seguinte
+  expect(c.reading().ts == bq::Ts::Hot && c.reading().fault == 0x08, "TS quente e falha");
   show(c);
-  sim.reg[0x1F] = 0x08;
+  c.service(now += bq::kStepMs);
+  expect(c.reading().fault == 0x08, "falha guardada");
+  for (int k = 0; k < 4; ++k) c.service(now += bq::kStepMs);
+  expect(c.reading().fault == 0, "falha some depois de kFaultHoldMs");
+  sim.ntc = 5;
   c.service(now += bq::kStepMs);
   expect(c.reading().ts == bq::Ts::Cold, "TS frio");
-  sim.reg[0x1F] = 0;
-  sim.reg[0x20] = 0;
+  sim.ntc = 0;
 
-  // Sem bateria (BMS desligou ou pack solto).
-  sim.reg[0x1D] = 0;
+  // NTC aberto com fonte: sem pack (o BMS desligou ou o pack saiu com o NTC).
+  sim.adc(4184, 4204, 5000, 0, 127);
   c.service(now += bq::kStepMs);
-  expect(c.percent() < 0, "sem bateria: sem estimativa");
+  expect(!c.reading().battery && c.reading().ts == bq::Ts::Open && c.percent() < 0, "sem bateria: sem estimativa");
   show(c);
 
   // Barramento caiu: chg 0 até a próxima tentativa.

@@ -12,10 +12,11 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [ ] Validar na CrowPanel o alvo [HMI P4](../firmware/hmi_esp32p4/README.md):
       legibilidade, latência, SD e rede pelo C6.
 - [ ] Medir aquisição/DSP completos no S3 e cumprir os orçamentos da decisão.
+- [x] Firmware do S3 para a rev F (`analyzer_revf`, 0.18): BQ25895 (960 mA, entrada até 1,5 A pelo CC da USB-C), DS3231, UART0 até a CrowPanel ao lado da USB do PC. Compila; carregador testado no PC com o chip simulado. Falta a placa.
 - [ ] Integrar UART com CRC, versão 3V+4I, comandos, eventos e recuperação após reinício da HMI.
 - [ ] Revisar a autoverificação sem LT5400, com novo orçamento de incerteza e faixas no firmware.
 - [ ] Cotar as pinças OEM ([RFQ](../hardware/analyzer/sensores/RFQ_clamp_OEM.md)), conectores e bateria para pequena série.
-- [ ] Caixa nova para a CrowPanel com a placa atrás (184 × 158 × 37,6 mm, bordas da tela iguais dos dois lados): modelo e STL feitos, sem interferências ([caixa](../hardware/analyzer/caixa/LEIAME.md)); falta imprimir a faixa de teste, conferir as medidas marcadas e girar a imagem em 180° no firmware.
+- [ ] Caixa nova para a CrowPanel com a placa atrás (184 × 158 × 37,6 mm, bordas da tela iguais dos dois lados): modelo e STL feitos, sem interferências ([caixa](../hardware/analyzer/caixa/LEIAME.md)); falta imprimir a faixa de teste, conferir as medidas marcadas e a imagem girada em 180° (já no firmware da HMI) na CrowPanel.
 - [ ] Rever a especificação contra IEC 61000-4-30:2025 e seu corrigendum, sem declarar conformidade antes dos ensaios.
 
 ## Critério de conclusão
@@ -106,8 +107,8 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [x] Firmware ESP32-S3: 2× ADS131M04 em 24 bits a 16 kSPS, CRC, marcas de falha e saturação, aquisição e processamento em núcleos separados; compila no PlatformIO
 - [x] Protocolo `pq_*` e app: o app exibe o que o aparelho mede, com marcas, perdas e eventos
 - [x] Calibração guardada no aparelho (flash com CRC, só pela USB) e assistente no app; relógio UTC pelo NTP ou pelo PC
-- [ ] RTC com bateria: na rev F é o DS3231 da placa principal, com CR1220; o relógio vai ao P4 pela UART. Falta o teste na placa
-- [x] Carregador e bateria (firmware 0.16, `ANALYZER_CHARGER=1`, escrito para o BQ25798): ICHG, IINDPM por entrada e watchdog do chip; bateria na linha de estado; no app, indicador no painel e avisos. Testado no PC com o chip simulado. Na rev F a bateria 1S2P e o carregador (BQ25895) estão na placa principal; o firmware precisa limitar a carga a 1 A e a entrada a 1,5 A até a placa ganhar áreas de cobre de potência
+- [ ] RTC com bateria: na rev F é o DS3231 da placa principal, com CR1220, ligado por padrão no `analyzer_revf`; o relógio vai ao P4 pela UART. Falta o teste na placa
+- [x] Carregador e bateria: firmware 0.16 escrito para o BQ25798 da placa 01; desde o 0.18, BQ25895 da placa principal rev F (`analyzer_revf`): ICHG de 960 mA, IINLIM pelo CC da USB-C limitado a 1,5 A até a placa ganhar áreas de cobre de potência, watchdog do chip; bateria na linha de estado; no app, indicador no painel e avisos. Testado no PC com o chip simulado. Falta a bancada e o modo de transporte pelo botão
 - [x] Autodiagnóstico: calibração (validade, ganho), relógio, aquisição e ligação (fase ausente, sequência, TC invertido ou em outra fase, neutro, PE–N)
 - [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
 - [x] Rev B a E da placa de medição (2026-12-08 a 12-11): ADS131M08, isolação reforçada, sensores TC e Rogowski identificados por EEPROM; depois ESP32-S3 soldado, HAT do Raspberry Pi 5 e estudo CM5. Substituídas pela rev F; histórico nas tags `placas-rev-b` e `antes-reorganizacao`

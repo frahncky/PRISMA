@@ -619,43 +619,42 @@ def analyzer_measurement(window: AnalyzerWindow, harmonic_percent: list[float] |
         current_phasors=current_phasors)
 
 
-# ---------- bateria (carregador BQ25798 da placa 01, linha de estado, firmware ≥ 0.16) ----------
+# ---------- bateria (carregador BQ25895 da placa principal rev F, linha de estado) ----------
 
-BATTERY_SOURCES = ("", "jack", "usb")
-BATTERY_TS = ("normal", "frio", "fresco", "morno", "quente")
-DISCHARGE_FLOOR_A = 0.1  # abaixo disso, com fonte, é ruído do ADC e não descarga
-BATTERY_CHARGING = {1, 2, 3, 4, 6}  # trickle, pré-carga, CC, CV, top-off (7 = completa)
-# FAULT0 << 8 | FAULT1 do BQ25798. OTG não é usado na placa 01.
-BATTERY_FAULTS = {
-    0x8000: "descarga no limite do carregador (IBAT_REG)",
-    0x4000: "sobretensão na entrada (VBUS)",
-    0x2000: "sobretensão na bateria",
-    0x1000: "sobrecorrente na entrada",
-    0x0800: "sobrecorrente na bateria",
-    0x0400: "sobrecorrente no conversor",
-    0x0200: "sobretensão no USB-C (VAC2)",
-    0x0100: "sobretensão no jack (VAC1)",
-    0x0080: "curto no SYS",
-    0x0040: "sobretensão no SYS",
-    0x0004: "carregador desligado por temperatura (TSHUT)",
+BATTERY_SOURCES = ("", "usb")
+BATTERY_TS = ("normal", "frio", "fresco", "morno", "quente", "sem NTC")
+DISCHARGE_FLOOR_A = 0.1  # abaixo disso, com fonte, é ruído do ADC e não carga
+BATTERY_CHARGING = {1, 2, 3, 4, 6}  # códigos de carga em andamento (7 = completa); o BQ25895 usa 2 e 3
+# REG0C do BQ25895, sem WATCHDOG_FAULT e NTC_FAULT (que vão em chg_restore e bat_ts).
+BATTERY_FAULT_BITS = {
+    0x40: "falha no boost (OTG)",
+    0x08: "sobretensão na bateria",
+}
+CHARGE_FAULTS = {  # CHRG_FAULT, bits 5:4
+    1: "entrada fora da faixa (sobretensão no VBUS ou fonte fraca)",
+    2: "carregador desligado por temperatura (TSHUT)",
+    3: "tempo de carga esgotado (safety timer)",
 }
 
 
 @dataclass(frozen=True)
 class BatteryState:
-    """Bateria e carregador pelos campos ``chg`` e ``bat_*`` da linha de estado."""
-    present: bool                 # o BQ25798 responde no I2C
-    battery: bool = False         # pack ligado (VBAT_PRESENT)
+    """Bateria e carregador pelos campos ``chg``, ``bat_*`` e ``in_*`` da linha de estado."""
+    present: bool                 # o BQ25895 responde no I2C
+    battery: bool = False         # pack ligado (NTC presente; sem fonte, o aparelho ligado)
     percent: float | None = None  # estimativa pela tensão (sem contador de coulombs)
     voltage_v: float = 0.0
-    current_a: float = 0.0        # > 0 carregando, < 0 descarregando
-    source: str = ""              # "", "jack" ou "usb"
-    charge: int = 0               # CHG_STAT
+    current_a: float = 0.0        # corrente de carga medida (o BQ25895 não mede a descarga)
+    source: str = ""              # "" ou "usb"
+    charge: int = 0               # 0 sem carga, 2 pré, 3 rápida, 7 completa
     temperature: str = "normal"   # NTC do pack (JEITA)
     fault: int = 0
     system_v: float = 0.0
     input_v: float = 0.0
-    chip_c: float | None = None
+    input_limit_a: float = 0.0    # IINLIM programado pelo ESP
+    source_limit_a: float = 0.0   # o que a fonte anuncia no CC (0 sem Rp)
+    input_limited: bool = False   # a fonte chegou ao limite (VDPM/IDPM)
+    thermal: bool = False         # carga reduzida pela temperatura do chip
     restores: int = 0             # o carregador voltou aos padrões e foi reprogramado
 
     @property
@@ -664,16 +663,22 @@ class BatteryState:
 
     @property
     def discharging(self) -> bool:
-        """A bateria está alimentando o aparelho: sem fonte, ou com uma fonte que não dá conta da carga
-        (ex.: USB-C de 15 W com o Raspberry em pico)."""
-        return self.present and self.battery and (not self.source or self.current_a < -DISCHARGE_FLOOR_A)
+        """A bateria está alimentando o aparelho: sem fonte, ou com a fonte no limite e sem carga
+        (ex.: USB-C de 1,5 A com a tela no brilho máximo)."""
+        return self.present and self.battery and (
+            not self.source or self.current_a < -DISCHARGE_FLOOR_A
+            or (self.input_limited and self.current_a < DISCHARGE_FLOOR_A))
 
     @property
     def charging(self) -> bool:
         return self.charge in BATTERY_CHARGING
 
     def faults(self) -> list[str]:
-        return [text for bit, text in BATTERY_FAULTS.items() if self.fault & bit]
+        out = [text for bit, text in BATTERY_FAULT_BITS.items() if self.fault & bit]
+        charge = (self.fault >> 4) & 0x03
+        if charge:
+            out.append(CHARGE_FAULTS[charge])
+        return out
 
     def label(self) -> str:
         """Texto curto para o painel: "72 %", "⚡ 72 %" (na fonte), "sem bateria" ou ""."""
@@ -708,7 +713,9 @@ def battery_from_status(adc: dict) -> BatteryState | None:
                         source=index("bat_in", BATTERY_SOURCES), charge=int(num("bat_chg")),
                         temperature=index("bat_ts", BATTERY_TS), fault=int(num("bat_fault")),
                         system_v=num("sys_mv") / 1000, input_v=num("vbus_mv") / 1000,
-                        chip_c=num("chg_temp") if "chg_temp" in adc else None, restores=int(num("chg_restore")))
+                        input_limit_a=num("in_ma") / 1000, source_limit_a=num("in_src_ma") / 1000,
+                        input_limited=num("in_dpm") == 1, thermal=num("chg_hot") == 1,
+                        restores=int(num("chg_restore")))
 
 
 __all__ = ["ANALYZER_TYPES", "AnalyzerAck", "AnalyzerAggregate", "AnalyzerConfig", "AnalyzerEvent",

@@ -1,4 +1,4 @@
-"""Bateria do PRISMA ANALYZER (placa 01, BQ25798): diagnóstico, indicador no painel e
+"""Bateria do PRISMA ANALYZER (placa principal rev F, BQ25895): diagnóstico, indicador no painel e
 desligamento controlado do Raspberry no quiosque."""
 import json
 import os
@@ -14,8 +14,11 @@ from prisma.main import parse_args
 from prisma.ui import theme
 from prisma.ui.touch_panel import PanelData, TouchPanel, battery_view
 
-BASE = {"chg": 1, "bat": 1, "bat_mv": 3800, "bat_ma": -1500, "bat_pct": 50.0, "bat_in": 0, "bat_chg": 0,
-        "bat_ts": 0, "bat_fault": 0, "sys_mv": 3790, "vbus_mv": 0, "chg_temp": 38.0, "chg_restore": 0}
+BASE = {"chg": 1, "bat": 1, "bat_mv": 3800, "bat_pct": 50.0, "bat_in": 0, "bat_chg": 0, "bat_ts": 0,
+        "bat_fault": 0, "sys_mv": 3790, "vbus_mv": 0, "in_ma": 0, "in_src_ma": 0, "in_dpm": 0, "chg_hot": 0,
+        "chg_restore": 0}
+USB = {"bat_in": 1, "vbus_mv": 5000, "in_ma": 1500, "in_src_ma": 3000}
+WEAK = {**USB, "bat_chg": 3, "bat_ma": 0, "in_dpm": 1}  # fonte no limite: a bateria ajuda
 
 
 def bat(**changes):
@@ -44,13 +47,17 @@ def test_diagnostico_da_bateria():
     assert codes({**BASE, "bat": 0})["bat.absent"].level == WARNING
     assert codes({**BASE, "bat_pct": 12.0})["bat.level"].level == WARNING
     assert codes({**BASE, "bat_pct": 4.0})["bat.level"].level == ERROR
-    assert "bat.level" not in codes({**BASE, "bat_pct": 4.0, "bat_in": 1, "bat_ma": 900})  # na fonte, carregando
-    weak = codes({**BASE, "bat_pct": 4.0, "bat_in": 2, "bat_ma": -1200})["bat.level"]  # USB-C não dá conta
-    assert weak.level == ERROR and "jack" in weak.text
-    fault = codes({**BASE, "bat_fault": 0x4004})["bat.fault"]
-    assert fault.level == ERROR and "VBUS" in fault.text and "TSHUT" in fault.text
+    assert "bat.level" not in codes({**BASE, **USB, "bat_pct": 4.0, "bat_chg": 3, "bat_ma": 900})  # carregando
+    assert "bat.level" not in codes({**BASE, **USB, "bat_pct": 4.0, "bat_chg": 3, "bat_ma": 400, "in_dpm": 1})
+    weak = codes({**BASE, **WEAK, "bat_pct": 4.0})["bat.level"]  # USB-C não dá conta
+    assert weak.level == ERROR and "USB-C" in weak.text and "1,5 A" in weak.text
+    fault = codes({**BASE, "bat_fault": 0x28})["bat.fault"]
+    assert fault.level == ERROR and "bateria" in fault.text and "TSHUT" in fault.text
+    assert "VBUS" in codes({**BASE, "bat_fault": 0x10})["bat.fault"].text
     assert codes({**BASE, "bat_ts": 4})["bat.temp"].level == WARNING
-    assert codes({**BASE, "bat_ts": 2, "bat_in": 1, "bat_chg": 3})["bat.temp"].level == INFO
+    assert codes({**BASE, **USB, "bat_ts": 2, "bat_chg": 3})["bat.temp"].level == INFO
+    assert codes({**BASE, **USB, "bat_chg": 3, "chg_hot": 1})["bat.thermal"].level == INFO
+    assert "NTC" in codes({**BASE, **USB, "bat": 0, "bat_ts": 5})["bat.absent"].text
     assert "bat.temp" not in codes({**BASE, "bat_ts": 2})  # sem carga, nada é reduzido
     assert codes({**BASE, "bat_ma": -5800})["bat.current"].level == WARNING
     assert "bat.restore" not in codes({**BASE, "chg_restore": 3})  # primeira linha: sem referência
@@ -64,8 +71,8 @@ def test_diagnostico_da_bateria():
     (bat(), "🔋 50 %", theme.TEXT),
     (bat(bat_pct=12.0), "🔋 12 %", theme.WARNING),
     (bat(bat_pct=3.0), "🔋 3 %", theme.DANGER),
-    (bat(bat_pct=3.0, bat_in=2, bat_chg=3, bat_ma=800), "⚡ 3 %", theme.SUCCESS),
-    (bat(bat_pct=3.0, bat_in=2, bat_ma=-1200), "⚡ 3 %", theme.DANGER),  # fonte fraca: descarregando
+    (bat(bat_pct=3.0, **USB, bat_chg=3, bat_ma=800), "⚡ 3 %", theme.SUCCESS),
+    (bat(bat_pct=3.0, **WEAK), "⚡ 3 %", theme.DANGER),  # fonte fraca: descarregando
     (bat(bat=0), "sem bateria", theme.WARNING),
 ])
 def test_indicador_de_bateria(state, text, color):
@@ -74,7 +81,7 @@ def test_indicador_de_bateria(state, text, color):
 
 def test_guarda_arma_cancela_e_desliga_uma_vez():
     guard = ShutdownGuard(threshold=5, confirm=3, countdown_s=60)
-    low, ok, plugged = bat(bat_pct=4.0), bat(bat_pct=6.0), bat(bat_pct=4.0, bat_in=1, bat_ma=900)
+    low, ok, plugged = bat(bat_pct=4.0), bat(bat_pct=6.0), bat(bat_pct=4.0, **USB, bat_chg=3, bat_ma=900)
     assert [guard.update(low, t) for t in (0, 5)] == ["", ""]
     assert guard.update(ok, 10) == "" and guard.remaining(10) is None  # uma leitura acima zera
     assert [guard.update(low, t) for t in (15, 20, 25)] == ["", "", "armed"]
@@ -87,7 +94,7 @@ def test_guarda_arma_cancela_e_desliga_uma_vez():
     # Sem leitura (carregador calado, pack fora): não cancela a contagem armada.
     for silent in (battery_from_status({"chg": 0}), bat(bat=0), None):
         assert guard.update(silent, 70) == "" and guard.remaining(70) == 50
-    assert guard.update(bat(bat_pct=4.0, bat_in=2, bat_ma=-1500), 75) == ""  # fonte fraca: segue
+    assert guard.update(bat(bat_pct=4.0, **WEAK), 75) == ""  # fonte fraca: segue
     assert guard.due(120) and not guard.due(121)  # sem linhas de estado, a contagem continua
     assert guard.update(low, 125) == "" and guard.remaining(125) is None
     guard.retry(130)  # o comando falhou: nova contagem

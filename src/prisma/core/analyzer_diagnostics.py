@@ -47,7 +47,7 @@ RESET_ABNORMAL = {
 }
 BATTERY_LOW = 15.0               # % na bateria: aviso
 BATTERY_CRITICAL = 5.0           # %: o quiosque desliga o Raspberry (core/battery_guard.py)
-DISCHARGE_LIMIT_A = 5.5          # descarga acima disso: perto do BATFET (6 A RMS, placa 01)
+DISCHARGE_LIMIT_A = 5.5          # descarga acima disso: perto do limite do J14 (2 × 3 A); o BQ25895 não a mede
 DAY_MS = 86_400_000
 REF_WARN = 5e-4                  # |g − 1| acima de 0,05 %: aviso (LEIAME da placa 02, autoteste)
 REF_ERROR = 2e-3                 # acima de 0,2 %: a referência ou o ADC está fora
@@ -161,7 +161,7 @@ class AnalyzerDiagnostics:
 
     @staticmethod
     def _battery_checks(bat: BatteryState | None, restored: float) -> dict[str, Finding]:
-        """Carregador BQ25798 e bateria da placa 01 (firmware com ANALYZER_CHARGER=1)."""
+        """Carregador BQ25895 e bateria da placa principal rev F (firmware com ANALYZER_CHARGER=1)."""
         out: dict[str, Finding] = {}
 
         def add(level: str, code: str, text: str) -> None:
@@ -170,14 +170,17 @@ class AnalyzerDiagnostics:
         if bat is None:
             return out
         if not bat.present:
-            add(WARNING, "bat.charger", "carregador (BQ25798) não responde no I2C: sem leitura da bateria, e a carga "
-                                        "fica nos padrões do chip (1 A)")
+            add(WARNING, "bat.charger", "carregador (BQ25895) não responde no I2C: sem leitura da bateria, e a carga "
+                                        "fica nos padrões do chip (2 A, limitada pela entrada de 500 mA)")
             return out
         if not bat.battery:
-            add(WARNING, "bat.absent", "bateria ausente ou desligada pelo BMS: uma queda da fonte desliga o aparelho")
+            add(WARNING, "bat.absent", "bateria ausente (NTC do pack aberto: pack fora, BMS desligado ou J15 solto): "
+                                       "uma queda da fonte desliga o aparelho")
         elif bat.discharging and bat.percent is not None:
             # Com fonte ligada e a bateria descarregando, a fonte não dá conta da carga.
-            fix = "ligue a fonte" if bat.on_battery else "a fonte não dá conta da carga: use o jack de 12 V"
+            fix = ("ligue a fonte" if bat.on_battery else
+                   "a fonte USB-C não dá conta da carga (entrada limitada a "
+                   f"{bat.input_limit_a:.1f} A)".replace(".", ","))
             if bat.percent <= BATTERY_CRITICAL:
                 add(ERROR, "bat.level", f"bateria em {bat.percent:.0f} %: {fix} agora (o aparelho vai desligar)")
             elif bat.percent <= BATTERY_LOW:
@@ -190,11 +193,13 @@ class AnalyzerDiagnostics:
         elif bat.temperature in ("fresco", "morno") and bat.charging:
             add(INFO, "bat.temp", f"bateria {'fresca' if bat.temperature == 'fresco' else 'morna'}: carga com "
                                   "corrente ou tensão reduzida (JEITA)")
+        if bat.thermal and bat.charging:
+            add(INFO, "bat.thermal", "carga reduzida pela temperatura do carregador (regulação térmica do BQ25895)")
         if -bat.current_a > DISCHARGE_LIMIT_A:
             add(WARNING, "bat.current", f"descarga de {-bat.current_a:.1f} A, perto do limite do BATFET (6 A): "
                                         "reduza o brilho da tela ou ligue a fonte")
         if restored > 0:
-            add(WARNING, "bat.restore", "o carregador voltou aos padrões (watchdog do BQ25798 ou reinício) e foi "
+            add(WARNING, "bat.restore", "o carregador voltou aos padrões (watchdog do BQ25895 ou reinício) e foi "
                                         "reprogramado: o laço do ESP32-S3 parou por mais de 40 s?")
         return out
 

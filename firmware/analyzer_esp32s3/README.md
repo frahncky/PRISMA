@@ -113,7 +113,7 @@ O I2C é um barramento só, com DS2484 (0x18) e PCA9536 (0x41) da placa 02 e BQ2
 ### Rev C (ESP32-S3 soldado na placa 02, encaixada no Pi 5)
 
 > [!NOTE]
-> A rev C foi substituída pela rev F: placa principal atrás da CrowPanel P4, com o P4 como host pela UART ([REV_F](../../hardware/analyzer/placa_principal/REV_F.md)). O ambiente `analyzer_revc` fica até o firmware ganhar o da rev F; o texto abaixo é registro.
+> A rev C foi substituída pela rev F: placa principal atrás da CrowPanel P4, com o P4 como host pela UART ([REV_F](../../hardware/analyzer/placa_principal/REV_F.md)). O firmware da rev F é o ambiente `analyzer_revf` ([Rev F](#rev-f-placa-principal-atrás-da-crowpanel-p4)); o texto abaixo é registro.
 
 Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica soldado na placa 02, que encaixa na barra de 40 pinos do Raspberry Pi 5 (LEIAME da rev C na tag `antes-reorganizacao`). Os GPIOs de SPI, ~SYNC e I2C são os da rev B. Muda o resto:
 
@@ -131,6 +131,27 @@ Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica s
 - **No Pi:** `dtparam=uart0=on` no `/boot/firmware/config.txt` liga a UART dos GPIO14/15 em `/dev/ttyAMA0`. O console do Pi 5 fica no conector de depuração, então não disputa a porta. O app abre a porta com o perfil [examples/profiles/analyzer-uart.json](../../examples/profiles/analyzer-uart.json), de 921600 baud: `python -m prisma --quiosque --port /dev/ttyAMA0 --profile examples/profiles/analyzer-uart.json`.
 - **Gravação pelo Pi:** `pio run -e analyzer_revc` no PC gera, além do `firmware.bin`, a `analyzer_revc_completa.bin`, com bootloader, partições, boot_app0 e firmware numa imagem só (`juntar_imagem.py`). No Pi, com o quiosque fechado: `scripts/gravar_analyzer_pi.sh analyzer_revc_completa.bin` (script na tag `antes-reorganizacao`). O script põe o IO0 em baixo (GPIO5), dá um pulso no EN (GPIO4), grava pela `/dev/ttyAMA0` com o esptool 5 e reinicia o ESP no firmware. Depois, os dois GPIOs do Pi voltam a entrada. Na bancada, sem o Pi: botões BOOT e EN da placa e um adaptador USB-serial de 3,3 V nos pinos 8 e 10 da barra.
 
+### Rev F (placa principal atrás da CrowPanel P4)
+
+Ambiente `analyzer_revf` (firmware 0.18). O ESP32-S3-WROOM-1-N8R8 fica soldado na [placa principal](../../hardware/analyzer/placa_principal/REV_F.md), presa atrás da CrowPanel Advance 7" ESP32-P4. A medição (SPI, ~SYNC, I2C, autoteste e identificação dos sensores) é a da rev B. Muda o resto:
+
+| GPIO | Uso | `build_flags` |
+|---|---|---|
+| 43, 44 | UART0 até a CrowPanel (TX, RX), 921600 baud | `ANALYZER_HMI_UART`, `ANALYZER_HMI_BAUD` |
+| 19, 20 | USB nativa: PC, gravação e monitor | — |
+| 1, 2 | I2C: DS2484 (0x18), PCA9536 (0x41), DS3231 (0x68), BQ25895 (0x6A) | `ANALYZER_PIN_SDA` / `_SCL` |
+| 9, 10 | CC1 e CC2 da USB-C, pelo ADC1 | `ANALYZER_PIN_CC1` / `_CC2` |
+| 21 | EN/FLT do ISOW7741 (só entrada) | `ANALYZER_PIN_ISO_FLT` |
+| 13 | INT do BQ25895 | ainda não usado: o ESP lê o chip a cada 2 s |
+| 14 | HMI_EN (boost e chave da tela) | não usado: o pull-up da placa deixa a tela ligada |
+| 47 | 1 Hz do DS3231 | não usado: o RTC é lido pela virada do registrador dos segundos |
+| 48 | botão liga/desliga (pelo BAT54W) | ainda não usado (modo de transporte: pendente) |
+
+- **Dois caminhos confiáveis:** a USB (PC) e a UART0 (CrowPanel). As linhas saem pelos dois, e os comandos que mudam o aparelho (calibração, relógio) valem pelos dois, porque os dois pedem acesso físico. O TCP continua só de leitura. Bytes que não couberam na UART saem em `hmi_drop_bytes`.
+- **ROM na UART0:** na partida, a ROM do S3 solta mensagens a 115200 baud na UART0. O leitor da HMI descarta o que não é linha JSON válida e se ressincroniza pela quebra de linha.
+- **RTC e carregador ligados por padrão** (`ANALYZER_RTC`, `ANALYZER_CHARGER`): ver [Carregador e bateria](#carregador-e-bateria-libanalyzer_acqbq25895-firmware-018).
+- **Gravação:** pela USB-C do aparelho (`pio run -e analyzer_revf -t upload`). Pela HMI, a atualização vai pela UART com o OTA do aplicativo, que ainda não existe.
+
 ## Configuração (`platformio.ini` / `build_flags`)
 
 | Flag | Padrão | Uso |
@@ -143,13 +164,17 @@ Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica s
 | `ANALYZER_REV_B` | 0 | 1 = placa 02 rev B: 2 × ADS131M08 (quadro de 10 palavras), um SPI por ADC lidos ao mesmo tempo, autoteste (`pq_selftest`) e identificação dos sensores |
 | `ANALYZER_PIN_SCLK_V` / `_MOSI_V` | 12 / 11 | rev B: SCLK e MOSI do SPI3 (ADC de tensão); o SPI2 usa `ANALYZER_PIN_SCLK`/`_MOSI` |
 | `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
-| `ANALYZER_RTC` | 0 | 1 = lê e acerta o RTC DS3231 da placa 01 rev B (I2C 0x68, bateria CR2032) |
-| `ANALYZER_CHARGER` | 0 | 1 = carregador BQ25798 da placa 01 (I2C 0x6B): ICHG, IINDPM por entrada, watchdog do chip e bateria na linha de estado (firmware 0.16) |
-| `ANALYZER_ICHG_MA` | 2500 | corrente de carga com `ANALYZER_CHARGER=1` (1S2P de 18650: 0,36 C) |
-| `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B e da rev C (na rev B, compartilhado com a placa 01 pelo J5) |
+| `ANALYZER_RTC` | = `ANALYZER_REV_F` | 1 = lê e acerta o RTC DS3231 (I2C 0x68, pilha CR1220 na rev F) |
+| `ANALYZER_CHARGER` | = `ANALYZER_REV_F` | 1 = carregador BQ25895 (I2C 0x6A): ICHG, IINLIM pelo CC da USB-C, watchdog do chip e bateria na linha de estado (firmware 0.18) |
+| `ANALYZER_ICHG_MA` | 960 | corrente de carga com `ANALYZER_CHARGER=1` (múltiplos de 64 mA; trilhas de 0,3 mm da rev F) |
+| `ANALYZER_IINLIM_MAX_MA` | 1500 | teto do limite de entrada, seja qual for a fonte (idem, até as áreas de cobre de potência) |
+| `ANALYZER_PIN_CC1` / `_CC2` | −1 (9 / 10 na rev F) | CC da USB-C no ADC1; −1 = sem leitura, entrada de 500 mA |
+| `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C das revs B, C e F |
 | `ANALYZER_REV_C` | 0 | 1 = placa 02 rev C (pede `ANALYZER_REV_B=1`): host pela UART0, falha do isoPower no IO21, sem RTC nem carregador ([Rev C](#rev-c-esp32-s3-soldado-na-placa-02-encaixada-no-pi-5)) |
+| `ANALYZER_REV_F` | 0 | 1 = placa principal rev F (pede `ANALYZER_REV_B=1` e a USB CDC): PC pela USB, CrowPanel pela UART0, RTC, carregador e falha do isoPower ([Rev F](#rev-f-placa-principal-atrás-da-crowpanel-p4)) |
 | `ANALYZER_HOST_BAUD` | 115200 (921600 na rev C) | baud da ligação com o host; na USB CDC não conta |
-| `ANALYZER_PIN_ISO_FLT` | −1 (21 na rev C) | EN/FLT do ISOW7741, só entrada; −1 = não ligado |
+| `ANALYZER_HMI_UART` / `_BAUD` | = `ANALYZER_REV_F` / 921600 | UART0 até a CrowPanel, além da USB |
+| `ANALYZER_PIN_ISO_FLT` | −1 (21 nas revs C e F) | EN/FLT do ISOW7741, só entrada; −1 = não ligado |
 | `ANALYZER_WDT_MS` | 8000 | watchdog (firmware 0.15): aquisição, processamento e o laço principal; um deles parado por esse tempo reinicia o aparelho. 0 = desligado (nada vigiado); mínimo de 100 ms |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
@@ -247,14 +272,14 @@ As agregações de 10 min e 2 h e a frequência de 10 s se alinham ao relógio U
 - **Com Wi-Fi:** NTP (`PRISMA_NTP_SERVER`), ressincronizado a cada hora. O NTP tem prioridade, e o comando `time` passa a ser recusado.
 - **Sem Wi-Fi:** o app manda a hora do PC pela USB ao conectar e depois a cada hora (`{"cmd":"time","unix_ms":…}`).
 - **Rev C:** o host é o Pi, e a hora vem do relógio dele pelo comando `time`, como acima. O Pi 5 tem RTC com bateria.
-- **Com RTC (`ANALYZER_RTC=1`, placa 01 rev B, arquivada):** na partida, a hora vem do DS3231, lida na virada do segundo (`clock` = `rtc`). Também volta a vir dele se o NTP ou o PC ficarem 2 h sem acertar.
+- **Com RTC (`ANALYZER_RTC=1`, rev F):** na partida, a hora vem do DS3231, lida na virada do segundo (`clock` = `rtc`). Também volta a vir dele se o NTP ou o PC ficarem 2 h sem acertar.
 - **Sem nenhum dos três:** as fronteiras contam a partir da partida, e as mensagens saem sem `utc`.
 
 Um acerto de menos de 1 s (deriva) só corrige a hora. Um salto (primeiro acerto, ou hora muito diferente) fecha as agregações abertas como parciais e realinha as fronteiras. A hora conta pelas amostras do ADC, então a deriva é a do cristal X1. Sem RTC com bateria, a hora se perde ao desligar.
 
 ### RTC com bateria (`lib/analyzer_acq/rtc_ds3231`, firmware 0.11)
 
-O DS3231SN (TCXO, ±2 ppm de 0 a 40 °C, ≈ 1 min/ano) fica na placa 01 rev B, no mesmo I2C do BQ25798 (J5). O registrador dos segundos só tem resolução de 1 s, mas a gravação dele zera a contagem interna. Por isso o firmware:
+O DS3231SN (TCXO, ±2 ppm de 0 a 40 °C, ≈ 1 min/ano) fica na placa principal rev F, no mesmo I2C do BQ25895. O registrador dos segundos só tem resolução de 1 s, mas a gravação dele zera a contagem interna. Por isso o firmware:
 
 - **grava** na virada do segundo do relógio atual (NTP ou PC), quando o RTC está sem hora, ou mais de 50 ms fora;
 - **lê** pela virada: consulta os segundos a cada passada do laço até mudarem (erro ≈ 1 ms; desiste em 1,5 s, oscilador parado);
@@ -266,65 +291,43 @@ O bit OSF (oscilador parou: bateria fraca ou ausente) marca a hora como perdida.
 
 - `analyzer`: ESP32-S3 sem PSRAM. A janela (154 KB), uma fila de 1024 amostras (64 ms) e a saída ficam na RAM interna. Com Wi-Fi ligado a memória fica justa: confira `heap_free` e a mensagem "MEMORIA INSUFICIENTE".
 - `analyzer_psram`: módulos N8R8 / N16R8. A fila passa a 8192 amostras (0,5 s).
+- `analyzer_revf`: a placa principal rev F, com PSRAM ([Rev F](#rev-f-placa-principal-atrás-da-crowpanel-p4)).
 
 Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arquivo, o firmware fala só pela USB.
 
-## Carregador e bateria (`lib/analyzer_acq/bq25798`, firmware 0.16)
+## Carregador e bateria (`lib/analyzer_acq/bq25895`, firmware 0.18)
 
-Com `ANALYZER_CHARGER=1`, o ESP cuida do BQ25798 da placa 01 (rev B, fora do projeto desde 2026-12-11; na tag `antes-reorganizacao`) pelo I2C do J5 (0x6B), o mesmo barramento do RTC:
+Com `ANALYZER_CHARGER=1` (padrão na rev F), o ESP cuida do BQ25895 da placa principal pelo I2C (0x6A). O driver do BQ25798 da placa 01 saiu no firmware 0.18; está na tag `antes-reorganizacao`.
 
-- **Partida:** confere o número de peça (REG48) e programa ICHG (`ANALYZER_ICHG_MA`, 2,5 A), o watchdog do chip em 40 s, a leitura de IBAT na descarga (EN_IBAT) e o ADC contínuo. Sem resposta, tenta de novo a cada 60 s.
-- **A cada 2 s:** renova o watchdog do chip (WD_RST) e lê o estado e o ADC. Se o ESP travar, o watchdog expira e o chip volta aos padrões seguros (1 A). Se os registradores voltaram ao padrão, o ESP reprograma e conta (`chg_restore`).
-- **Entrada:** IINDPM de 3,3 A no jack (VAC1, prioritário) e 3 A no USB-C (VAC2). A detecção BC1.2 do chip troca o IINDPM ao plugar; o passo seguinte corrige.
-- **Carga estimada:** pela tensão de circuito aberto (curva típica de 18650 NMC), com a queda no pack descontada (IBAT × 60 mΩ) e um filtro de 30 s, para os picos do Raspberry não fazerem o valor pular. Carga completa (CHG_STAT 7) = 100 %. É estimativa: não há contador de coulombs. A curva e os 60 mΩ são **[conferir]** com o pack montado.
+- **Partida:** confere o número de peça (REG14, PN 111) e programa ICHG (`ANALYZER_ICHG_MA`, 960 mA), o ADC contínuo (CONV_RATE) e o watchdog do chip em 40 s. Desliga a detecção BC1.2, o HVDCP e o MaxCharge, porque as linhas D+/D− do chip não estão ligadas (as da USB-C são do S3). O ICO fica. Sem resposta, tenta de novo a cada 60 s.
+- **A cada 2 s:** renova o watchdog do chip (WD_RST) e lê o estado, as falhas e o ADC. Se o ESP travar, o watchdog expira e o chip volta aos padrões: ICHG de 2 A, mas a entrada fica em 500 mA, o que limita a carga a cerca de 0,6 A. Se os registradores voltaram ao padrão, ou se o chip marca WATCHDOG_FAULT, o ESP reprograma e conta (`chg_restore`).
+- **Entrada:** o ESP lê no ADC a tensão dos dois CC da USB-C a cada 500 ms (`typecSourceMa`): abaixo de 0,2 V a fonte não tem Rp (cabo antigo, 500 mA); até 0,66 V, USB padrão (500 mA); até 1,23 V, 1,5 A; acima, 3 A. O IINLIM fica no menor entre isso e `ANALYZER_IINLIM_MAX_MA` (1,5 A). O ILIM de 120 Ω da placa segura cerca de 3 A, seja qual for o registrador.
+- **Falhas:** o REG0C zera na leitura. Uma falha lida fica 10 s em `bat_fault`, para aparecer em pelo menos uma linha de estado.
+- **Bateria presente:** o BQ25895 não tem esse bit. Com fonte, o pack conta como ligado se o NTC (J15) responde. Com o NTC aberto, o TS satura no fim de escala do ADC (cerca de 80 % do REGN; o divisor de 5,23 k/30,1 k dá 85 %). Sem fonte, o aparelho ligado prova a bateria. Sem fonte, o chip também não mede o NTC: `bat_ts` fica 0.
+- **Carga estimada:** pela tensão de circuito aberto (curva típica de 18650 NMC), descontada a queda no pack (60 mΩ × corrente) e com um filtro de 30 s. O BQ25895 só mede a corrente de carga. Na bateria, a descarga é estimada em 6 W ÷ VBAT, um valor ainda **[estimado]** (falta medir a CrowPanel). Com a fonte no limite e a bateria ajudando, fica sem correção. Carga completa = 100 %. Não há contador de coulombs. A curva e os 60 mΩ são **[conferir]** com o pack montado.
 
 Campos na linha de estado:
 
 | Campo | Significado |
 |---|---|
-| `chg` | 0 = BQ25798 não responde; 1 = ok (os campos abaixo só vêm com 1) |
-| `bat` | 1 = pack ligado (VBAT_PRESENT); 0 = ausente ou desligado pelo BMS |
-| `bat_mv`, `bat_ma` | tensão e corrente da bateria (mA > 0 carregando, < 0 descarregando) |
+| `chg` | 0 = BQ25895 não responde; 1 = ok (os campos abaixo só vêm com 1) |
+| `bat` | 1 = pack ligado; 0 = NTC aberto com fonte (pack fora, BMS desligado ou J15 solto) |
+| `bat_mv` | tensão da bateria (ADC do chip, passos de 20 mV) |
+| `bat_ma` | corrente de carga medida (≥ 0, passos de 50 mA); só com fonte, porque o chip não mede a descarga |
 | `bat_pct` | carga estimada (%), só com `bat` = 1 |
-| `bat_in` | entrada ativa: 0 nenhuma (na bateria), 1 jack de 12 V, 2 USB-C |
-| `bat_chg` | CHG_STAT: 0 sem carga, 1 trickle, 2 pré-carga, 3 corrente constante, 4 tensão constante, 6 top-off, 7 completa |
-| `bat_ts` | NTC do pack: 0 normal, 1 frio, 2 fresco, 3 morno, 4 quente (janela JEITA de 0–60 °C) |
-| `bat_fault` | FAULT0 << 8 \| FAULT1 do BQ25798 (o app traduz os bits) |
-| `sys_mv`, `vbus_mv` | tensão do SYS (entrada dos boosts) e da entrada |
-| `chg_temp` | temperatura do BQ25798 (°C) |
+| `bat_in` | 0 = sem fonte (na bateria), 1 = USB-C |
+| `bat_chg` | 0 sem carga, 2 pré-carga, 3 carga rápida, 7 completa (os mesmos códigos do BQ25798) |
+| `bat_ts` | NTC do pack: 0 normal, 1 frio, 2 fresco, 3 morno, 4 quente (JEITA), 5 aberto |
+| `bat_fault` | REG0C sem WATCHDOG_FAULT e NTC_FAULT: 0x40 boost, 0x30 CHRG_FAULT (1 entrada, 2 temperatura, 3 tempo de carga), 0x08 sobretensão na bateria (o app traduz) |
+| `sys_mv`, `vbus_mv` | tensão do SYS (entrada do boost da tela e do 3,3 V) e da USB-C (0 sem fonte) |
+| `in_ma`, `in_src_ma` | IINLIM programado (0 sem fonte) e corrente anunciada no CC (0 sem Rp) |
+| `in_dpm` | 1 = a fonte chegou ao limite (VDPM ou IDPM): com a tela no máximo, a bateria pode estar ajudando |
+| `chg_hot` | 1 = carga reduzida pela temperatura do chip (THERM_STAT) |
 | `chg_restore` | vezes que o chip voltou aos padrões e foi reprogramado |
 
-O app mostra a bateria no painel, avisa no diagnóstico (abaixo de 15 % e de 5 % sem fonte, falhas, NTC, descarga acima de 5,5 A) e, no quiosque com `--desligar-bateria`, desliga o Raspberry com a bateria no fim.
+O app mostra a bateria no painel e avisa no diagnóstico: abaixo de 15 % e de 5 % sem fonte, ou com a fonte no limite e sem carga; falhas; NTC; regulação térmica.
 
-Os registradores de 16 bits são lidos com o byte mais significativo primeiro, e o PN do REG48 é 011: os dois **[conferir]** no datasheet (SLUSE22) na bancada. Teste no PC: `acq_check charger` (BQ25798 simulado).
-
-## Publicação MQTT (`lib/iot`, firmware 0.14)
-
-Com `PRISMA_MQTT_URI` no `secrets.h`, o aparelho liga o cliente `esp-mqtt` do ESP-IDF quando o Wi-Fi conecta e publica as mesmas linhas da USB em `<prefixo>/<série>/<tópico>`. A tabela de tópicos está no [protocolo](../../docs/analyzer/protocolo.md#publicação-mqtt).
-
-- **Só publica.** Nenhum tópico é assinado: nada pela rede muda a medição ou a calibração.
-- **TLS:** `mqtts://` verifica o certificado do servidor, pela `PRISMA_MQTT_CA` ou pelo pacote de CAs públicas do ESP-IDF. `mqtt://` é texto puro.
-- **Rede caída:** QoS 0 (janelas, frequência, estado) é descartado na hora; QoS 1 (agregações de 10 min e 2 h, eventos) espera na fila do cliente, até `PRISMA_MQTT_OUTBOX_KB`. O ESP-IDF pré-compilado apaga da fila o que passa de 30 s (`CONFIG_MQTT_OUTBOX_EXPIRED_TIMEOUT_MS`). Para quedas longas, o registro tem de ficar no host ou num cartão SD (ainda não há).
-- **Presença:** `online` retido, "1" ao conectar e "0" pelo testamento (LWT) do broker quando o aparelho some. A cada conexão o aparelho manda de novo `pq_info`, `pq_config` e os `pq_sensor` (retidos).
-- **Fila sem bloquear:** `esp_mqtt_client_enqueue` copia a mensagem e a tarefa do cliente (prioridade 2, abaixo do processamento) manda. O laço nunca espera a rede.
-
-## Saída: protocolo do ANALYZER
-
-Linhas JSON nos dois sentidos, pela USB e pelo TCP 3333. A especificação completa está em [docs/analyzer/protocolo.md](../../docs/analyzer/protocolo.md).
-
-| `type` | Quando |
-|---|---|
-| `pq_info` | na partida, no comando `{"cmd":"info"}` e quando relógio ou calibração mudam |
-| `pq_config` | calibração em uso, no comando `{"cmd":"config"}` e depois de `set`/`save`/`defaults` |
-| `pq_ack` | resposta a `set`, `save`, `defaults` e `time` (`ok` ou `error`) |
-| `pq_window` | a cada 10/12 ciclos (~200 ms): RMS, THD, P, Q1, S, desequilíbrio, fundamentais |
-| `pq_agg` | 150/180 ciclos, 10 min, 2 h, com as harmônicas 1..50 |
-| `pq_event` | fim de afundamento, elevação ou interrupção |
-| `pq_freq` | a cada 10 s |
-| `pq_wave` | 2 ciclos dos 8 canais, a cada N janelas, depois de `{"cmd":"wave","every":N}` |
-| `status` | a cada 5 s (diagnóstico, abaixo) |
-
-O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede `info`, `config` e `wave` a cada 2 janelas, acerta o relógio (pela USB) e passa a exibir as grandezas do aparelho, sem análise local.
+Escalas e PN tirados do datasheet (SLUSC88), **[conferir]** na bancada, assim como a leitura do TS só com a bateria. Teste no PC: `acq_check charger` (BQ25895 simulado). O modo de transporte (botão no IO48 com toque longo: BATFET_DIS) e o uso do INT (IO13) ficam para depois da bancada.
 
 ## Linha de estado (a cada 5 s)
 
@@ -340,12 +343,12 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 - `ring`, `ring_high`, `ring_overflow`: tamanho da fila, maior ocupação e amostras perdidas por fila cheia.
 - `proc_max_us`: maior tempo de `pq::Engine::push` nos últimos 5 s, ou seja, o processamento de uma janela. Tem de ficar bem abaixo da duração de uma fila cheia.
 - `windows`, `flagged_windows`, `synced`: janelas, janelas marcadas e sincronismo com a rede.
-- `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída.
+- `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída. Na rev F, também `hmi_drop_bytes` (UART da CrowPanel).
 - `reset`, `wdt` (firmware 0.15): motivo da última partida (1 ligado, 2 pino EN, 3 software, 4 pânico, 5 watchdog, 6 sono, 7 queda de tensão, 8 USB, 0 outro) e watchdog ligado (1) ou não (0). O app avisa quando a partida foi por pânico, watchdog ou queda de tensão.
 - `mqtt`, `mqtt_sent`, `mqtt_drop` (só com `PRISMA_MQTT_URI`): cliente parado (0), desconectado (1) ou conectado (2); mensagens postas na fila; mensagens descartadas (rede caída ou fila cheia).
 - `rtc`, `rtc_offset_ms`, `rtc_temp` (só com `ANALYZER_RTC=1`): RTC ausente (0), sem hora (1, troque a bateria) ou ok (2); diferença para o NTP/PC na última leitura; temperatura do DS3231 (°C).
-- `chg` e `bat_*` (só com `ANALYZER_CHARGER=1`, firmware 0.16): ver [Carregador e bateria](#carregador-e-bateria-libanalyzer_acqbq25798-firmware-016).
-- `iso_ok`, `iso_faults` (só na rev C, firmware 0.17): EN/FLT do ISOW7741 agora (1 normal, 0 falha da alimentação isolada) e quantas vezes ele entrou em falha desde a partida. O app dá erro nos dois casos: com o isoPower em falha, o ADC de tensão fica sem alimentação.
+- `chg`, `bat_*`, `in_*` e `chg_*` (só com `ANALYZER_CHARGER=1`, firmware 0.18): ver [Carregador e bateria](#carregador-e-bateria-libanalyzer_acqbq25895-firmware-018).
+- `iso_ok`, `iso_faults` (revs C e F, firmware 0.17): EN/FLT do ISOW7741 agora (1 normal, 0 falha da alimentação isolada) e quantas vezes ele entrou em falha desde a partida. O app dá erro nos dois casos: com o isoPower em falha, o ADC de tensão fica sem alimentação.
 
 ## Primeira ligação em bancada
 
@@ -359,7 +362,7 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
    Saem `pq_window` marcadas com flag 1 (sem tensão), com RMS perto de zero, e um evento de interrupção aberto.
 3. Aplique um sinal de **baixa tensão** de gerador (ex.: 0,5 V de pico, 60 Hz) num canal de corrente. Confira RMS, `hz` e as harmônicas em `pq_agg`.
 4. Só depois de revisar a isolação (ver LEIAME da placa principal), teste as tensões, com transformador isolador e fonte limitada.
-5. Placa 01 (com `ANALYZER_CHARGER=1`): sem pack, `chg` = 1 e `bat` = 0. Com o pack e o jack, `bat_in` = 1, `bat_chg` 3 ou 4 e `bat_ma` perto de 2500 (se a entrada sobrar). Tire o jack: `bat_in` = 0 e `bat_ma` negativo. Compare `bat_mv` com um multímetro nos terminais do pack. Pare o laço do ESP (ex.: segure o reset) por mais de 40 s e solte: `chg_restore` sobe 1.
+5. Rev F (carregador): com fonte USB-C e sem pack, `chg` = 1, `bat` = 0 e `bat_ts` = 5. Com o pack e uma fonte de 3 A, `bat_in` = 1, `in_src_ma` = 3000, `in_ma` = 1500, `bat_chg` = 3 e `bat_ma` perto de 950. Troque por um carregador de 5 V/1,5 A e por um cabo USB-A/C: `in_src_ma` 1500 e 500 (ou 0). Confira com um multímetro a tensão nos CC (0,25 a 2,04 V) e `bat_mv` nos terminais do pack. Tire a fonte: `bat_in` = 0, sem `bat_ma`. Segure o reset do ESP por mais de 40 s e solte: `chg_restore` sobe 1.
 
 Rev B: o roteiro da bancada (`docs/analyzer/bancada-rev-b.md`) está na tag `antes-reorganizacao`. O `scripts/bancada_analyzer.py` confere sozinho a partida, a aquisição, o autoteste e os sensores.
 
@@ -367,12 +370,12 @@ Rev B: o roteiro da bancada (`docs/analyzer/bancada-rev-b.md`) está na tag `ant
 
 ```bash
 uv run pytest tests/test_analyzer_firmware.py tests/test_analyzer_mqtt.py tests/test_pq_core.py tests/test_ui_analyzer.py
-cd firmware/analyzer_esp32s3 && pio run            # compila os dois ambientes
+cd firmware/analyzer_esp32s3 && pio run            # compila todos os ambientes
 pio run -e analyzer_psram -t upload                 # grava (escolha o ambiente do seu módulo)
 ```
 
 - `test_analyzer_firmware.py` compila no PC `lib/ads131m`, `lib/analyzer_acq`, `lib/pq_core` e `tests/analyzer/acq_check.cpp`. Confere o driver (comandos, registradores, CRC), a fila, a conversão com o PGA e a cadeia completa com quadros de 24 bits: medições, marcas de CRC e de saturação, e as linhas JSON.
-- `test_analyzer_firmware.py` também passa o driver do BQ25798 (`acq_check charger`) por um chip simulado: partida, ICHG, IINDPM por entrada, watchdog expirado, leitura e estimativa da carga. `tests/test_battery.py` confere o diagnóstico, o indicador no painel e o desligamento no quiosque.
+- `test_analyzer_firmware.py` também passa o driver do BQ25895 (`acq_check charger`) por um chip simulado: partida, ICHG, IINLIM pelo CC, watchdog expirado, falhas que zeram na leitura, NTC aberto, leitura e estimativa da carga. `tests/test_battery.py` confere o diagnóstico, o indicador no painel e o desligamento no quiosque.
 - `test_analyzer_mqtt.py` passa as linhas do `acq_check` pelo roteador de `lib/iot` (`tests/analyzer/mqtt_check.cpp`) e confere tópicos, QoS, retenção, o limite do estado e do autoteste e o payload sem CR LF.
 - `test_pq_core.py` mede a exatidão do núcleo com sinais conhecidos que passam pelo modelo do filtro do ADC.
 - `test_analyzer_firmware.py` também passa a saída do firmware pelo decodificador do app (`prisma.core.analyzer`) e confere os comandos nos dois sentidos. `test_ui_analyzer.py` confere a tela do app com janelas, agregações, eventos e forma de onda do aparelho.

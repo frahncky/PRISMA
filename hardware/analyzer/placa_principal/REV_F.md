@@ -234,8 +234,12 @@ precisam aguentar.
 - [ ] Áreas de cobre de potência (VBUS, SYS, VBAT) no lugar das trilhas de
       0,3 mm. Até lá, o firmware limita a carga a 1 A e a entrada (IINLIM) a
       1,5 A.
-- [ ] Atualizar a especificação de autonomia, o firmware do S3 (BQ25895,
-      CC pelo ADC, DS3231, chave da tela). A caixa já foi refeita ([caixa](../caixa/LEIAME.md)).
+- [ ] Atualizar a especificação de autonomia. A caixa já foi refeita ([caixa](../caixa/LEIAME.md)).
+- [x] Firmware do S3 para a rev F (ambiente `analyzer_revf`, firmware 0.18): BQ25895 com
+      carga de 960 mA e entrada até 1,5 A pelo CC lido no ADC, DS3231, UART0 até a
+      CrowPanel ao lado da USB do PC e falha do isoPower. Compila; carregador testado no PC
+      com o chip simulado ([firmware](../../../firmware/analyzer_esp32s3/README.md#rev-f-placa-principal-atrás-da-crowpanel-p4)).
+      Falta: modo de transporte pelo botão (IO48), INT (IO13), HMI_EN e o teste na placa.
 - [x] Conectores de 90° da borda direita (J11, J13, J14, J15) com a abertura
       para dentro da placa e uma faixa de 10 mm sem peças na frente de cada um,
       para o plugue e a dobra dos fios: a caixa ficou sem folga à direita. O J14

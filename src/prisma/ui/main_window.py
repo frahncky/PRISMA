@@ -135,7 +135,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._cal_check: dict | None = None  # verificação depois do ajuste, à espera de janelas
         self.analyzer_recent: deque[AnalyzerWindow] = deque(maxlen=50)  # ~10 s, para a calibração
         self.analyzer_diag = AnalyzerDiagnostics()
-        self.analyzer_battery: BatteryState | None = None  # bateria da placa 01 (linha de estado)
+        self.analyzer_battery: BatteryState | None = None  # bateria da placa principal (linha de estado)
         self.shutdown_guard: ShutdownGuard | None = None  # --desligar-bateria (quiosque)
         self._power_off = power_off  # substituível nos testes
         self._analyzer_time_sent: float | None = None  # relógio do PC no último acerto da hora do aparelho

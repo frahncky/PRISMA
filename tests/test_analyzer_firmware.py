@@ -442,35 +442,39 @@ def test_autoteste_do_firmware_passa_nos_criterios_da_bancada(check):
 
 
 def test_rtc_ds3231_grava_na_virada_e_le_com_erro_de_1_ms(check):
-    """RTC da placa 01 rev B: datas, OSF (bateria), gravação na virada e TickCatcher."""
+    """RTC (DS3231 da placa principal): datas, OSF (bateria), gravação na virada e TickCatcher."""
     assert check("rtc").strip() == "ok rtc"
 
 
-def test_carregador_bq25798_configura_renova_e_le_a_bateria(check):
-    """Placa 01: ICHG, IINDPM por entrada, watchdog do chip, leitura e estimativa da carga."""
+def test_carregador_bq25895_configura_renova_e_le_a_bateria(check):
+    """Rev F: ICHG, IINLIM pelo CC da USB-C, watchdog do chip, leitura e estimativa da carga."""
     out = check("charger").splitlines()
     assert out[-1] == "ok charger"
-    absent, battery, jack, hot, no_battery = (json.loads(line) for line in out[:-1])
+    absent, battery, usb, hot, no_battery = (json.loads(line) for line in out[:-1])
     assert absent == {"chg": 0}
-    assert battery["chg"] == 1 and battery["bat"] == 1 and battery["bat_in"] == 0
-    assert battery["bat_mv"] == 3712 and battery["bat_ma"] == -2310 and battery["bat_pct"] == pytest.approx(60.1)
-    assert battery["chg_temp"] == 41.5 and battery["chg_restore"] == 0
-    assert jack["bat_in"] == 1 and jack["bat_chg"] == 3 and jack["vbus_mv"] == 12010
-    assert hot["bat_ts"] == 4 and hot["bat_fault"] == 0x4000 and hot["chg_restore"] == 1 and hot["bat_pct"] > 99.9
-    assert no_battery["bat"] == 0 and "bat_pct" not in no_battery
+    assert battery["chg"] == 1 and battery["bat"] == 1 and battery["bat_in"] == 0 and "bat_ma" not in battery
+    assert battery["bat_mv"] == 3704 and battery["bat_pct"] == pytest.approx(51.9) and battery["in_ma"] == 0
+    assert "chg_temp" not in battery and battery["chg_restore"] == 0
+    assert usb["bat_in"] == 1 and usb["bat_chg"] == 3 and usb["bat_ma"] == 950 and usb["vbus_mv"] == 5000
+    assert usb["in_ma"] == 1500 and usb["in_src_ma"] == 3000 and usb["in_dpm"] == 0
+    assert hot["bat_ts"] == 4 and hot["bat_fault"] == 0x08 and hot["chg_restore"] == 1 and hot["bat_pct"] > 99.9
+    assert no_battery["bat"] == 0 and no_battery["bat_ts"] == 5 and "bat_pct" not in no_battery
 
 
 def test_app_le_a_bateria_da_linha_de_estado(check):
     from prisma.core.analyzer import battery_from_status
 
-    absent, battery, jack, hot, no_battery = (json.loads(line) for line in check("charger").splitlines()[:-1])
+    absent, battery, usb, hot, no_battery = (json.loads(line) for line in check("charger").splitlines()[:-1])
     assert battery_from_status({}) is None
     assert battery_from_status(absent).present is False
     state = battery_from_status(battery)
-    assert state.on_battery and state.percent == pytest.approx(60.1) and state.current_a == pytest.approx(-2.31)
-    assert state.label() == "60 %"
-    state = battery_from_status(jack)
-    assert not state.on_battery and state.charging and state.source == "jack" and state.label() == "⚡ 59 %"
+    assert state.on_battery and state.discharging and state.percent == pytest.approx(51.9)
+    assert state.label() == "52 %"
+    state = battery_from_status(usb)
+    assert not state.on_battery and not state.discharging and state.charging and state.source == "usb"
+    assert state.current_a == pytest.approx(0.95) and state.input_limit_a == 1.5 and state.source_limit_a == 3.0
+    assert state.label() == "⚡ 53 %"
     state = battery_from_status(hot)
-    assert state.faults() == ["sobretensão na entrada (VBUS)"] and state.temperature == "quente"
-    assert battery_from_status(no_battery).percent is None
+    assert state.faults() == ["sobretensão na bateria"] and state.temperature == "quente"
+    state = battery_from_status(no_battery)
+    assert state.percent is None and state.temperature == "sem NTC" and state.label() == "sem bateria"
