@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-FERRAMENTAS = os.path.join(os.path.dirname(__file__), "..", "hardware", "PRISMA ANALYZER", "ferramentas")
+FERRAMENTAS = os.path.join(os.path.dirname(__file__), "..", "hardware", "analyzer", "ferramentas")
 sys.path.insert(0, os.path.abspath(FERRAMENTAS))
 import gerar_pcb  # noqa: E402
 
@@ -45,17 +45,17 @@ def test_fim_de_linha_nao_conta(tmp_path):
 
 
 def test_segue_os_modulos_locais_importados():
-    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "esquema_02.py"))
+    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "esquema_principal.py"))
     nomes = {os.path.basename(c) for c in gerar_pcb.FONTES}
-    assert {"esquema_02.py", "sch_lib.py", "kicad_env.py"} <= nomes   # kicad_env vem pelo sch_lib
-    assert "esquema_03.py" not in nomes
+    assert {"esquema_principal.py", "sch_lib.py", "kicad_env.py"} <= nomes   # kicad_env vem pelo sch_lib
+    assert "placa_principal.py" not in nomes
 
 
 def test_caminho_relativo_a_pasta_do_analyzer(tmp_path):
-    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "placa_02.py"))
+    gerar_pcb.registrar(os.path.join(gerar_pcb.HERE, "placa_principal.py"))
     gerar_pcb.gravar_fontes(str(tmp_path))
     reg = json.loads((tmp_path / "fontes.json").read_text(encoding="utf-8"))
-    assert "ferramentas/placa_02.py" in reg
+    assert "ferramentas/placa_principal.py" in reg
     assert gerar_pcb.fontes_mudadas(str(tmp_path)) == []
 
 

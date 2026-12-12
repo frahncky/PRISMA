@@ -6,6 +6,8 @@ import subprocess
 
 import pytest
 
+from _demoem import DEMOEM, INCLUDE, precisa_demoem
+
 from prisma.core.protocol import (
     CMD_ADC_CAL, CMD_BURST, CMD_INFO, FRAME_COMMAND, INFO_FORMAT, BoardInfo, CommandReply, StreamDecoder,
     adc_cal_text, encode_command, encode_frame, parse_board_info,
@@ -61,8 +63,9 @@ def board(tmp_path_factory):
     source = folder / "harness.c"
     source.write_text(HARNESS)
     executable = folder / "harness"
+    precisa_demoem()
     subprocess.run(["gcc", "-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-Wno-long-long", "-Iarquivo/demoem/firmware/include", str(source), "-o", str(executable)],
+                    "-Wno-long-long", INCLUDE, str(source), "-o", str(executable)],
                    cwd=ROOT, check=True, capture_output=True)
 
     def run(data: bytes) -> tuple[list[CommandReply], int]:

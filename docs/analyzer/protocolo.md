@@ -155,13 +155,13 @@ Sai quando o estado de um conector muda e, para os 4, no comando `sensors`. A va
 | `state` | `empty` (sem pulso de presença), `short` (pino ID em curto), `foreign` (ROM com CRC errado ou que não é DS28E07), `invalid` (registro recusado), `identified`, `bus_error` (DS2484 ou PCA9536 não respondem) |
 | `rom` | ROM 1-Wire de 64 bits em 16 dígitos hex, família (0x2D) no byte baixo: número de série eletrônico do sensor. Ausente sem dispositivo |
 | `why` | motivo, em `foreign`, `invalid` e `bus_error` (ex.: `"CRC nao confere"`) |
-| `sensor` … `points` | só em `identified`: o registro da EEPROM ([formato](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md#identificação-do-sensor-eeprom)). `sensor` = `ct_voltage`, `ct_current`, `rogowski` ou `rogowski_integrated`; `ratio` em A/V (TC) ou V/(A·Hz) (Rogowski passivo); `points` = número de pontos de correção por corrente |
+| `sensor` … `points` | só em `identified`: o registro da EEPROM ([formato](../../hardware/analyzer/placa_principal/LEIAME.md#identificação-do-sensor-eeprom)). `sensor` = `ct_voltage`, `ct_current`, `rogowski` ou `rogowski_integrated`; `ratio` em A/V (TC) ou V/(A·Hz) (Rogowski passivo); `points` = número de pontos de correção por corrente |
 
 Num canal com `from_sensor` (calibração v3), a escala e o atraso vêm deste registro; nos demais a linha só informa.
 
 ### `pq_selftest`: autoteste da placa rev B (a cada 5 s)
 
-Canais 4–7 de cada ADS131M08: referência ADR4525 ÷ 3, NTC e duas entradas em curto ([LEIAME da placa 02](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md#autoteste-contínuo-canais-47)). Firmware ≥ 0.10 compilado com `ANALYZER_REV_B=1`. Nos vetores de 2, índice 0 = lado da tensão (isolado) e 1 = lado da corrente; `null` = sem medida.
+Canais 4–7 de cada ADS131M08: referência ADR4525 ÷ 3, NTC e duas entradas em curto ([LEIAME da placa principal](../../hardware/analyzer/placa_principal/LEIAME.md#autoteste-contínuo-canais-47)). Firmware ≥ 0.10 compilado com `ANALYZER_REV_B=1`. Nos vetores de 2, índice 0 = lado da tensão (isolado) e 1 = lado da corrente; `null` = sem medida.
 
 ```json
 {"type":"pq_selftest","blocks":3000,"bad":0,"t":[34.98,25.01],"ref":[0.8333341,0.8333329],"g":[1.000201,null],

@@ -1,6 +1,6 @@
 # PRISMA ANALYZER — rotas de calibração
 
-**Estado:** rascunho, 2026-12-04. O padrão de referência ainda não foi escolhido. Este documento compara as três rotas possíveis e diz o que cada uma exige do aparelho, do firmware e do app. O projeto da rev B ([REV_B.md](../../hardware/PRISMA%20ANALYZER/02_medição/REV_B.md)) não depende da escolha.
+**Estado:** rascunho, 2026-12-04. O padrão de referência ainda não foi escolhido. Este documento compara as três rotas possíveis e diz o que cada uma exige do aparelho, do firmware e do app. O projeto da rev B ([REV_B.md](../../hardware/analyzer/placa_principal/REV_B.md)) não depende da escolha.
 
 ## O que precisa ser calibrado
 

@@ -171,7 +171,7 @@ Para duas unidades de S3 no mesmo aparelho, a faixa de 100 peças foi usada
 conservadoramente também para a compra de 200 módulos; não se aplicou preço de
 mil unidades. Usou-se US$ 3,63, sem depender do desconto promocional de US$ 3,5574.
 O preço da flash de US$ 0,9068 é da faixa 95+. Os cálculos estão no
-[registro de custos](../../hardware/PRISMA%20ANALYZER/estudo_custo/custos-arquiteturas-2026-12-11.json).
+registro de custos `hardware/PRISMA ANALYZER/estudo_custo/custos-arquiteturas-2026-12-11.json`, na tag `antes-reorganizacao`.
 
 Para a construção com HMI comprada, o subtotal rastreável de **dois M08 + um
 S3 metrológico + a HMI completa** é US$ 70,43 no protótipo ou US$ 57,50 usando
@@ -310,7 +310,7 @@ engenharia. [Oferta consultada](https://www.digikey.com/en/products/detail/analo
 
 ### 5.1 Autoverificação: preservar a função, rever o circuito
 
-`ferramentas/esquema_02.py` contém **duas ADR4525BRZ e duas LT5400AIMS8E-1**.
+`hardware/analyzer/ferramentas/esquema_principal.py` contém **duas ADR4525BRZ e duas LT5400AIMS8E-1**.
 As LT5400 dividem a referência de 2,5 V para aproximadamente 0,833 V, medida
 em canais auxiliares; não são os divisores de rede elétrica nem a referência
 interna principal dos ADCs.

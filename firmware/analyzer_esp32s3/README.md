@@ -1,8 +1,8 @@
 # PRISMA ANALYZER — firmware do ESP32-S3
 
-**Estado:** compila no PlatformIO (`pio run`, ambientes `analyzer` e `analyzer_psram`). A cadeia inteira foi testada no PC com ADCs simulados: quadros de 24 bits, fila, conversão, medição e saída JSON. Ver [tests/test_analyzer_firmware.py](../../tests/test_analyzer_firmware.py) e [tests/test_pq_core.py](../../tests/test_pq_core.py). **Ainda não foi gravado num ESP32-S3 nem ligado à placa 02_medição**, que também ainda não foi fabricada.
+**Estado:** compila no PlatformIO (`pio run`, ambientes `analyzer` e `analyzer_psram`). A cadeia inteira foi testada no PC com ADCs simulados: quadros de 24 bits, fila, conversão, medição e saída JSON. Ver [tests/test_analyzer_firmware.py](../../tests/test_analyzer_firmware.py) e [tests/test_pq_core.py](../../tests/test_pq_core.py). **Ainda não foi gravado num ESP32-S3 nem ligado à placa principal**, que também ainda não foi fabricada.
 
-O ESP32-S3 lê os dois ADS131M04 da placa [02_medição](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) e **mede ele mesmo** as grandezas pelo método da IEC 61000-4-30 classe S. Os resultados saem pela USB, pela rede (TCP 3333) e, opcionalmente, por MQTT/TLS no [protocolo do ANALYZER](../../docs/analyzer/protocolo.md), que o app PRISMA já exibe.
+O ESP32-S3 lê os dois ADCs da [placa principal](../../hardware/analyzer/placa_principal/LEIAME.md) (ADS131M04 na rev A, ADS131M08 da rev B em diante) e **mede ele mesmo** as grandezas pelo método da IEC 61000-4-30 classe S. Os resultados saem pela USB, pela rede (TCP 3333) e, opcionalmente, por MQTT/TLS no [protocolo do ANALYZER](../../docs/analyzer/protocolo.md), que o app PRISMA já exibe.
 
 ## Fluxo
 
@@ -60,7 +60,7 @@ Recursos no ESP32-S3:
 | Pilha de `push()` | ~4 KB (a tarefa de processamento tem 16 KB) |
 | Processamento por janela | DFT de 150 raias × 8 canais × ~3200 amostras, em float. O tempo real no ESP32-S3 sai em `proc_max_us` e ainda precisa ser medido. |
 
-## Pinos (J10 da placa 02_medição → ESP32-S3 DevKitC-1)
+## Pinos (J10 da placa de medição rev B → ESP32-S3 DevKitC-1)
 
 | J10 | Sinal | GPIO | `build_flags` |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM
 
 ### Rev B (ESP32-S3 encaixado na placa 01, arquivada)
 
-A placa 01 foi arquivada em 2026-12-11 ([arquivo/analyzer_placa_01](../../arquivo/analyzer_placa_01/README.md)). Este mapa vale para a bancada da rev B com o DevKitC-1.
+A placa 01 saiu do projeto em 2026-12-11 (está na tag `antes-reorganizacao`). Este mapa vale para a bancada da rev B com o DevKitC-1.
 
 Mapa definido em 2026-12-08. Os pinos do lado das correntes são os da rev A, e o chicote só ganha fios. Também ficam fora de 33–37 (PSRAM octal do N8R8), de 43–44 (UART0, útil para log) e do 38 e do 48 (LED RGB do DevKitC: GPIO38 na v1.1, GPIO48 na v1.0).
 
@@ -112,7 +112,10 @@ O I2C é um barramento só, com DS2484 (0x18) e PCA9536 (0x41) da placa 02 e BQ2
 
 ### Rev C (ESP32-S3 soldado na placa 02, encaixada no Pi 5)
 
-Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica soldado na placa 02, que encaixa na barra de 40 pinos do Raspberry Pi 5 ([LEIAME da placa 02](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md#esp32-s3-e-encaixe-no-pi-5-bloco-9-rev-c)). Os GPIOs de SPI, ~SYNC e I2C são os da rev B. Muda o resto:
+> [!NOTE]
+> A rev C foi substituída pela rev F: placa principal atrás da CrowPanel P4, com o P4 como host pela UART ([REV_F](../../hardware/analyzer/placa_principal/REV_F.md)). O ambiente `analyzer_revc` fica até o firmware ganhar o da rev F; o texto abaixo é registro.
+
+Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica soldado na placa 02, que encaixa na barra de 40 pinos do Raspberry Pi 5 (LEIAME da rev C na tag `antes-reorganizacao`). Os GPIOs de SPI, ~SYNC e I2C são os da rev B. Muda o resto:
 
 | Sinal | GPIO do ESP | Pino do Pi | No firmware |
 |---|---|---|---|
@@ -126,7 +129,7 @@ Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica s
 - **Na partida,** o ROM do ESP32-S3 escreve na mesma UART a 115200. O app descarta o que não for linha nem quadro válido, então isso só aparece como "bytes descartados" no registro.
 - **Sem placa 01:** o firmware recusa compilar a rev C com `ANALYZER_RTC` ou `ANALYZER_CHARGER`. A hora vem do Pi: o app manda `time` ao conectar e a cada hora, como fazia pela USB. O Pi 5 tem RTC próprio, com conector de bateria na placa, e guarda a hora desligado.
 - **No Pi:** `dtparam=uart0=on` no `/boot/firmware/config.txt` liga a UART dos GPIO14/15 em `/dev/ttyAMA0`. O console do Pi 5 fica no conector de depuração, então não disputa a porta. O app abre a porta com o perfil [examples/profiles/analyzer-uart.json](../../examples/profiles/analyzer-uart.json), de 921600 baud: `python -m prisma --quiosque --port /dev/ttyAMA0 --profile examples/profiles/analyzer-uart.json`.
-- **Gravação pelo Pi:** `pio run -e analyzer_revc` no PC gera, além do `firmware.bin`, a `analyzer_revc_completa.bin`, com bootloader, partições, boot_app0 e firmware numa imagem só (`juntar_imagem.py`). No Pi, com o quiosque fechado: `scripts/gravar_analyzer_pi.sh analyzer_revc_completa.bin`. O script põe o IO0 em baixo (GPIO5), dá um pulso no EN (GPIO4), grava pela `/dev/ttyAMA0` com o esptool 5 e reinicia o ESP no firmware. Depois, os dois GPIOs do Pi voltam a entrada. Na bancada, sem o Pi: botões BOOT e EN da placa e um adaptador USB-serial de 3,3 V nos pinos 8 e 10 da barra.
+- **Gravação pelo Pi:** `pio run -e analyzer_revc` no PC gera, além do `firmware.bin`, a `analyzer_revc_completa.bin`, com bootloader, partições, boot_app0 e firmware numa imagem só (`juntar_imagem.py`). No Pi, com o quiosque fechado: `scripts/gravar_analyzer_pi.sh analyzer_revc_completa.bin` (script na tag `antes-reorganizacao`). O script põe o IO0 em baixo (GPIO5), dá um pulso no EN (GPIO4), grava pela `/dev/ttyAMA0` com o esptool 5 e reinicia o ESP no firmware. Depois, os dois GPIOs do Pi voltam a entrada. Na bancada, sem o Pi: botões BOOT e EN da placa e um adaptador USB-serial de 3,3 V nos pinos 8 e 10 da barra.
 
 ## Configuração (`platformio.ini` / `build_flags`)
 
@@ -179,7 +182,7 @@ A calibração gravada passou à versão 3 (`cal::kVersion`). Uma v2 gravada pel
 - **Número de série (firmware 0.13):** `pq_info` traz `serial`, o MAC de fábrica do ESP32-S3 (eFuse). O app nomeia o relatório de calibração por ele.
 - **Faixa (firmware 0.12):** com a corrente pelo sensor, um `i_max` da EEPROM acima do fundo de escala do canal (±1,2 V / PGA no ADC, em A rms) sai em `sensor_overrange`. É só um aviso: o canal mede normalmente, mas satura antes do `i_max`. Um TC de "1 V rms" com ganho 1 é o caso típico.
 - **Temperatura:** com `div_tc` e as duas temperaturas (a da gravação e a de agora, pelo NTC do lado da tensão), a escala das tensões é multiplicada por `1 + div_tc·10⁻⁶·(T − t_cal)`. Hoje não há leitura de NTC (vem com o quadro de 10 palavras da rev B), então nada é corrigido.
-- **Referência:** `r_cal` é gravado e não é aplicado, como manda o LEIAME da placa 02: primeiro registrar, depois corrigir.
+- **Referência:** `r_cal` é gravado e não é aplicado, como manda o LEIAME da placa principal: primeiro registrar, depois corrigir.
 - **Correção por corrente** (firmware 0.8): num canal pelo sensor, os pontos do certificado na EEPROM (erro de razão e atraso em % de In) viram a curva de nível do núcleo (`sensor::linearity` → `pq::Config::lin`). A cada janela, o RMS do canal escolhe o ganho `1/(1+erro)` e o atraso a mais, interpolados entre os pontos (constantes fora deles), e eles valem para a janela toda: RMS, harmônicas, fasores, P, Q e energia. O `pq_config` diz quantos pontos cada canal usa (`lin_points`).
   - O RMS que escolhe o ponto é o medido antes da correção. Com erros de ~1 %, isso muda o ganho em menos de 1 ppm.
   - As amostras do osciloscópio (`onSamples`) não levam essa correção.
@@ -268,7 +271,7 @@ Wi-Fi: copie `include/secrets.example.h` para `include/secrets.h`. Sem esse arqu
 
 ## Carregador e bateria (`lib/analyzer_acq/bq25798`, firmware 0.16)
 
-Com `ANALYZER_CHARGER=1`, o ESP cuida do BQ25798 da [placa 01](../../arquivo/analyzer_placa_01/01_alimentação/LEIAME.md) (rev B, arquivada em 2026-12-11) pelo I2C do J5 (0x6B), o mesmo barramento do RTC:
+Com `ANALYZER_CHARGER=1`, o ESP cuida do BQ25798 da placa 01 (rev B, fora do projeto desde 2026-12-11; na tag `antes-reorganizacao`) pelo I2C do J5 (0x6B), o mesmo barramento do RTC:
 
 - **Partida:** confere o número de peça (REG48) e programa ICHG (`ANALYZER_ICHG_MA`, 2,5 A), o watchdog do chip em 40 s, a leitura de IBAT na descarga (EN_IBAT) e o ADC contínuo. Sem resposta, tenta de novo a cada 60 s.
 - **A cada 2 s:** renova o watchdog do chip (WD_RST) e lê o estado e o ADC. Se o ESP travar, o watchdog expira e o chip volta aos padrões seguros (1 A). Se os registradores voltaram ao padrão, o ESP reprograma e conta (`chg_restore`).
@@ -291,7 +294,7 @@ Campos na linha de estado:
 | `chg_temp` | temperatura do BQ25798 (°C) |
 | `chg_restore` | vezes que o chip voltou aos padrões e foi reprogramado |
 
-O app mostra a bateria no painel, avisa no diagnóstico (abaixo de 15 % e de 5 % sem fonte, falhas, NTC, descarga acima de 5,5 A) e, no quiosque com `--desligar-bateria`, desliga o Raspberry com a bateria no fim ([quiosque](../../docs/quiosque.md#bateria-do-analyzer)).
+O app mostra a bateria no painel, avisa no diagnóstico (abaixo de 15 % e de 5 % sem fonte, falhas, NTC, descarga acima de 5,5 A) e, no quiosque com `--desligar-bateria`, desliga o Raspberry com a bateria no fim.
 
 Os registradores de 16 bits são lidos com o byte mais significativo primeiro, e o PN do REG48 é 011: os dois **[conferir]** no datasheet (SLUSE22) na bancada. Teste no PC: `acq_check charger` (BQ25798 simulado).
 
@@ -355,10 +358,10 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 
    Saem `pq_window` marcadas com flag 1 (sem tensão), com RMS perto de zero, e um evento de interrupção aberto.
 3. Aplique um sinal de **baixa tensão** de gerador (ex.: 0,5 V de pico, 60 Hz) num canal de corrente. Confira RMS, `hz` e as harmônicas em `pq_agg`.
-4. Só depois de revisar a isolação (ver LEIAME da placa 02), teste as tensões, com transformador isolador e fonte limitada.
+4. Só depois de revisar a isolação (ver LEIAME da placa principal), teste as tensões, com transformador isolador e fonte limitada.
 5. Placa 01 (com `ANALYZER_CHARGER=1`): sem pack, `chg` = 1 e `bat` = 0. Com o pack e o jack, `bat_in` = 1, `bat_chg` 3 ou 4 e `bat_ma` perto de 2500 (se a entrada sobrar). Tire o jack: `bat_in` = 0 e `bat_ma` negativo. Compare `bat_mv` com um multímetro nos terminais do pack. Pare o laço do ESP (ex.: segure o reset) por mais de 40 s e solte: `chg_restore` sobe 1.
 
-Rev B: siga o [roteiro da bancada](../../docs/analyzer/bancada-rev-b.md). O `scripts/bancada_analyzer.py` confere sozinho a partida, a aquisição, o autoteste e os sensores.
+Rev B: o roteiro da bancada (`docs/analyzer/bancada-rev-b.md`) está na tag `antes-reorganizacao`. O `scripts/bancada_analyzer.py` confere sozinho a partida, a aquisição, o autoteste e os sensores.
 
 ## Testes
 

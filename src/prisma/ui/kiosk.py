@@ -19,7 +19,7 @@ def keep_display_on(enabled: bool) -> bool:
     """Impede (ou volta a permitir) que a tela apague. True se o sistema aceitou.
 
     No Windows usa SetThreadExecutionState. No Linux (Raspberry Pi) o apagamento
-    da tela é configuração do sistema: ver docs/quiosque.md.
+    da tela é configuração do sistema: ajuste a energia do sistema operacional.
     """
     if sys.platform != "win32":
         return False

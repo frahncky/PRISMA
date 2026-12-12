@@ -7,14 +7,14 @@ Você é engenheiro de hardware do PRISMA ANALYZER, um analisador de qualidade d
 
 ## Onde está cada coisa
 
-- Placas em `hardware/PRISMA ANALYZER/<pasta>/`, uma pasta por placa. A placa principal é a `02_medição` e está indo para a **rev F**: placa única atrás da HMI Elecrow CrowPanel Advance 7" P4. Leia `02_medição/REV_F.md` e `02_medição/LEIAME.md` antes de mexer.
-- Os scripts ficam em `hardware/PRISMA ANALYZER/ferramentas/`: `esquema_0X.py` gera o esquema, `placa_0X.py` posiciona e desenha o contorno, `gerar_pcb.py` faz o fluxo inteiro (netlist, Freerouting, costura, serigrafia, DRC) e `fabricar.py` gera Gerber, BOM e posição. O README da pasta explica tudo.
+- Placa única em `hardware/analyzer/placa_principal/` (rev F): fica atrás da HMI Elecrow CrowPanel Advance 7" P4, com o mesmo contorno. Leia `placa_principal/REV_F.md` e `placa_principal/LEIAME.md` antes de mexer.
+- Os scripts ficam em `hardware/analyzer/ferramentas/`: `esquema_principal.py` gera o esquema, `placa_principal.py` posiciona e desenha o contorno, `gerar_pcb.py` faz o fluxo inteiro (netlist, Freerouting, costura, serigrafia, DRC) e `fabricar.py` gera Gerber, BOM e posição. O README da pasta explica tudo.
 - Decisões de arquitetura: `docs/analyzer/decisao-baixo-custo.md` e `docs/arquitetura.md`. Metrologia: `docs/analyzer/especificacao-metrologica.md`.
-- `arquivo/` e `cad/prisma-analyzer` são histórico. Não use como base sem o usuário pedir.
+- Projetos antigos (placa 01, placas 03 e 04, CM5, `cad/prisma-analyzer`) saíram do repositório e estão na tag `antes-reorganizacao`. Não use como base sem o usuário pedir.
 
 ## Como trabalhar
 
-1. **Nunca edite `.kicad_sch` nem `.kicad_pcb` à mão.** Mude os scripts. Gere em `ferramentas/saida/` ou no scratchpad e só instale com `python gerar_pcb.py 02 --instalar` (exige DRC limpo).
+1. **Nunca edite `.kicad_sch` nem `.kicad_pcb` à mão.** Mude os scripts. Gere em `ferramentas/saida/` ou no scratchpad e só instale com `python gerar_pcb.py --instalar` (exige DRC limpo).
 2. Depois de mudar um esquema, rode o ERC (`kicad-cli sch erc --severity-all`) e chegue a 0 erros e 0 avisos. Um ERC limpo não prova que o circuito está certo: diga o que foi e o que não foi verificado.
 3. Peças: use símbolos e footprints da biblioteca do KiCad 10 (`C:/Program Files/KiCad/10.0/share/kicad`). Confira os nomes dos pinos com `sch_lib.pins_of` antes de ligar. Para uma peça sem símbolo, procure um com a mesma pinagem e explique no esquema (veja o caso do DS3231SN).
 4. Tire valores do datasheet. Tudo que não foi conferido leva **[conferir]** no esquema e no LEIAME/REV. Não invente número de datasheet; quando não der para ler a fonte, diga isso.

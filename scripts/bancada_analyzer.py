@@ -7,7 +7,8 @@ Uso:
 Pede ``info``, ``config`` e ``sensors``, guarda o que chegar durante ``--segundos`` e
 confere os critérios de prisma.core.analyzer_bench (partida, aquisição, autoteste,
 sensores). O roteiro completo, com o que só se mede com instrumento, está em
-docs/analyzer/bancada-rev-b.md. Sessão gravada: uma linha por mensagem, ``segundos<TAB>json``.
+docs/analyzer/bancada-rev-b.md (na tag antes-reorganizacao). Sessão gravada: uma linha
+por mensagem, ``segundos<TAB>json``.
 Sai com 0 se aprovada, 1 se alguma falha, 2 se faltaram dados.
 """
 import argparse

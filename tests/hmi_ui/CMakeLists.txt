@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(prisma_hmi_layout C)
 set(CMAKE_C_STANDARD 11)
-set(LVGL_DIR "${CMAKE_CURRENT_LIST_DIR}/../../firmware/hmi_esp32s3/managed_components/lvgl__lvgl"
+set(LVGL_DIR "${CMAKE_CURRENT_LIST_DIR}/../../firmware/hmi_esp32p4/managed_components/lvgl__lvgl"
     CACHE PATH "LVGL 9.4 sources")
 set(LV_BUILD_CONF_PATH "${CMAKE_CURRENT_LIST_DIR}/lv_conf.h" CACHE PATH "" FORCE)
 set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)

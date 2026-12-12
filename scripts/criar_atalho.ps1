@@ -6,7 +6,7 @@
   porta, perfil e monitor (--last). Remova o atalho para desfazer.
   -Inicializacao põe o atalho na pasta Inicializar do usuário: o PRISMA abre
   sozinho depois do login. É o jeito de ligar o modo quiosque numa tela
-  dedicada (docs/quiosque.md).
+  dedicada.
 .EXAMPLE
   .\scripts\criar_atalho.ps1
 .EXAMPLE

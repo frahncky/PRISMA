@@ -1,4 +1,4 @@
-/* PRISMA ANALYZER — firmware do ESP32-S3 (placa 02_medição).
+/* PRISMA ANALYZER — firmware do ESP32-S3 (placa principal).
  *
  *   ADS131M04 corrente (U4) ──SPI──────────────┐
  *   ADS131M04 tensão (U1) ─ isoladores ─ SPI ──┤ ESP32-S3 ──USB CDC ou UART0 / TCP 3333──> host
@@ -64,7 +64,7 @@
 #include "secrets.h"
 #endif
 
-// ---------- pinos (J10 da placa 02_medição) ----------
+// ---------- pinos (J10 da placa principal) ----------
 #ifndef ANALYZER_PIN_SCLK
 #define ANALYZER_PIN_SCLK 4
 #endif

@@ -1666,7 +1666,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._invalidate_analysis()
             self._set_mode("DESCONECTADO — NENHUMA PORTA CONFIGURADA")
         if not keep_display_on(True):
-            self._log("Quiosque: a tela pode apagar sozinha (ajuste a energia do sistema; ver docs/quiosque.md).")
+            self._log("Quiosque: a tela pode apagar sozinha (ajuste a energia do sistema).")
         if hide_cursor:
             QApplication.setOverrideCursor(QCursor(Qt.CursorShape.BlankCursor))
         self._kiosk_cursor = hide_cursor

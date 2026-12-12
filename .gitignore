@@ -29,25 +29,15 @@ work/
 *.sqlite-shm
 prisma-host.exe
 
-# Gateway ESP32-S3: credenciais, chaves e build local
-/arquivo/demoem/gateway/esp32s3/include/secrets.h
+# Firmware do ANALYZER: credenciais, chaves e build local
 /firmware/analyzer_esp32s3/include/secrets.h
-/arquivo/demoem/gateway/esp32s3/.pio/
 /firmware/analyzer_esp32s3/.pio/
-/arquivo/demoem/gateway/esp32s3/.vscode/
-
-# CodeWarrior: artefatos e estado local da IDE
-arquivo/demoem/firmware/codewarrior/**/bin/
-arquivo/demoem/firmware/codewarrior/**/*_Data/
-arquivo/demoem/firmware/codewarrior/**/*.hwl
-arquivo/demoem/firmware/codewarrior/**/*.mem
-arquivo/demoem/firmware/codewarrior/**/project.ini
 
 # Diagnóstico serial/USB salvo pelo app (dados locais da máquina)
 diagnostico-prisma.json
 
 # KiCad (hardware/): saída dos geradores, backups automáticos, travas e estado local
-/hardware/PRISMA ANALYZER/ferramentas/saida/
+/hardware/analyzer/ferramentas/saida/
 *-backups/
 *.lck
 *.kicad_prl
@@ -60,7 +50,3 @@ diagnostico-prisma.json
 /firmware/hmi_esp32p4/managed_components/
 /firmware/hmi_esp32p4/sdkconfig
 /firmware/hmi_esp32p4/sdkconfig.old
-/firmware/hmi_esp32s3/build/
-/firmware/hmi_esp32s3/managed_components/
-/firmware/hmi_esp32s3/sdkconfig
-/firmware/hmi_esp32s3/sdkconfig.old

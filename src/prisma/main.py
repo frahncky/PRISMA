@@ -2,11 +2,11 @@
 
 Exemplos:
     python -m prisma
-    python -m prisma --port COM4 --profile arquivo/demoem/examples/profiles/demoem-ch340.json --connect
+    python -m prisma --port COM4 --profile examples/profiles/serial-generico.json --connect
     python -m prisma --last --screen 2
     python -m prisma --port prisma.local --connect --painel   # pelo gateway Wi-Fi
     python -m prisma --painel            # painel touch em tela cheia
-    python -m prisma --quiosque --port prisma.local   # medidor numa tela dedicada (docs/quiosque.md)
+    python -m prisma --quiosque --port prisma.local   # medidor numa tela dedicada
     python -m prisma --quiosque --port /dev/ttyACM0 --desligar-bateria   # Raspberry dentro do ANALYZER
     python -m prisma --ligacao mono                  # experimento monofásico (bi, tri)
 """

@@ -2,7 +2,8 @@
 
 Junta as linhas que o aparelho manda durante uma sessão de bancada (``pq_info``,
 ``status``, ``pq_selftest``, ``pq_sensor``, ``pq_config``) e confere, etapa por etapa,
-o que o roteiro (docs/analyzer/bancada-rev-b.md) pede sem instrumento externo:
+o que o roteiro da bancada rev B (docs/analyzer/bancada-rev-b.md, na tag
+antes-reorganizacao) pede sem instrumento externo:
 
 1. partida: firmware da rev B, os dois ADS131M08 respondendo;
 2. aquisição: nenhum contador de erro subindo, leitura dos dois SPI dentro do período;

@@ -1,5 +1,5 @@
 """PlatformIO, depois do build: bootloader, partições, boot_app0 e firmware numa imagem só,
-gravada a partir de 0x0 pelo scripts/gravar_analyzer_pi.sh (placa 02 rev C, gravação pelo Pi).
+gravada a partir de 0x0 (na rev C, pelo script de gravação do Pi, removido na reorganização de 2026-12-12).
 
 Saída: .pio/build/<ambiente>/<ambiente>_completa.bin. Usa o esptool da plataforma (merge-bin).
 """

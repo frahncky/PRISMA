@@ -94,21 +94,13 @@ reinício/recuo de sequência. Os arquivos temporários do ensaio ficam em
 Não há ESP-IDF disponível na sessão Windows de criação; a imagem P4 não foi
 compilada nem gravada. Compilação no SDK e ensaio na placa são pendências.
 
-## Alterações de hardware previstas
+## Hardware
 
-Preservar o arquivo `prisma_cm5_rotas.kicad_pcb` editado pelo usuário como
-referência. Criar revisão própria para P4, com:
-
-1. Retirada de CM5/conectores, áudio e entrada PE–N.
-2. P4, flash/PSRAM, boot, reset, gravação e alimentação conforme referência
-   oficial; DSI exige alimentação adequada do PHY, incluindo 2,5 V.
-3. Tela/touch com driver comprovado e SDMMC para armazenamento.
-4. Ligação S3–P4 e pontos de teste, preservando barreira de isolamento e
-   evitando clocks/DSI/SD junto aos ADCs e referências.
-5. Revisão do firmware S3 para três tensões: esta prova só oculta o quarto
-   valor legado, não retira fisicamente esse circuito nem altera calibração.
+A HMI do produto é a própria CrowPanel Advance 7" ESP32-P4. A placa de medição fica
+atrás dela, com o mesmo contorno, e fala com o P4 pela UART: ver a
+[placa principal](../../hardware/analyzer/placa_principal/LEIAME.md) e o
+[REV_F](../../hardware/analyzer/placa_principal/REV_F.md).
 
 Referências:
 - https://github.com/espressif/esp-bsp/tree/master/bsp/esp32_p4_function_ev_board
 - https://components.espressif.com/components/espressif/esp32_p4_function_ev_board
-- `docs/analyzer/comparacao-3v-4i.md`

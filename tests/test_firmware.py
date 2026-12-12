@@ -5,6 +5,8 @@ import subprocess
 import numpy as np
 import pytest
 
+from _demoem import DEMOEM, INCLUDE, precisa_demoem
+
 from prisma.core.measurement import analyze
 from prisma.core.protocol import HardwareStatus, Sample, parse_message
 
@@ -14,9 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_firmware_c_compila_e_telemetria_chega_ao_analisador(tmp_path):
     if not shutil.which('gcc'):
         pytest.skip('GCC não instalado')
+    precisa_demoem()
     executable = tmp_path / 'prisma-host'
-    subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', '-Iarquivo/demoem/firmware/include',
-        'arquivo/demoem/firmware/src/main.c', 'arquivo/demoem/firmware/src/prisma_telemetry.c', 'arquivo/demoem/firmware/ports/host_simulator.c',
+    subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', INCLUDE,
+        str(DEMOEM / 'firmware/src/main.c'), str(DEMOEM / 'firmware/src/prisma_telemetry.c'), str(DEMOEM / 'firmware/ports/host_simulator.c'),
         '-lm', '-o', str(executable)], cwd=ROOT, check=True, capture_output=True)
     result = subprocess.run([str(executable)], check=True, capture_output=True, text=True)
     messages = [parse_message(line) for line in result.stdout.splitlines()]
@@ -53,8 +56,9 @@ int main(void) {
 }
 ''')
     executable = tmp_path / 'limits'
-    subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', '-Iarquivo/demoem/firmware/include',
-                    str(source), 'arquivo/demoem/firmware/src/prisma_telemetry.c', '-o', str(executable)],
+    precisa_demoem()
+    subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', INCLUDE,
+                    str(source), str(DEMOEM / 'firmware/src/prisma_telemetry.c'), '-o', str(executable)],
                    cwd=ROOT, check=True, capture_output=True)
     result = subprocess.run([str(executable)], check=True, text=True, capture_output=True)
     sample, status = map(parse_message, result.stdout.splitlines())

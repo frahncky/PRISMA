@@ -6,6 +6,8 @@ import subprocess
 
 import pytest
 
+from _demoem import DEMOEM, INCLUDE, precisa_demoem
+
 from prisma.core.protocol import (
     FLAG_NO_SYNC, FLAG_OVERRUN, MeterSummary, StreamDecoder, encode_summary,
 )
@@ -75,8 +77,9 @@ def harness(tmp_path_factory):
     source = folder / "harness.c"
     source.write_text(HARNESS)
     executable = folder / "harness"
+    precisa_demoem()
     subprocess.run(["gcc", "-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-Wno-long-long", "-Iarquivo/demoem/firmware/include", str(source), "-lm", "-o", str(executable)],
+                    "-Wno-long-long", INCLUDE, str(source), "-lm", "-o", str(executable)],
                    cwd=ROOT, check=True, capture_output=True)
 
     def run(mode: str, seconds: float = 6.0) -> list[MeterSummary]:

@@ -5,7 +5,7 @@
 ### Plataforma de Registro, Instrumentação, Sinais, Medição e Análise
 
 Analisador de energia trifásico em português: tensões, correntes, potências, FP, energia, demanda,<br>
-formas de onda, fasores e harmônicas. O alvo atual do **PRISMA ANALYZER** usa dois ESP32-S3 e 2× ADS131M08,<br>
+formas de onda, fasores e harmônicas. O **PRISMA ANALYZER** usa ESP32-S3 com 2× ADS131M08 e a tela CrowPanel 7" (ESP32-P4),<br>
 medição pelo método da IEC 61000-4-30 classe S.
 
 [![Testes PRISMA](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml/badge.svg)](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml)
@@ -13,7 +13,7 @@ medição pelo método da IEC 61000-4-30 classe S.
 [![PySide6](https://img.shields.io/badge/UI-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
 ![Versão](https://img.shields.io/badge/vers%C3%A3o-0.2.0-6f42c1)
 ![Plataforma](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)
-![Hardware](https://img.shields.io/badge/2%C3%97%20ESP32--S3-2%C3%97%20ADS131M08-e35d6a)
+![Hardware](https://img.shields.io/badge/ESP32--S3%20%2B%20P4-2%C3%97%20ADS131M08-e35d6a)
 
 **[Linha de produtos](#-linha-de-produtos-prisma)** ·
 **[Começar](#-começar-em-1-minuto)** ·
@@ -33,7 +33,7 @@ medição pelo método da IEC 61000-4-30 classe S.
 <br>
 
 > [!NOTE]
-> **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem aparelho. O firmware do PRISMA ANALYZER compila e o núcleo de medição foi testado no PC com sinais simulados; ainda não foi gravado num ESP32-S3 nem calibrado. A placa de bancada anterior (DEMOEM / ColdFire) está [arquivada](arquivo/demoem/README.md).
+> **Protótipo v0.2.0.** Abre em modo demonstração e funciona sem aparelho. O firmware do PRISMA ANALYZER compila e o núcleo de medição foi testado no PC com sinais simulados; ainda não foi gravado num ESP32-S3 nem calibrado. A placa de bancada anterior (DEMOEM / ColdFire) saiu para um repositório próprio; o app ainda fala com ela.
 
 ## 🧭 Linha de produtos PRISMA
 
@@ -44,12 +44,11 @@ O PRISMA é planejado como uma família de instrumentos com tela touch e identid
 </p>
 
 Catálogo em [linha de produtos](docs/linha-produtos.md). A
-[arquitetura atual para pequena produção](docs/analyzer/decisao-baixo-custo.md)
-usa S3 metrológico, S3 de interface e dois ADS131M08, com tela de 7" em
-800 × 480. O [alvo HMI S3](firmware/hmi_esp32s3/README.md) está em desenvolvimento.
-As revisões com Pi/CM5 e a proposta STM32H753/ADE9430
-([cad/prisma-analyzer](cad/prisma-analyzer/README.md)) ficam como histórico.
-Parte das descrições de hardware abaixo ainda corresponde às revisões anteriores.
+[arquitetura atual](docs/analyzer/decisao-baixo-custo.md) usa um ESP32-S3 de
+medição com dois ADS131M08 e, como interface, a tela Elecrow CrowPanel Advance
+7" (ESP32-P4, 1024 × 600, com um ESP32-C6 para Wi-Fi e MQTT). As revisões
+anteriores (Raspberry Pi 5, CM5, STM32) ficam no histórico do Git, na tag
+`antes-reorganizacao`.
 
 ## ⚡ Começar em 1 minuto
 
@@ -81,8 +80,6 @@ uv run python scripts\ponte_tcp.py COM3                 # neste PC: a serial COM
 uv run python scripts\ponte_tcp.py --demo               # sem placa: demonstração de 6 canais pela rede
 .\.venv\Scripts\python.exe -m prisma --port 192.168.0.20:3333 --connect --painel   # em outro PC ou na tela
 ```
-
-Numa tela dedicada (medidor), use o modo quiosque, que abre só o painel, conecta sozinho, reconecta e avisa quando os dados param: `python -m prisma --quiosque --port prisma.local` ([guia do quiosque](docs/quiosque.md), com partida automática no Windows e no Raspberry Pi).
 
 O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de identificar, de rajada e de autocalibração; a atualização de firmware continua local ([protocolo](docs/protocolo.md#pela-rede-tcp)).
 
@@ -164,7 +161,8 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 flowchart LR
     S["Divisores de tensão<br/>e sensores de corrente"] --> A["2× ADS131M08<br/>24 bits · 16 kSPS<br/>(tensão isolada)"]
     A -->|"SPI"| B["ESP32-S3<br/>medição IEC 61000-4-30 classe S"]
-    B -.->|"UART da barra de 40 pinos · linhas pq_*"| P["🖥️ App PRISMA<br/>(Raspberry Pi 5 com tela de 7&quot;, ou PC)"]
+    B -.->|"UART · linhas pq_*"| H["📟 CrowPanel 7&quot; P4<br/>(interface; C6: Wi-Fi e MQTT)"]
+    B -.->|"USB-C · linhas pq_*"| P["🖥️ App PRISMA no PC"]
     B -.->|"Wi-Fi · TCP 3333"| P
 ```
 
@@ -172,28 +170,23 @@ flowchart LR
 
 ## 🔌 Hardware
 
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/conceito_hat_7_frente.png" alt="Estudo da caixa da rev C: tela de 7 polegadas na frente, bornes na lateral esquerda e conectores M8 em cima"><br><sub>Por fora: 196 × 127 × 62 mm</sub></td>
-    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/conceito_hat_7_explodido.png" alt="Estudo da caixa da rev C em vista explodida: tela, Raspberry Pi 5 com o UPS, placa de medição encaixada no Pi, bornes e chapa isolante"><br><sub>Explodido: tela → Pi 5 e UPS → placa de medição</sub></td>
-  </tr>
-</table>
-
-<sub>Estudo de encaixe da rev C (2026-12-10), com volumes aproximados; a caixa ainda não foi desenhada para impressão. Detalhes em [conceito_hat_7.md](hardware/PRISMA%20ANALYZER/caixa/conceito_hat_7.md).</sub>
+<p align="center">
+  <img src="hardware/analyzer/placa_principal/3d.png" alt="Placa principal rev F em 3D: ilha isolada da rede no canto de baixo à esquerda, ESP32-S3 em cima, alimentação à direita e quatro conectores M8 embaixo" width="80%"><br>
+  <sub>Placa principal rev F (176,9 × 104 mm), vista pela face dos componentes. Fica atrás da tela, com o mesmo contorno dela.</sub>
+</p>
 
 | PRISMA ANALYZER | |
 | --- | --- |
-| **Medição** | [Placa 02](hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) rev C: 2× ADS131M08 (24 bits, 16 kSPS), lado de tensão isolado, V1 V2 V3 VPE e I1 I2 I3 IN (TC ou Rogowski); encaixa no Raspberry Pi 5 como HAT |
-| **Processamento** | ESP32-S3 soldado na placa 02: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
-| **Tela e app** | Raspberry Pi 5 com a Touch Display 2 de 7", app no modo quiosque ([quiosque](docs/quiosque.md)) |
-| **Alimentação** | UPS comprado, com 18650, ainda por escolher. A placa 01 de alimentação foi [arquivada](arquivo/analyzer_placa_01/README.md) |
-| **Saída** | Linhas JSON `pq_*` pela UART do Pi, pela USB na bancada ou pelo Wi-Fi ([protocolo](docs/analyzer/protocolo.md)) |
-| **Áudio** | Fora da caixa por enquanto: a placa 04 (alto-falante MAX98357A e microfone ICS-43434 no I2S do Raspberry Pi 5) está projetada, mas saiu da frente para a caixa ficar mais baixa |
+| **Medição** | [Placa principal](hardware/analyzer/placa_principal/LEIAME.md) rev F: 2× ADS131M08 (24 bits, 16 kSPS), lado de tensão numa ilha isolada (CAT III 300 V), V1 V2 V3 VPE e I1 I2 I3 IN por pinças com M8 (TC ou Rogowski, identificadas) |
+| **Processamento** | ESP32-S3 soldado na placa: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
+| **Tela** | Elecrow CrowPanel Advance 7" ESP32-P4 V2.0, 1024 × 600, touch ([firmware da HMI](firmware/hmi_esp32p4/README.md)); o ESP32-C6 dela cuida do Wi-Fi, do MQTT e das atualizações |
+| **Alimentação** | Na placa: USB-C, carregador BQ25895 e pack 1S2P 18650 (≈ 2 h), boost de 5 V para a tela, relógio DS3231 ([REV_F](hardware/analyzer/placa_principal/REV_F.md)) |
+| **Saída** | Linhas JSON `pq_*` pela UART da tela, pela USB-C no PC ou pela rede ([protocolo](docs/analyzer/protocolo.md)) |
 
 > [!WARNING]
 > Nunca ligue tensão de rede direto ao ADC ou aos pinos do microcontrolador. Medições reais exigem transdutores **isolados** e condicionamento. Sem calibração rastreável, os valores exibidos são estimativas.
 
-Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md) · [protocolo do ANALYZER](docs/analyzer/protocolo.md) · [firmware do ANALYZER](firmware/analyzer_esp32s3/README.md) · [esquemas e PCBs](hardware/) · [modo quiosque](docs/quiosque.md) · [DEMOEM (arquivada)](arquivo/demoem/README.md)
+Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md) · [protocolo do ANALYZER](docs/analyzer/protocolo.md) · [firmware do ANALYZER](firmware/analyzer_esp32s3/README.md) · [esquemas e PCBs](hardware/analyzer/ferramentas/README.md)
 
 ## 🗺️ Estado do projeto
 
@@ -203,11 +196,11 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Análise local: frequência, janelas, harmônicas, potência, calibração | ✅ Pronto em software |
 | Histórico CSV / SQLite e relatórios | ✅ Pronto |
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
-| Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO, inclusive a rev C (UART com o Pi); cadeia testada no PC; não gravado num ESP |
-| Placa 02 (medição) rev C, encaixada no Pi 5 | 🧪 Esquema e PCB gerados (ERC e DRC limpos); falta a revisão manual. Rev A e B no histórico do Git; placa 01 [arquivada](arquivo/analyzer_placa_01/README.md) |
-| Placas 03 (adaptador dos M8) e 04 (áudio) | 🧪 Esquema e PCB gerados (DRC limpo); falta conferir peças e datasheets |
+| Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP; falta a parte da rev F (bateria, relógio, tela) |
+| Placa principal rev F, atrás da CrowPanel | 🧪 Esquema e PCB gerados (ERC e DRC limpos), ilha isolada sem ranhura; falta a revisão manual |
+| Firmware da HMI (CrowPanel P4) e da rede (C6) | 🧪 Interface no P4 em andamento; firmware do C6 por fazer |
 | Calibração rastreável e homologação física | ⏳ Pendente |
-| DEMOEM / ColdFire e gateway antigo | 📦 [Arquivados](arquivo/demoem/README.md) |
+| DEMOEM / ColdFire e gateway antigo | 📦 Saíram para um repositório próprio |
 
 Detalhes por fase no [roadmap](docs/roadmap.md) e no [histórico de versões](CHANGELOG.md).
 
@@ -240,7 +233,7 @@ Na demonstração, as correntes são de 5 A RMS com FP 0,9. Na serial, as potên
 
 Abra um projeto JSON na aba **Build / depuração**. Exemplos:
 
-Os exemplos da DEMOEM (simulador C no computador e CodeWarrior) estão no [arquivo](arquivo/demoem/examples/projects). A gravação exige comando configurado e confirmação explícita. O firmware do ANALYZER compila e grava pelo PlatformIO ([firmware](firmware/analyzer_esp32s3/README.md)).
+Os exemplos de projeto estão em `examples/` (os da DEMOEM foram com ela para o repositório próprio). A gravação exige comando configurado e confirmação explícita. O firmware do ANALYZER compila e grava pelo PlatformIO ([firmware](firmware/analyzer_esp32s3/README.md)).
 
 </details>
 
@@ -262,11 +255,11 @@ A interface roda na thread principal do Qt e a leitura serial em uma `QThread` p
 ```text
 src/prisma/        app: ui/ (janela, instrumentos, editor) e core/ (protocolo, cálculos, serial)
 firmware/analyzer_esp32s3/   firmware do PRISMA ANALYZER (PlatformIO): aquisição, núcleo classe S, protocolo
-hardware/          esquemas e PCBs do PRISMA ANALYZER
-arquivo/demoem/    placa DEMOEM / ColdFire e gateway antigo (arquivados)
+firmware/hmi_esp32p4/        interface na tela CrowPanel P4 (ESP-IDF, LVGL)
+hardware/analyzer/ placa principal (placa_principal/), scripts KiCad (ferramentas/) e pinças (sensores/)
 examples/          telemetria, calibração, perfis e projetos de toolchain
 docs/              guias, protocolo, roadmap e imagens
-scripts/           ponte TCP, atalho, modelo de voz e diagnóstico no Windows
+scripts/           bancada do ANALYZER, ponte TCP, atalho e modelo de voz
 tests/             protocolo, cálculos, núcleo e firmware compilados no PC, interface Qt
 ```
 
@@ -298,7 +291,6 @@ Os testes cobrem protocolo, serial fragmentada, cálculos trifásicos, frequênc
 | 📨 | [Protocolo serial genérico](docs/protocolo.md) | JSON por linha e quadros da DEMOEM |
 | 📐 | [Instrumentação](docs/instrumentacao.md) | Frequência, harmônicas, potências, calibração |
 | 🧩 | [Perfis e plugins](docs/plugins.md) | Adaptadores JSON/CSV e API de protocolos |
-| 📦 | [DEMOEM (arquivada)](arquivo/demoem/README.md) | Placa ColdFire, bootloader, gateway antigo e bancada |
 | 🗺️ | [Roadmap](docs/roadmap.md) | Fases e pendências físicas |
 
 ## 🔒 Licença

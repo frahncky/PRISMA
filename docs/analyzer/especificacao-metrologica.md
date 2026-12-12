@@ -30,7 +30,7 @@ próxima implementação. Isso não homologa o hardware ou os algoritmos atuais.
 | Harmônicas | IEC 61000-4-7, classe II, até a 50ª ordem (a classe S pede no mínimo a 40ª [conferir]) |
 | Flicker | IEC 61000-4-15, classe F3 [conferir] |
 | Energia e potência | IEC 61557-12, objetivo PMD classe 0,5 (sem os sensores) |
-| Segurança | IEC 61010-1 e IEC 61010-2-030, **CAT III 300 V** ao terra (isolação reforçada). Decidido em 2026-12-06: a barreira da rev B (7,25 mm) não alcança CAT III 600 V; ver 02_medição/LEIAME.md |
+| Segurança | IEC 61010-1 e IEC 61010-2-030, **CAT III 300 V** ao terra (isolação reforçada). Decidido em 2026-12-06: a barreira da rev B (7,25 mm) não alcança CAT III 600 V; ver o [LEIAME da placa principal](../../hardware/analyzer/placa_principal/LEIAME.md) |
 | Sistemas | monofásico, bifásico, trifásico 3 ou 4 fios; Udin de 127 a 480 V, com no máximo 300 V ao terra (480Y/277 V com neutro aterrado sim; 480 V em triângulo sem neutro não) |
 
 **Princípio de projeto:** o instrumento (placa de medição + firmware, **sem os sensores de corrente**) deve ficar com **pelo menos 2× de margem** sobre o limite da classe S em toda a faixa de temperatura de operação. A margem cobre envelhecimento, a incerteza do calibrador e as tolerâncias de produção.
@@ -152,9 +152,9 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 
 ## 9. O que muda na rev B (resumo)
 
-**Placa 02 · medição**
+**Placa principal · medição**
 
-Esquema proposto em [LEIAME da placa 02](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) (ERC limpo; sem PCB nem protótipo). "Esquema" abaixo quer dizer projetado, ainda não fabricado.
+Esquema proposto em [LEIAME da placa principal](../../hardware/analyzer/placa_principal/LEIAME.md) (rev F: ERC e DRC limpos; sem protótipo). "Esquema" abaixo quer dizer projetado, ainda não fabricado.
 
 - [ ] Divisor de tensão. **Esquema:** 4 × 499 kΩ Vishay MMB 0207 HV (±1 %, ±50 ppm/°C, < 2 ppm/V, Umax 1000 V; escolhido em 2026-12-06) + 2,10 kΩ 10 ppm/°C, com correção térmica pelo NTC calibrada em cada aparelho. Sem a correção, a razão deriva até 60 ppm/°C (0,12 % em 20 °C); o coeficiente de tensão dá ≤ 0,006 % entre 10 % e 120 % de Udin. Falta medir na bancada o que sobra depois da correção.
 - [ ] Atenuadores e resistores de carga com TCR especificado. **Esquema:** sem atenuador nem carga na placa; a carga do TC fica no plugue e é calibrada com ele.
