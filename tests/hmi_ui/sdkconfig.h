@@ -1,0 +1,1 @@
+#define CONFIG_PRISMA_HMI_DEMO 1

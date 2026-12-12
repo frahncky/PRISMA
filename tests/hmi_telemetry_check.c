@@ -1,0 +1,79 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include "telemetry.h"
+
+static void send_window(hmi_stream_t *stream, hmi_state_t *state, unsigned seq, const char *v) {
+    char line[512];
+    int n = snprintf(line, sizeof line,
+        "{\"type\":\"pq_window\",\"seq\":%u,\"flags\":0,\"hz\":60,"
+        "\"v\":%s,\"i\":[1,2,3,4],\"p\":[-10,20,30]}\r\n", seq, v);
+    assert(n > 5 && n < (int)sizeof line);
+    assert(hmi_feed(stream,state,line,5)==0);
+    hmi_feed(stream,state,line+5,(size_t)n-5);
+}
+
+int main(void) {
+    hmi_state_t state = {0};
+    hmi_stream_t stream = {0};
+    send_window(&stream,&state,0,"[127,128,129,0.7]");
+    assert(state.windows==1 && state.voltage[2]==129 && state.current[3]==4);
+    assert(state.power[0]==-10 && !state.calibrated);
+    send_window(&stream,&state,2,"[220,221,222]");
+    assert(state.windows==2 && state.missing==1 && state.voltage[0]==220);
+    send_window(&stream,&state,2,"[900,900,900]");
+    assert(state.windows==2 && state.voltage[0]==220); // duplicata nao atualiza valores
+    send_window(&stream,&state,3,"[1,null,3]");
+    assert(state.invalid==1 && state.windows==2 && state.voltage[0]==220);
+    send_window(&stream,&state,3,"[1,2]");
+    assert(state.invalid==2 && state.windows==2);
+    const char info[]="{\"type\":\"pq_info\",\"protocol\":1,\"calibrated\":1}\n";
+    hmi_feed(&stream,&state,info,sizeof info-1);
+    assert(state.calibrated);
+    const char bad[]="{\"type\":\"pq_info\",\"protocol\":2,\"calibrated\":0}\n";
+    hmi_feed(&stream,&state,bad,sizeof bad-1);
+    assert(state.calibrated && state.invalid==3);
+    char longline[HMI_LINE_MAX+2];
+    memset(longline,'X',sizeof longline);
+    hmi_feed(&stream,&state,longline,sizeof longline);
+    hmi_feed(&stream,&state,"\n",1);
+    assert(state.oversized==1);
+    send_window(&stream,&state,3,"[127,127,127]");
+    assert(state.windows==3 && state.missing==1);
+    const char nul[]={ '{','}',0,'x','\n' };
+    hmi_feed(&stream,&state,nul,sizeof nul);
+    assert(state.invalid==4);
+    const char trailing[]="{} lixo\n";
+    hmi_feed(&stream,&state,trailing,sizeof trailing-1);
+    assert(state.invalid==5);
+    state.seq=UINT32_MAX; state.have_seq=true;
+    send_window(&stream,&state,0,"[127,127,127]");
+    assert(state.missing==1 && state.restarted==0); // wrap correto
+    send_window(&stream,&state,100,"[127,127,127]");
+    send_window(&stream,&state,1,"[127,127,127]");
+    assert(state.restarted==1 && !state.calibrated);
+    // Eight channels on the wire: omit VPE (index 3), preserve IN (index 7).
+    const char wave[]="{\"type\":\"pq_wave\",\"n\":2,\"seq\":10,\"fs\":16000,"
+        "\"scale\":[0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"
+        "\"data\":\"ZAA4/ywB5wOQAQz+WAJE/WUAN/8tAeYDkQEL/lkCQ/0=\"}\n";
+    for (size_t i=0;i<sizeof wave-1;++i) hmi_feed(&stream,&state,wave+i,1);
+    assert(state.have_wave && state.wave_n==2 && state.wave_seq==10);
+    assert(fabsf(state.wave[0][0]-1)<1e-5f && fabsf(state.wave[1][0]+2)<1e-5f);
+    assert(fabsf(state.wave[3][0]-4)<1e-5f && fabsf(state.wave[6][0]+7)<1e-5f);
+    assert(fabsf(state.wave[6][1]+7.01f)<1e-5f);
+    hmi_state_t saved=state;
+    const char badwave[]="{\"type\":\"pq_wave\",\"n\":2,\"seq\":11,\"fs\":16000,"
+        "\"scale\":[1,1,1,1,1,1,1,1],\"data\":\"????\"}";
+    assert(hmi_decode(&state,badwave,sizeof badwave-1)==-1);
+    assert(memcmp(&saved,&state,sizeof state)==0); // malformed wave is atomic
+    const char event[]="{\"type\":\"pq_event\",\"kind\":\"dip\",\"channel\":2,"
+        "\"duration_ms\":20,\"extreme_pct\":60}\n";
+    for (unsigned i=0;i<HMI_EVENTS+3;++i) hmi_feed(&stream,&state,event,sizeof event-1);
+    assert(state.event_count==HMI_EVENTS+3 && state.events[2].channel==2);
+    const char ack[]="{\"type\":\"pq_ack\",\"cmd\":\"wave\",\"ok\":0,\"error\":\"busy\"}\n";
+    hmi_feed(&stream,&state,ack,sizeof ack-1);
+    assert(state.ack_count==1 && !state.ack_ok && strcmp(state.ack_error,"busy")==0);
+    puts("HMI telemetry: framing, channels, sequence, wave mapping/atomicity, event ring, ACK: OK");
+    return 0;
+}

@@ -1,0 +1,15 @@
+menu "PRISMA HMI"
+config PRISMA_HMI_DEMO
+    bool "Demonstracao com dados sinteticos, sem UART"
+    default y
+config PRISMA_HMI_UART_RX
+    int "GPIO RX: recebe TX do S3"
+    range -1 54
+    default -1
+    depends on !PRISMA_HMI_DEMO
+config PRISMA_HMI_UART_TX
+    int "GPIO TX: envia comandos de consulta ao S3"
+    range -1 54
+    default -1
+    depends on !PRISMA_HMI_DEMO
+endmenu

@@ -5,7 +5,7 @@
 ### Plataforma de Registro, Instrumentação, Sinais, Medição e Análise
 
 Analisador de energia trifásico em português: tensões, correntes, potências, FP, energia, demanda,<br>
-formas de onda, fasores e harmônicas. O aparelho é o **PRISMA ANALYZER**: ESP32-S3 com 2× ADS131M04,<br>
+formas de onda, fasores e harmônicas. O alvo atual do **PRISMA ANALYZER** usa dois ESP32-S3 e 2× ADS131M08,<br>
 medição pelo método da IEC 61000-4-30 classe S.
 
 [![Testes PRISMA](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml/badge.svg)](https://github.com/frahncky/PRISMA/actions/workflows/ci.yml)
@@ -13,7 +13,7 @@ medição pelo método da IEC 61000-4-30 classe S.
 [![PySide6](https://img.shields.io/badge/UI-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
 ![Versão](https://img.shields.io/badge/vers%C3%A3o-0.2.0-6f42c1)
 ![Plataforma](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)
-![Hardware](https://img.shields.io/badge/ESP32--S3-2%C3%97%20ADS131M04-e35d6a)
+![Hardware](https://img.shields.io/badge/2%C3%97%20ESP32--S3-2%C3%97%20ADS131M08-e35d6a)
 
 **[Linha de produtos](#-linha-de-produtos-prisma)** ·
 **[Começar](#-começar-em-1-minuto)** ·
@@ -43,7 +43,13 @@ O PRISMA é planejado como uma família de instrumentos com tela touch e identid
   <img src="docs/images/linha-produtos.svg" alt="Família PRISMA de instrumentos de medição elétrica com touchscreen" width="100%">
 </p>
 
-Catálogo em [linha de produtos](docs/linha-produtos.md). O ANALYZER deste repositório é o descrito em [Hardware](#-hardware): ESP32-S3 com 2× ADS131M04. A proposta anterior, com STM32H753 e ADE9430 ([cad/prisma-analyzer](cad/prisma-analyzer/README.md)), foi substituída e fica só como registro.
+Catálogo em [linha de produtos](docs/linha-produtos.md). A
+[arquitetura atual para pequena produção](docs/analyzer/decisao-baixo-custo.md)
+usa S3 metrológico, S3 de interface e dois ADS131M08, com tela de 7" em
+800 × 480. O [alvo HMI S3](firmware/hmi_esp32s3/README.md) está em desenvolvimento.
+As revisões com Pi/CM5 e a proposta STM32H753/ADE9430
+([cad/prisma-analyzer](cad/prisma-analyzer/README.md)) ficam como histórico.
+Parte das descrições de hardware abaixo ainda corresponde às revisões anteriores.
 
 ## ⚡ Começar em 1 minuto
 
@@ -156,9 +162,9 @@ O app reconecta sozinho se o Wi-Fi cair. Pela rede só passam os comandos de ide
 
 ```mermaid
 flowchart LR
-    S["Divisores de tensão<br/>e sensores de corrente"] --> A["2× ADS131M04<br/>24 bits · 16 kSPS<br/>(tensão isolada)"]
+    S["Divisores de tensão<br/>e sensores de corrente"] --> A["2× ADS131M08<br/>24 bits · 16 kSPS<br/>(tensão isolada)"]
     A -->|"SPI"| B["ESP32-S3<br/>medição IEC 61000-4-30 classe S"]
-    B -.->|"USB CDC · linhas pq_*"| P["🖥️ App PRISMA<br/>(PC ou Raspberry)"]
+    B -.->|"UART da barra de 40 pinos · linhas pq_*"| P["🖥️ App PRISMA<br/>(Raspberry Pi 5 com tela de 7&quot;, ou PC)"]
     B -.->|"Wi-Fi · TCP 3333"| P
 ```
 
@@ -168,19 +174,20 @@ flowchart LR
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/vitrine_frente.png" alt="PRISMA ANALYZER montado: caixa impressa com tela de 10,1 polegadas, bornes em cima e conectores M8 na lateral"><br><sub>Por fora</sub></td>
-    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/vitrine_tras_aberta.png" alt="PRISMA ANALYZER aberto por trás: placas 01 e 02 rev B, pack de bateria e bornes"><br><sub>Por trás, sem a tampa: placas 01 e 02 rev B</sub></td>
+    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/conceito_hat_7_frente.png" alt="Estudo da caixa da rev C: tela de 7 polegadas na frente, bornes na lateral esquerda e conectores M8 em cima"><br><sub>Por fora: 196 × 127 × 62 mm</sub></td>
+    <td align="center" width="50%"><img src="hardware/PRISMA%20ANALYZER/caixa/img/conceito_hat_7_explodido.png" alt="Estudo da caixa da rev C em vista explodida: tela, Raspberry Pi 5 com o UPS, placa de medição encaixada no Pi, bornes e chapa isolante"><br><sub>Explodido: tela → Pi 5 e UPS → placa de medição</sub></td>
   </tr>
 </table>
 
-<sub>Placas rev B em 3D na caixa impressa; tela, Raspberry Pi, bornes, M8 e bateria são volumes aproximados. Mais vistas em [como vai ficar](hardware/PRISMA%20ANALYZER/caixa/LEIAME.md#como-vai-ficar).</sub>
+<sub>Estudo de encaixe da rev C (2026-12-10), com volumes aproximados; a caixa ainda não foi desenhada para impressão. Detalhes em [conceito_hat_7.md](hardware/PRISMA%20ANALYZER/caixa/conceito_hat_7.md).</sub>
 
 | PRISMA ANALYZER | |
 | --- | --- |
-| **Medição** | Placa 02: 2× ADS131M04 (24 bits, 16 kSPS), lado de tensão isolado, V1 V2 V3 VPE e I1 I2 I3 IN |
-| **Processamento** | ESP32-S3: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
-| **Alimentação** | Placa 01: BQ25798, bateria 1S, USB-C e 12 V |
-| **Saída** | Linhas JSON `pq_*` pela USB ou pelo Wi-Fi ([protocolo](docs/analyzer/protocolo.md)) |
+| **Medição** | [Placa 02](hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md) rev C: 2× ADS131M08 (24 bits, 16 kSPS), lado de tensão isolado, V1 V2 V3 VPE e I1 I2 I3 IN (TC ou Rogowski); encaixa no Raspberry Pi 5 como HAT |
+| **Processamento** | ESP32-S3 soldado na placa 02: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
+| **Tela e app** | Raspberry Pi 5 com a Touch Display 2 de 7", app no modo quiosque ([quiosque](docs/quiosque.md)) |
+| **Alimentação** | UPS comprado, com 18650, ainda por escolher. A placa 01 de alimentação foi [arquivada](arquivo/analyzer_placa_01/README.md) |
+| **Saída** | Linhas JSON `pq_*` pela UART do Pi, pela USB na bancada ou pelo Wi-Fi ([protocolo](docs/analyzer/protocolo.md)) |
 | **Áudio** | Fora da caixa por enquanto: a placa 04 (alto-falante MAX98357A e microfone ICS-43434 no I2S do Raspberry Pi 5) está projetada, mas saiu da frente para a caixa ficar mais baixa |
 
 > [!WARNING]
@@ -196,8 +203,8 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Análise local: frequência, janelas, harmônicas, potência, calibração | ✅ Pronto em software |
 | Histórico CSV / SQLite e relatórios | ✅ Pronto |
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
-| Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP |
-| Placas 01 (alimentação) e 02 (medição) rev A | 🧪 Esquemas e PCBs; rev B (TC e Rogowski, CAT III 300 V) com esquema e PCB gerados, falta a revisão manual |
+| Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO, inclusive a rev C (UART com o Pi); cadeia testada no PC; não gravado num ESP |
+| Placa 02 (medição) rev C, encaixada no Pi 5 | 🧪 Esquema e PCB gerados (ERC e DRC limpos); falta a revisão manual. Rev A e B no histórico do Git; placa 01 [arquivada](arquivo/analyzer_placa_01/README.md) |
 | Placas 03 (adaptador dos M8) e 04 (áudio) | 🧪 Esquema e PCB gerados (DRC limpo); falta conferir peças e datasheets |
 | Calibração rastreável e homologação física | ⏳ Pendente |
 | DEMOEM / ColdFire e gateway antigo | 📦 [Arquivados](arquivo/demoem/README.md) |

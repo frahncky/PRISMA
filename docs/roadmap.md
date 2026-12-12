@@ -1,5 +1,24 @@
 # Roadmap — PRISMA
 
+## Próxima implementação — pequena produção, 800 × 480 (2026-12-11)
+
+A [decisão de arquitetura](analyzer/decisao-baixo-custo.md) define dois S3,
+dois ADS131M08 e HMI de 7 polegadas em 800 × 480. A separação passa a ser
+S3 metrológico sem rádio ativo e S3 de interface/rede/histórico. O estudo CM5
+e o protótipo P4 continuam preservados; os itens históricos abaixo não significam
+que o novo alvo já foi implementado.
+
+- [x] Compartilhar LVGL/telemetria com o alvo HMI S3 e testar no computador
+      o encaixe das abas Medidas/Ondas/Harmônicas em 800 × 480.
+- [ ] Validar na placa o alvo [HMI S3](../firmware/hmi_esp32s3/README.md):
+      legibilidade, latência, estabilidade RGB, SD e Wi-Fi simultâneos.
+- [ ] Medir aquisição/DSP completos no S3 e cumprir os orçamentos da decisão.
+- [ ] Integrar UART com CRC, versão 3V+4I, comandos, eventos e recuperação após reinício da HMI.
+- [ ] Revisar a autoverificação sem LT5400, com novo orçamento de incerteza e faixas no firmware.
+- [ ] Cotar conectores, alimentação e conjunto HMI com entrega para pequena série.
+- [ ] Rever a especificação contra IEC 61000-4-30:2025 e seu corrigendum, sem declarar conformidade antes dos ensaios.
+- [ ] Após as provas, redesenhar placa/caixa, validar alimentação e executar ensaios físicos.
+
 ## Critério de conclusão
 
 `[x]` significa entrega implementada e testada no ambiente indicado. As fases 1 a 5 foram feitas com a placa de bancada DEMOEM, hoje [arquivada](../arquivo/demoem/README.md); seus itens físicos pendentes não serão mais feitos. O aparelho do projeto é o PRISMA ANALYZER (fase 6).
@@ -88,11 +107,12 @@
 - [x] Firmware ESP32-S3: 2× ADS131M04 em 24 bits a 16 kSPS, CRC, marcas de falha e saturação, aquisição e processamento em núcleos separados; compila no PlatformIO
 - [x] Protocolo `pq_*` e app: o app exibe o que o aparelho mede, com marcas, perdas e eventos
 - [x] Calibração guardada no aparelho (flash com CRC, só pela USB) e assistente no app; relógio UTC pelo NTP ou pelo PC
-- [ ] RTC com bateria
-- [x] Carregador e bateria (firmware 0.16, `ANALYZER_CHARGER=1`): BQ25798 com ICHG, IINDPM por entrada e watchdog do chip; bateria na linha de estado; no app, indicador no painel, avisos e desligamento controlado do Raspberry no quiosque (`--desligar-bateria`). Testado no PC com o chip simulado; falta a bancada da placa 01
+- [ ] RTC com bateria: na rev C é o do Raspberry Pi 5 (bateria no conector da placa do Pi), e o app acerta a hora do ESP pela UART. O DS3231 da placa 01 (firmware 0.11) foi arquivado com ela. Falta a bateria e o teste no Pi
+- [x] Carregador e bateria (firmware 0.16, `ANALYZER_CHARGER=1`): BQ25798 com ICHG, IINDPM por entrada e watchdog do chip; bateria na linha de estado; no app, indicador no painel, avisos e desligamento controlado do Raspberry no quiosque (`--desligar-bateria`). Testado no PC com o chip simulado. A placa 01 foi arquivada em 2026-12-11: na rev C a bateria é de um UPS comprado, ainda por escolher
 - [x] Autodiagnóstico: calibração (validade, ganho), relógio, aquisição e ligação (fase ausente, sequência, TC invertido ou em outra fase, neutro, PE–N)
 - [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
 - [ ] Rev B da placa 02. Esquema proposto ([LEIAME da placa 02](../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md)): ADS131M08 com referência e temperatura contínuas, isolação reforçada, sensores TC e Rogowski identificados por EEPROM. PCB gerada (DRC limpo) e firmware pronto (0.10–0.13). Revisão das PCBs feita em 2026-12-09 ([REVISAO_PCB.md](../hardware/PRISMA%20ANALYZER/REVISAO_PCB.md)): a placa 02 foi corrigida e gerada de novo no mesmo dia (3 mm entre fase e neutro, barreira de 7,2 mm); a placa 01 também, com o cobre de potência desenhado antes do Freerouting (`cobre_fixo_01.py`). Falta o protótipo e a bancada
+- [ ] Rev C (2026-12-10): uma placa própria só, a de medição, com o ESP32-S3-WROOM-1 soldado, encaixada no Raspberry Pi 5 como HAT; tela Touch Display 2 de 7"; UPS comprado no lugar da placa 01, que foi [arquivada](../arquivo/analyzer_placa_01/README.md). Esquema e PCB gerados (ERC e DRC limpos, [LEIAME da placa 02](../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md)) e estudo de encaixe da caixa ([conceito_hat_7](../hardware/PRISMA%20ANALYZER/caixa/conceito_hat_7.md)). Firmware 0.17 com o ambiente `analyzer_revc`: UART com o Pi a 921600 baud, falha do isoPower no IO21 e gravação pelo Pi (`scripts/gravar_analyzer_pi.sh`). Falta: barra fêmea e UPS, revisão manual da PCB, EEPROM do HAT+, a caixa nova e a bancada
 - [x] Publicação MQTT/TLS (firmware 0.14): só publica, tópicos por série, QoS e retenção por mensagem, presença por LWT; roteamento testado no PC, cliente compila. Falta testar com broker real
 - [ ] Áudio ([placa 04](../hardware/PRISMA%20ANALYZER/04_audio/LEIAME.md)): alto-falante (MAX98357A) e microfone (ICS-43434) no I2S do Raspberry Pi 5. Esquema e PCB gerados (DRC limpo). Em 2026-12-08 a placa e o alto-falante saíram da frente da caixa, que ficou lisa e depois baixou de 210 para 173 mm, com a tela centralizada. Falta decidir onde o áudio volta a ficar, conferir o overlay no Pi 5, escolher o alto-falante e testar a gravação. A voz volta ao painel depois disso
 - [ ] Rotas de calibração comparadas ([calibracao.md](analyzer/calibracao.md)); falta escolher o padrão

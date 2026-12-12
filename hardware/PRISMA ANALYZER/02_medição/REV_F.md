@@ -1,0 +1,172 @@
+# Revisão F — placa principal com a HMI CrowPanel P4
+
+**Estado (2026-12-12):** o esquema sai de `ferramentas/esquema_02.py` (blocos 9–11
+novos). A PCB ainda não foi refeita: `placa_02.py` continua com o contorno do Pi
+e não serve para a rev F. Os arquivos instalados nesta pasta continuam na rev C/D.
+
+**Decisões do usuário (2026-12-12):** autonomia de cerca de 2 h com pack
+**1S2P**; a placa fica **atrás da CrowPanel**, presa em espaçadores nos furos M3
+dela, com o mesmo contorno (180 × 105 mm).
+
+A HMI do produto passou a ser a **Elecrow CrowPanel Advance 7" ESP32-P4,
+V2.0** ([decisão](../../../docs/analyzer/decisao-baixo-custo.md)). O Pi, o
+CM5, o HAT de UPS e a Touch Display 2 saem do aparelho. A placa 02 continua
+sendo a **única placa própria**. Ela passa a reunir a medição, o ESP32-S3, a
+bateria e a alimentação da tela.
+
+```text
+bornes L1 L2 L3 PE N ──┐
+M8 IA IB IC IN ────────┤
+                       ▼
+             ┌─────────────────────── placa 02 rev F ───────────────────────┐
+             │ 2×ADS131M08 + barreira (blocos 1–8, sem mudança)             │
+             │ ESP32-S3-WROOM-1 ── USB-C (gravação, PC, carga)              │
+             │ BQ25895 ── pack 1S2P 18650 (NTC)                             │
+             │   SYS ─┬─ boost 5 V ── chave ── J_HMI_PWR ──► CrowPanel 5 V │
+             │        └─ 3,3 V ── ESP, ADCs, isoPower, identificação, RTC   │
+             │ DS3231SN + CR1220                                            │
+             │ J_HMI_UART (3,3 V) ◄────────────────────────► CrowPanel UART │
+             └──────────────────────────────────────────────────────────────┘
+```
+
+## O que sai
+
+| Bloco da rev C/D | Motivo |
+|---|---|
+| J10, barra de 40 pinos do Pi | Não há mais Pi |
+| U12, EEPROM do HAT+ (e TP1) | Só fazia sentido no Pi |
+| R71, R73: EN e IO0 comandados pelo Pi | A gravação passa a ser pela USB nativa do S3 |
+| J11, cabo da Touch Display 2 | A tela é outra |
+| Áudio (MAX98357A, ICS-43434, J12) | A CrowPanel V2.0 já tem microfones (ES7210), codec (ES8311) e saída de alto-falante. A voz, quando voltar, fica na HMI |
+
+As placas 03 (adaptador M8) e 04 (áudio) deixam de ser usadas. Os M8 já estão
+na placa desde a rev D.
+
+## O que fica
+
+- Blocos 1–8: as entradas de tensão, os dois ADS131M08, a barreira reforçada,
+  as entradas de corrente M8, a identificação 1-Wire e o autoteste. Nada muda
+  na metrologia nem na isolação.
+- ESP32-S3-WROOM-1-N8R8 com os mesmos GPIOs dos SPI e do I2C (o firmware não
+  muda nessa parte). Os botões EN e BOOT continuam na placa.
+
+## O que entra
+
+### Ligação com a CrowPanel (conferido no esquema V2.0 da Elecrow)
+
+Esquema: `Eagle_SCH&PCB/2.0/ESP32-P4 Display 7.0 inch V2.0.pdf` no
+[repositório da Elecrow](https://github.com/Elecrow-RD/CrowPanel-Advanced-7inch-ESP32-P4-HMI-AI-Display-1024x600-IPS-Touch-Screen).
+
+| Conector da CrowPanel | Sinais (ordem do desenho) | Uso no PRISMA |
+|---|---|---|
+| **UART_5V_IN**, J10, XH2.54-4P | GND, +5V_IN, UART_IN_RXD3, UART_IN_TXD3 | **Só GND e +5 V**: alimentação da tela. A UART desse conector é de 5 V (pull-up de 4,7 kΩ no +5V_IN, BSS138 até o P4); não ligar ao S3 |
+| **UART0_OUT**, J2, HY2.0-4P | GND, VDD_3V3, TXD1, RXD1 | **Dados**: UART de 3,3 V até o S3. O VDD_3V3 da tela fica sem ligação na nossa placa |
+| BAT, J3, PH2.0-2P | VBAT | **Sem uso**. O TP4059 dela carrega a cerca de 500 mA e liga a bateria direto no barramento de 5 V por MOSFET, sem boost |
+
+- O +5V_IN entra na CrowPanel por um Schottky DSS34 (cerca de 0,4 V de queda) e
+  passa pela chave liga/desliga SW1 da própria tela. A chave da CrowPanel fica
+  sempre ligada; quem liga e desliga a tela é a nossa chave de carga.
+- **[conferir]** Qual pino é o 1 em cada conector: a marca do desenho é
+  ambígua. Medir na placa comprada antes de fazer o cabo.
+- **[conferir]** Os GPIOs do P4 ligados a TXD1/RXD1 (a wiki fala em IO47/IO48).
+
+### UART com a HMI
+
+UART0 do S3 (GPIO43/44), com 100 Ω em série nas duas linhas, até um conector
+HY2.0-4P (o mesmo da CrowPanel, para usar cabo pronto). Em caso de falha, a
+HMI atualiza o S3 pela própria UART, com OTA no aplicativo. A UART0 do S3
+também solta as mensagens do ROM na partida; o leitor da HMI já se
+resincroniza pela quebra de linha.
+
+### USB-C do aparelho
+
+- D+/D− na USB nativa do S3 (GPIO19/20): gravação, monitor e ligação com o PC.
+- VBUS entra no BQ25895. Os CC têm Rd de 5,1 kΩ ao GND, que funcionam mesmo
+  com a bateria morta. O S3 lê a tensão do CC ativo no ADC1 (IO9/IO10, com
+  10 kΩ em série) e ajusta o IINLIM do carregador pelo I2C: 0,25–0,61 V é USB
+  padrão, 0,70–1,16 V é 1,5 A e 1,31–2,04 V é 3 A. O TUSB320 ficou de fora:
+  dependia de I2C e de alimentação para apresentar o Rd.
+- As linhas D+/D− do BQ25895 ficam sem ligação, porque as da USB-C são do S3.
+  Sem a detecção BC1.2, o BQ25895 parte com 500 mA, um valor seguro.
+- ESD nas linhas da USB: USBLC6-2SC6. ILIM de 120 Ω: no máximo cerca de 3 A
+  de entrada, seja qual for o registro.
+
+### Bateria e alimentação
+
+- **BQ25895** (I2C 0x6A, mesmo barramento do DS2484/PCA9536): 1S, NVDC, carga
+  até 5 A. O SYS alimenta tudo, com ou sem USB.
+- **Pack 1S2P 18650** fora da placa, com proteção própria (BMS) e NTC até o
+  pino TS do BQ25895. Conector de pack JST XH ou parafuso, a definir com a
+  caixa.
+- **Boost para os 5 V da tela:** TPS61022 (chave de 8 A), saída de 5,1 V para
+  compensar o Schottky da CrowPanel. Meta: 2 A contínuos com a bateria em
+  3,0 V. **[conferir]** a corrente de saída real nessa condição, no datasheet e
+  em bancada.
+- **Chave da tela** depois do boost: P-MOSFET AO3401A no lado alto, comandado
+  por 2N7002, com partida suave pelo capacitor de Miller. O boost fica sem
+  desconexão de carga e, desligado, deixa passar o SYS menos um diodo; por isso
+  a chave é necessária. O HMI_EN (IO14) fica **alto por padrão**, por pull-up:
+  a tela liga mesmo sem firmware no S3 e pode regravá-lo. Desligar a tela não
+  para a medição.
+- **3,3 V:** buck-boost TPS63001 (3,3 V fixo) a partir do SYS, porque o SYS vai
+  de 3,0 a 4,4 V e um LDO não segura 3,3 V com a bateria baixa. O PS/SYNC fica
+  alto, em PWM fixo, para reduzir o ruído nos ADCs. Carga de cerca de 0,6 W
+  (S3, ADCs, isoPower e identificação).
+- O S3 lê pelo BQ25895 a tensão do pack, a corrente de carga e as falhas (INT
+  no IO13).
+- **Liga/desliga:** um botão no QON do BQ25895 (na placa e num conector para o
+  painel) tira o carregador do modo de transporte. O S3 lê o mesmo botão no
+  IO48, por um BAT54W, e num toque longo põe o BQ25895 em modo de transporte.
+
+### Relógio
+
+**DS3231SN** (TCXO, ±2 ppm, I2C 0x68) com pilha CR1220, como pedia a decisão
+anterior. O esquema usa o símbolo do DS3231M, que tem a mesma pinagem SOIC-16
+(pinos 5–12 ao GND, como pede o datasheet do DS3231). O SQW em 1 Hz vai ao
+IO47. A CrowPanel V2.0 tem um PCF8563, mas a hora metrológica fica no lado da
+medição.
+
+### GPIOs do ESP32-S3 na rev F
+
+| GPIO | Uso |
+|---|---|
+| 4, 5, 6, 15, 17 | SPI e DRDY do ADC de corrente (sem mudança) |
+| 12, 11, 7, 16, 18 | SPI e DRDY do ADC de tensão (sem mudança) |
+| 8 | ~SYNC dos dois ADCs |
+| 1, 2 | I2C (identificação, BQ25895, DS3231) |
+| 21 | EN/FLT do ISOW7741 |
+| 43, 44 | UART0 até a CrowPanel |
+| 19, 20 | USB nativa (USB-C) |
+| 9, 10 | CC1 e CC2 (ADC1) |
+| 13 | INT do BQ25895 |
+| 14 | HMI_EN (boost e chave da tela) |
+| 47 | 1 Hz do DS3231 |
+| 48 | Botão liga/desliga |
+| 0 | BOOT; 3, 45, 46 são strapping, sem uso |
+
+## Orçamento de energia (hipótese, medir na bancada)
+
+| Carga | Potência |
+|---|---|
+| CrowPanel (o fabricante cita 8 a 10 W) | 10 W de pico |
+| S3, ADCs, isoPower, identificação | cerca de 0,6 W |
+| Perdas do boost e do 3,3 V (cerca de 90 %) | cerca de 1,2 W |
+| **Total de pico** | **cerca de 12 W** |
+
+Pack 1S2P de 3 Ah: 21,6 Wh nominais, cerca de 1,6 h no pico e mais com o
+brilho reduzido. A corrente do pack no pico é de cerca de 4 A em 3,0 V. O
+BQ25895 aguenta (BATFET de até 9 A), mas o BMS e o conector do pack também
+precisam aguentar.
+
+## Pendências
+
+- [ ] Medir o consumo da CrowPanel comprada (brilho máximo e mínimo, Wi-Fi
+      ligado e desligado).
+- [ ] Ordem dos pinos dos dois conectores da CrowPanel (multímetro).
+- [ ] Furação M3 da CrowPanel: medir na placa ou tirar do STEP da Elecrow
+      (`3D file/`) para fazer o novo `placa_02.py`. Ver a altura das peças nas
+      costas da tela para escolher os espaçadores.
+- [ ] Refazer `placa_02.py` com o contorno de 180 × 105 mm. A barreira, a
+      folga de alta tensão e as regras da rev C continuam valendo.
+- [ ] Atualizar a especificação de autonomia, o firmware do S3 (BQ25895,
+      TUSB320, DS3231M, chave da tela) e a caixa.

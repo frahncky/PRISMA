@@ -186,7 +186,7 @@ P["R62"] = (110, 19.5, 0)
 # JST de 90° com a abertura para a borda de cima: pino 1 (+) à direita, 4 (GND) à esquerda.
 # Da esquerda para a direita IN, IC, IB, IA (na vista de frente da caixa fica IA, IB, IC, IN).
 for k, xp in enumerate((54, 42, 30, 18)):          # J6 = IA (AIN0), J7 = IB, J8 = IC, J9 = IN (AIN3)
-    P[f"J{6 + k}"] = (xp, 21, 180)
+    P[f"J{6 + k}"] = (56 - 16 * k, 10, 0)  # M8 direto: passo 16 mm
     for i in range(3):                             # ESD dos pinos 1 (+), 2 (−) e 3 (ID)
         P[f"D{1 + 3 * k + i}"] = (xp - 2 * i, 24.5, 90)
     P[f"R{38 + 4 * k}"] = (xp, 27.6, 90)           # 100 kΩ das duas pernas
@@ -222,8 +222,8 @@ P["C37"] = (72, 37.6, 0)
 
 # --- ESP32-S3: antena na borda de cima; SPI da corrente pela esquerda, UART e I2C pela direita ---
 P["U10"] = (ESP[0], ESP[1], 0)
-P["C47"] = (77.4, 8.8, 0)                          # 22 µF no 3V3 (pino 2)
-P["C48"] = (77.4, 10.9, 0)                         # 100 nF
+P["C47"] = (77.4, 8.8, 180)                        # 22 µF no 3V3 (pino 2); 180°: o pad do 3V3 de frente para o pino
+P["C48"] = (77.4, 10.9, 180)                       # 100 nF
 P["R70"] = (77.4, 12.7, 0)                         # EN: 10 kΩ + 1 µF
 P["C49"] = (77.4, 14.5, 0)
 P["R71"] = (73.4, 13.6, 0)                         # 1 kΩ do GPIO4 do Pi
@@ -253,6 +253,12 @@ P["J11"] = (90, 106, 270)                          # tela: pinos de 90°, cabo p
 
 # --- barra de 40 pinos do Pi (face de baixo): posição pelo pino 1, conferida pelos pinos 2 e 3 ---
 P["J10"] = PINO1 + (0,)
+
+# Áudio no canto inferior esquerdo, distante dos ADCs e da barreira.
+P.update({"U13": (28, 101, 0), "U14": (12, 106, 0),
+          "R80": (34, 101, 90), "R81": (17, 106, 90),
+          "C55": (28, 96, 0), "C56": (32, 96, 0),
+          "C57": (12, 101, 0), "J12": (28, 114, 0)})
 
 missing = sorted(set(comps) - set(P))
 assert not missing, missing
@@ -293,7 +299,8 @@ def barra_do_pi(fp):
 
 for ref, c in sorted(comps.items()):
     lib, name = c["fp"].split(":")
-    fp = pcbnew.FootprintLoad(f"{KI}/{lib}.pretty", name)
+    libpath = str(__import__("pathlib").Path(NET).parent / "PRISMA.pretty") if lib == "PRISMA" else f"{KI}/{lib}.pretty"
+    fp = pcbnew.FootprintLoad(libpath, name)
     assert fp is not None, c["fp"]
     fp.SetReference(ref)
     fp.SetValue(c["value"])

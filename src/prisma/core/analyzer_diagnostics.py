@@ -116,6 +116,8 @@ class AnalyzerDiagnostics:
             ("ring", WARNING, rose("ring_overflow"), "fila cheia: o processamento não acompanhou"),
             ("out", WARNING, rose("out_drop_lines") + rose("usb_drop_bytes") + rose("tcp_drop_bytes"),
              "saída descartou dados (host lento ou desconectado)"),
+            ("iso_faults", ERROR, rose("iso_faults"),
+             "falha da alimentação isolada (isoPower do ISOW7741): o ADC de tensão ficou sem alimentação"),
         )
         for code, level, count, text in checks:
             if previous is not None and count > 0:
@@ -141,6 +143,10 @@ class AnalyzerDiagnostics:
                 WARNING, "status.rtc_offset",
                 f"RTC {float(offset) / 1000:+.2f} s fora do NTP/PC: deriva acima do DS3231 (±2 ppm) "
                 "ou a regravação não está acontecendo")
+        if adc.get("iso_ok") == 0:  # rev C (firmware 0.17): EN/FLT do ISOW7741 no IO21
+            found["status.iso"] = Finding(ERROR, "status.iso", "alimentação isolada (isoPower do ISOW7741) em falha "
+                                                               "agora: as tensões não valem. Desligue e confira a "
+                                                               "placa de medição")
         if adc.get("synced") == 0:
             found["status.nosync"] = Finding(WARNING, "status.nosync", "sem sincronismo com a tensão de referência (V1)")
         reset = adc.get("reset")  # firmware 0.15: motivo da última partida

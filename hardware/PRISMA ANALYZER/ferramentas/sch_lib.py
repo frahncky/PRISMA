@@ -94,7 +94,7 @@ def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n',
 
 def fmt(v): return ("%.2f" % v).rstrip('0').rstrip('.')
 
-def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None, ds=None):
+def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None, ds=None, unit=1):
     """nets: {pin number or pin name: net}. Net 'GND' -> power symbol, 'NC' -> no_connect.
     ref_at: (x, y) da referência (o valor vai 2,54 mm abaixo), quando a posição automática colide.
     ds: Datasheet no lugar do que vem do símbolo da biblioteca."""
@@ -102,7 +102,13 @@ def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None, d
     if lid not in lib_syms:
         lib_syms[lid] = flat_sym(lib, name)
     st = lib_syms[lid]
-    pins = pins_of(st)
+    # Símbolos de várias unidades (por exemplo CM5): cada instância liga somente
+    # os pinos da unidade selecionada e os comuns, sem sobrepor as duas metades.
+    units = []
+    for match in re.finditer(r'\(symbol "[^"\n]+_(\d+)_\d+"', st):
+        if int(match.group(1)) in (0, unit):
+            units.append(block(st, match.start()))
+    pins = pins_of("\n".join(units)) if units else pins_of(st)
     if fp is None:
         mm = re.search(r'\(property "Footprint" "([^"]*)"', st)
         fp = mm.group(1) if mm else ""
@@ -135,8 +141,10 @@ def place(lib, name, ref, value, x, y, nets, fp=None, extra=None, ref_at=None, d
         seen.add(p["num"])
         s += f'\t\t(pin {q(p["num"])}\n\t\t\t(uuid {q(U())})\n\t\t)\n'
     s += f'\t\t(instances\n\t\t\t(project {q(PROJECT)}\n\t\t\t\t(path "/{ROOT_UUID}"\n\t\t\t\t\t(reference {q(ref)})\n\t\t\t\t\t(unit 1)\n\t\t\t\t)\n\t\t\t)\n\t\t)\n\t)\n'
+    s = s.replace('(unit 1)', f'(unit {unit})')
     items.append(s)
-    parts.append((ref, value, fp))
+    if not any(part[0] == ref for part in parts):
+        parts.append((ref, value, fp))
     # connections
     used = set()
     done_xy = set()

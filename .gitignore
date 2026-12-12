@@ -52,3 +52,15 @@ diagnostico-prisma.json
 *.lck
 *.kicad_prl
 *.kicad_pcb.anterior
+
+# Ensaio nativo da HMI e artefatos ESP-IDF
+/.tools/
+/.work/hmi_hostcheck/
+/firmware/hmi_esp32p4/build/
+/firmware/hmi_esp32p4/managed_components/
+/firmware/hmi_esp32p4/sdkconfig
+/firmware/hmi_esp32p4/sdkconfig.old
+/firmware/hmi_esp32s3/build/
+/firmware/hmi_esp32s3/managed_components/
+/firmware/hmi_esp32s3/sdkconfig
+/firmware/hmi_esp32s3/sdkconfig.old

@@ -1,7 +1,7 @@
 /* PRISMA ANALYZER — firmware do ESP32-S3 (placa 02_medição).
  *
  *   ADS131M04 corrente (U4) ──SPI──────────────┐
- *   ADS131M04 tensão (U1) ─ isoladores ─ SPI ──┤ ESP32-S3 ──USB CDC / TCP 3333──> host
+ *   ADS131M04 tensão (U1) ─ isoladores ─ SPI ──┤ ESP32-S3 ──USB CDC ou UART0 / TCP 3333──> host
  *   X1 8,192 MHz e ~SYNC comuns aos dois ADCs: amostragem simultânea.
  *
  * Três tarefas:
@@ -10,11 +10,12 @@
  *   - processamento (núcleo 0): tira da fila, converte para volts e alimenta o
  *     núcleo de medição classe S (lib/pq_core). Os resultados viram linhas JSON
  *     (lib/analyzer_acq/pq_json) num stream buffer;
- *   - laço do Arduino (núcleo 1): manda as linhas e o estado pela USB e pela rede,
+ *   - laço do Arduino (núcleo 1): manda as linhas e o estado pela USB (UART0 na rev C) e pela rede,
  *     atende os comandos do host e acerta o relógio (host ou NTP).
  *
  * A calibração fica na flash (NVS, lib/analyzer_acq/analyzer_cal). Comandos que
- * mudam o aparelho (calibração, relógio) só valem pela USB: exigem acesso físico.
+ * mudam o aparelho (calibração, relógio) só valem pela USB (na rev C, pela UART do Pi):
+ * exigem acesso físico.
  *
  * Rev A (ADS131M04, quadro de 6 palavras): SCLK, MOSI e ~SYNC são comuns; cada ADC
  * tem seu ~CS e seu MISO (a saída do isolador nunca fica em alta impedância): o MISO
@@ -23,6 +24,10 @@
  * corrente, SPI3 = tensão), lidos ao mesmo tempo; os canais 4–7 de cada ADC (referência,
  * NTC, curtos) vão em blocos de 0,1 s para o autoteste (lib/analyzer_acq/selftest),
  * fora da fila principal. Sem validação em bancada: ver README.md.
+ * Rev C (ANALYZER_REV_C=1): a medição da rev B, com o ESP32-S3-WROOM-1 soldado na placa 02,
+ * que encaixa no Raspberry Pi 5 como HAT. O host é o Pi, pela UART0 (GPIO43/44); o IO21 lê
+ * a falha do isoPower. Sem a placa 01 (arquivada): sem RTC nem carregador, e a hora vem do
+ * Pi (o RTC dele), pelo comando de relógio, como já vinha da USB.
  */
 #include <Arduino.h>
 #include <ESPmDNS.h>
@@ -92,6 +97,28 @@
 #define ANALYZER_REV_B 0
 #endif
 #define ANALYZER_ADC_CHANNELS (ANALYZER_REV_B ? 8 : 4)
+// 1 = rev C: a medição da rev B com o ESP32-S3 soldado na placa 02, encaixada no Pi 5.
+#ifndef ANALYZER_REV_C
+#define ANALYZER_REV_C 0
+#endif
+#if ANALYZER_REV_C && !ANALYZER_REV_B
+#error "ANALYZER_REV_C pede ANALYZER_REV_B=1 (a medição é a mesma da rev B)"
+#endif
+// Ligação com o host. Rev A/B: USB CDC (o baud não conta). Rev C: UART0 do ESP32-S3 (GPIO43/44)
+// até a UART0 do Pi (GPIO14/15, /dev/ttyAMA0). A saída tem ~18 KB/s em média, com pq_wave de
+// ~6 KB, e 115200 baud (11,5 KB/s) não dá conta; 921600 dá 92 KB/s.
+#ifndef ANALYZER_HOST_BAUD
+#define ANALYZER_HOST_BAUD (ANALYZER_REV_C ? 921600 : 115200)
+#endif
+#if ANALYZER_REV_C && ARDUINO_USB_CDC_ON_BOOT
+#error "Rev C: o host é a UART0; compile com ARDUINO_USB_CDC_ON_BOOT=0 (ambiente analyzer_revc)"
+#endif
+// EN/FLT do ISOW7741 (pull-up de 10 kΩ na placa): nível baixo = falha do isoPower, e o ADC de
+// tensão fica sem alimentação. Só entrada: em saída baixa o GPIO desligaria o conversor.
+// -1 = não ligado (rev A e B).
+#ifndef ANALYZER_PIN_ISO_FLT
+#define ANALYZER_PIN_ISO_FLT (ANALYZER_REV_C ? 21 : -1)
+#endif
 // Rev B: o SPI do ADC de tensão tem SCLK e MOSI próprios (J10 pinos 4 e 6). Mapa completo
 // da rev B no README (seção Pinos).
 #ifndef ANALYZER_PIN_SCLK_V
@@ -147,7 +174,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.16.0"
+#define ANALYZER_FIRMWARE "0.17.0"
 #endif
 
 // ---------- watchdog ----------
@@ -170,13 +197,13 @@
 #define ANALYZER_PIN_SCL 2
 #endif
 
-// ---------- RTC com bateria (placa 01 rev B) ----------
+// ---------- RTC com bateria (placa 01 rev B, arquivada) ----------
 // DS3231SN no I2C do J5 (0x68), o mesmo barramento do BQ25798 e da identificação dos
 // sensores (pinos ANALYZER_PIN_SDA/_SCL). Sem RTC na placa: 0.
 #ifndef ANALYZER_RTC
 #define ANALYZER_RTC 0
 #endif
-// ---------- carregador e bateria (placa 01) ----------
+// ---------- carregador e bateria (placa 01 rev B, arquivada) ----------
 // BQ25798 no I2C do J5 (0x6B): ICHG, IINDPM por entrada, watchdog do chip e leitura da
 // bateria na linha de estado (lib/analyzer_acq/bq25798). Sem a placa 01 no J5: 0.
 #ifndef ANALYZER_CHARGER
@@ -186,6 +213,9 @@
 #define ANALYZER_ICHG_MA 2500  // 1S2P de 18650: 0,36 C (AUTONOMIA.md)
 #endif
 #define ANALYZER_I2C (ANALYZER_SENSOR_ID || ANALYZER_RTC || ANALYZER_CHARGER)
+#if ANALYZER_REV_C && (ANALYZER_RTC || ANALYZER_CHARGER)
+#error "Rev C não tem a placa 01 (DS3231, BQ25798): a hora vem do Pi e a bateria é do UPS"
+#endif
 
 // ---------- rede (opcional, com include/secrets.h) ----------
 #ifndef PRISMA_TCP_PORT
@@ -1163,6 +1193,32 @@ void serviceNetwork() {
 
 // Campos do RTC na linha de estado: rtc (0 sem RTC, 1 hora perdida, 2 ok), deriva
 // medida contra o NTP ou o PC e temperatura do DS3231.
+// Falha do isoPower (rev C): iso_ok = nível de agora (1 normal, 0 falha) e iso_faults =
+// quantas vezes entrou em falha desde a partida. Lido a cada volta do laço (~1 ms); conta
+// só depois de 2 leituras baixas seguidas.
+#if ANALYZER_PIN_ISO_FLT >= 0
+bool isoOk = true;
+uint32_t isoFaults = 0;
+
+void serviceIso() {
+  static uint8_t low = 0;
+  low = digitalRead(ANALYZER_PIN_ISO_FLT) == HIGH ? 0 : (low < 2 ? low + 1 : 2);
+  const bool ok = low < 2;
+  if (isoOk && !ok) ++isoFaults;
+  isoOk = ok;
+}
+
+const char *isoText() {
+  static char text[48];
+  snprintf(text, sizeof text, ",\"iso_ok\":%d,\"iso_faults\":%lu", isoOk ? 1 : 0,
+           static_cast<unsigned long>(isoFaults));
+  return text;
+}
+#else
+void serviceIso() {}
+const char *isoText() { return ""; }
+#endif
+
 const char *rtcText() {
   static char text[96];
 #if ANALYZER_RTC
@@ -1191,7 +1247,7 @@ const char *mqttText() {
 }
 
 void sendStatus() {
-  char line[1280];  // pior caso (todos os contadores no máximo, RTC, MQTT e carregador): ~1050
+  char line[1280];  // pior caso (todos os contadores no máximo, RTC, MQTT, carregador e isoPower): ~1090
   const uint32_t acqMax = acqMaxUs.exchange(0), procMax = procMaxUs.exchange(0);
   const int n = snprintf(
       line, sizeof line,
@@ -1200,7 +1256,7 @@ void sendStatus() {
       "\"crc_err_v\":%lu,\"v_not_ready\":%lu,\"overrange\":%lu,\"drdy_missed\":%lu,\"drdy_timeouts\":%lu,\"gain_err\":%lu,"
       "\"acq_max_us\":%lu,\"ring\":%lu,\"ring_high\":%lu,\"ring_overflow\":%lu,\"proc_max_us\":%lu,"
       "\"windows\":%lu,\"flagged_windows\":%lu,\"synced\":%d,\"psram\":%d,\"out_drop_lines\":%lu,"
-      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu,\"reset\":%d,\"wdt\":%d%s%s%s}}\r\n",
+      "\"usb_drop_bytes\":%lu,\"tcp_drop_bytes\":%lu,\"heap_free\":%lu,\"reset\":%d,\"wdt\":%d%s%s%s%s}}\r\n",
       !memoryOk ? "MEMORIA INSUFICIENTE" : adcOk ? "ADC OK" : "ADC NAO RESPONDE",
       static_cast<unsigned long>(millis() / 1000u), static_cast<double>(fs),
       adcIdI, adcIdV, static_cast<unsigned long>(spiHzI), static_cast<unsigned long>(spiHzV),
@@ -1216,7 +1272,7 @@ void sendStatus() {
       static_cast<unsigned long>(usbDropBytes), static_cast<unsigned long>(tcpDropBytes),
       static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), resetReason(),
       watchdogOk && !wdtJoinFailures.load() ? 1 : 0,
-      rtcText(), mqttText(), chargerText());
+      rtcText(), mqttText(), chargerText(), isoText());
   if (n > 0 && static_cast<size_t>(n) < sizeof line) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
 
@@ -1238,7 +1294,10 @@ uint32_t lastStatus = 0;
 void setup() {
   Serial.setTxBufferSize(16384);
   Serial.setRxBufferSize(1024);
-  Serial.begin(115200);
+  Serial.begin(ANALYZER_HOST_BAUD);  // rev C: UART0 nos GPIO43/44 (usb_drop_bytes conta os dela)
+#if ANALYZER_PIN_ISO_FLT >= 0
+  pinMode(ANALYZER_PIN_ISO_FLT, INPUT);  // o pull-up é o da placa
+#endif
   pinMode(ANALYZER_PIN_SYNC, OUTPUT);
   digitalWrite(ANALYZER_PIN_SYNC, HIGH);
   pinMode(ANALYZER_PIN_DRDY_I, INPUT_PULLUP);
@@ -1292,6 +1351,7 @@ void loop() {
   serviceSelfTest();
   serviceRtc();
   serviceCharger();
+  serviceIso();
 #if ANALYZER_MQTT
   if (mqttResend.exchange(false)) {  // conectou (ou reconectou): os retidos de novo
     sendInfo();

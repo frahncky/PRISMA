@@ -163,6 +163,19 @@ def test_contadores_da_linha_de_estado(diag):
     assert codes(diag) == {"status.crc"}
 
 
+def test_falha_do_isopower_da_rev_c(diag):
+    status = {"synced": 1, "iso_ok": 1, "iso_faults": 0}
+    diag.update_status(status, 16000)
+    assert diag.findings() == []
+    diag.update_status(dict(status, iso_ok=0, iso_faults=1), 16000)
+    assert codes(diag) == {"status.iso", "status.iso_faults"} and diag.worst() == "erro"
+    diag.update_status(dict(status, iso_faults=1), 16000)
+    assert diag.findings() == []                       # voltou e não caiu de novo
+    diag.update_status(dict(status, iso_faults=3), 16000)
+    assert codes(diag) == {"status.iso_faults"}        # caiu e voltou entre duas linhas de estado
+    assert "2 desde o último estado" in diag.findings()[0].text
+
+
 def test_motivo_da_partida_e_watchdog(diag):
     status = {"synced": 1, "reset": 1, "wdt": 1}
     diag.update_status(status, 16000)

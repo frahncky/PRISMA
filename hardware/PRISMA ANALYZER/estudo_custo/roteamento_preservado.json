@@ -1,0 +1,13 @@
+{
+  "arquivo": "prisma_cm5/prisma_cm5_rotas.kicad_pcb",
+  "sha256": "6bfe990f1af8034bc620ff88d070f764ef03fc879915e76499c9c6cf54f696cd",
+  "segmentos": 1567,
+  "vias": 296,
+  "drc": {
+    "erros": 3,
+    "avisos": 235,
+    "desconectados": 61,
+    "paridade": 0
+  },
+  "nota": "Roteamento manual do usuario: preservar. Nenhum gerador de PCB executado nesta avaliacao de custo."
+}

@@ -77,7 +77,9 @@ Recursos no ESP32-S3:
 
 Os pinos ficam fora dos de boot (0, 3, 45, 46), da USB (19, 20) e da flash/PSRAM. O SPI passa pela matriz de GPIO, porque o MISO do periférico é trocado entre MISO_I e MISO_V a cada leitura.
 
-### Rev B (ESP32-S3 encaixado na placa 01)
+### Rev B (ESP32-S3 encaixado na placa 01, arquivada)
+
+A placa 01 foi arquivada em 2026-12-11 ([arquivo/analyzer_placa_01](../../arquivo/analyzer_placa_01/README.md)). Este mapa vale para a bancada da rev B com o DevKitC-1.
 
 Mapa definido em 2026-12-08. Os pinos do lado das correntes são os da rev A, e o chicote só ganha fios. Também ficam fora de 33–37 (PSRAM octal do N8R8), de 43–44 (UART0, útil para log) e do 38 e do 48 (LED RGB do DevKitC: GPIO38 na v1.1, GPIO48 na v1.0).
 
@@ -108,6 +110,24 @@ O 3V3 do DevKit (J1-1, J1-2) e o RST (J1-3) ficam abertos: ele gera o próprio 3
 
 O I2C é um barramento só, com DS2484 (0x18) e PCA9536 (0x41) da placa 02 e BQ25798 (0x6B) e DS3231 (0x68) da placa 01. As duas placas têm pull-ups (10 kΩ na 01, 2,2 kΩ na 02): em paralelo dão 1,8 kΩ, ou 1,8 mA em nível baixo, dentro dos 3 mA do modo padrão do I2C.
 
+### Rev C (ESP32-S3 soldado na placa 02, encaixada no Pi 5)
+
+Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica soldado na placa 02, que encaixa na barra de 40 pinos do Raspberry Pi 5 ([LEIAME da placa 02](../../hardware/PRISMA%20ANALYZER/02_medição/LEIAME.md#esp32-s3-e-encaixe-no-pi-5-bloco-9-rev-c)). Os GPIOs de SPI, ~SYNC e I2C são os da rev B. Muda o resto:
+
+| Sinal | GPIO do ESP | Pino do Pi | No firmware |
+|---|---|---|---|
+| TXD0 → RXD do Pi | 43 | 10 (GPIO15) | `Serial` = UART0 (`ARDUINO_USB_CDC_ON_BOOT=0`), `ANALYZER_HOST_BAUD` = 921600 |
+| RXD0 ← TXD do Pi | 44 | 8 (GPIO14) | idem |
+| Falha do isoPower (EN/FLT do ISOW7741) | 21 | — | `ANALYZER_PIN_ISO_FLT`, só entrada; `iso_ok` e `iso_faults` na linha de estado |
+| EN (reset) | — | 7 (GPIO4), por 1 kΩ | — |
+| IO0 (modo de gravação) | 0 | 29 (GPIO5), por 1 kΩ | — |
+
+- **Host = o Pi, pela UART.** A saída tem ~18 KB/s em média, com `pq_wave` de ~6 KB (medido no PC com `wave` a cada 2 janelas), e 115200 baud não dá conta. A 921600, sobram 5 vezes. A UART é a ligação física: os comandos de calibração e relógio valem por ela, como valiam pela USB. O contador `usb_drop_bytes` passa a contar os bytes que a UART descartou.
+- **Na partida,** o ROM do ESP32-S3 escreve na mesma UART a 115200. O app descarta o que não for linha nem quadro válido, então isso só aparece como "bytes descartados" no registro.
+- **Sem placa 01:** o firmware recusa compilar a rev C com `ANALYZER_RTC` ou `ANALYZER_CHARGER`. A hora vem do Pi: o app manda `time` ao conectar e a cada hora, como fazia pela USB. O Pi 5 tem RTC próprio, com conector de bateria na placa, e guarda a hora desligado.
+- **No Pi:** `dtparam=uart0=on` no `/boot/firmware/config.txt` liga a UART dos GPIO14/15 em `/dev/ttyAMA0`. O console do Pi 5 fica no conector de depuração, então não disputa a porta. O app abre a porta com o perfil [examples/profiles/analyzer-uart.json](../../examples/profiles/analyzer-uart.json), de 921600 baud: `python -m prisma --quiosque --port /dev/ttyAMA0 --profile examples/profiles/analyzer-uart.json`.
+- **Gravação pelo Pi:** `pio run -e analyzer_revc` no PC gera, além do `firmware.bin`, a `analyzer_revc_completa.bin`, com bootloader, partições, boot_app0 e firmware numa imagem só (`juntar_imagem.py`). No Pi, com o quiosque fechado: `scripts/gravar_analyzer_pi.sh analyzer_revc_completa.bin`. O script põe o IO0 em baixo (GPIO5), dá um pulso no EN (GPIO4), grava pela `/dev/ttyAMA0` com o esptool 5 e reinicia o ESP no firmware. Depois, os dois GPIOs do Pi voltam a entrada. Na bancada, sem o Pi: botões BOOT e EN da placa e um adaptador USB-serial de 3,3 V nos pinos 8 e 10 da barra.
+
 ## Configuração (`platformio.ini` / `build_flags`)
 
 | Flag | Padrão | Uso |
@@ -123,7 +143,10 @@ O I2C é um barramento só, com DS2484 (0x18) e PCA9536 (0x41) da placa 02 e BQ2
 | `ANALYZER_RTC` | 0 | 1 = lê e acerta o RTC DS3231 da placa 01 rev B (I2C 0x68, bateria CR2032) |
 | `ANALYZER_CHARGER` | 0 | 1 = carregador BQ25798 da placa 01 (I2C 0x6B): ICHG, IINDPM por entrada, watchdog do chip e bateria na linha de estado (firmware 0.16) |
 | `ANALYZER_ICHG_MA` | 2500 | corrente de carga com `ANALYZER_CHARGER=1` (1S2P de 18650: 0,36 C) |
-| `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B, compartilhado com a placa 01 (J5) |
+| `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C da rev B e da rev C (na rev B, compartilhado com a placa 01 pelo J5) |
+| `ANALYZER_REV_C` | 0 | 1 = placa 02 rev C (pede `ANALYZER_REV_B=1`): host pela UART0, falha do isoPower no IO21, sem RTC nem carregador ([Rev C](#rev-c-esp32-s3-soldado-na-placa-02-encaixada-no-pi-5)) |
+| `ANALYZER_HOST_BAUD` | 115200 (921600 na rev C) | baud da ligação com o host; na USB CDC não conta |
+| `ANALYZER_PIN_ISO_FLT` | −1 (21 na rev C) | EN/FLT do ISOW7741, só entrada; −1 = não ligado |
 | `ANALYZER_WDT_MS` | 8000 | watchdog (firmware 0.15): aquisição, processamento e o laço principal; um deles parado por esse tempo reinicia o aparelho. 0 = desligado (nada vigiado); mínimo de 100 ms |
 
 Os valores nominais abaixo só valem enquanto o aparelho não tiver calibração gravada (próxima seção):
@@ -220,7 +243,8 @@ As agregações de 10 min e 2 h e a frequência de 10 s se alinham ao relógio U
 
 - **Com Wi-Fi:** NTP (`PRISMA_NTP_SERVER`), ressincronizado a cada hora. O NTP tem prioridade, e o comando `time` passa a ser recusado.
 - **Sem Wi-Fi:** o app manda a hora do PC pela USB ao conectar e depois a cada hora (`{"cmd":"time","unix_ms":…}`).
-- **Com RTC (`ANALYZER_RTC=1`, placa 01 rev B):** na partida, a hora vem do DS3231, lida na virada do segundo (`clock` = `rtc`). Também volta a vir dele se o NTP ou o PC ficarem 2 h sem acertar.
+- **Rev C:** o host é o Pi, e a hora vem do relógio dele pelo comando `time`, como acima. O Pi 5 tem RTC com bateria.
+- **Com RTC (`ANALYZER_RTC=1`, placa 01 rev B, arquivada):** na partida, a hora vem do DS3231, lida na virada do segundo (`clock` = `rtc`). Também volta a vir dele se o NTP ou o PC ficarem 2 h sem acertar.
 - **Sem nenhum dos três:** as fronteiras contam a partir da partida, e as mensagens saem sem `utc`.
 
 Um acerto de menos de 1 s (deriva) só corrige a hora. Um salto (primeiro acerto, ou hora muito diferente) fecha as agregações abertas como parciais e realinha as fronteiras. A hora conta pelas amostras do ADC, então a deriva é a do cristal X1. Sem RTC com bateria, a hora se perde ao desligar.
@@ -318,6 +342,7 @@ O app PRISMA reconhece essas mensagens sozinho. Ao receber a primeira, ele pede 
 - `mqtt`, `mqtt_sent`, `mqtt_drop` (só com `PRISMA_MQTT_URI`): cliente parado (0), desconectado (1) ou conectado (2); mensagens postas na fila; mensagens descartadas (rede caída ou fila cheia).
 - `rtc`, `rtc_offset_ms`, `rtc_temp` (só com `ANALYZER_RTC=1`): RTC ausente (0), sem hora (1, troque a bateria) ou ok (2); diferença para o NTP/PC na última leitura; temperatura do DS3231 (°C).
 - `chg` e `bat_*` (só com `ANALYZER_CHARGER=1`, firmware 0.16): ver [Carregador e bateria](#carregador-e-bateria-libanalyzer_acqbq25798-firmware-016).
+- `iso_ok`, `iso_faults` (só na rev C, firmware 0.17): EN/FLT do ISOW7741 agora (1 normal, 0 falha da alimentação isolada) e quantas vezes ele entrou em falha desde a partida. O app dá erro nos dois casos: com o isoPower em falha, o ADC de tensão fica sem alimentação.
 
 ## Primeira ligação em bancada
 

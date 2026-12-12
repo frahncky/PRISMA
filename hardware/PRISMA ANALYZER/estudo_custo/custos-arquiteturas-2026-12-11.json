@@ -1,0 +1,477 @@
+{
+  "date": "2026-12-11",
+  "timezone": "America/Sao_Paulo",
+  "currency": "USD",
+  "lot_size_assumption": 100,
+  "status": "pesquisa_de_catalogo_e_modelo_parcial_nao_cotacao_entregue",
+  "user_constraints": {
+    "priority": "pequena_producao_custo_por_aparelho",
+    "screen": "7_polegadas_800x480_autorizada_se_legivel",
+    "external_channels": "3V+4I",
+    "audio": false,
+    "battery": "1S2P"
+  },
+  "notes": [
+    "Precos observados em paginas e resultados indexados consultados nesta data; caches e estoques podem divergir.",
+    "Fornecedores diferentes; nao se pressupoe uma unica compra, frete ou tributacao.",
+    "Sem conversao cambial, desconto negociado ou preco industrial de lote maior presumido.",
+    "A reserva de RAM para STM32 e estimativa sem cotacao, nao componente escolhido.",
+    "Nao e uma BOM total do instrumento."
+  ],
+  "quotes": [
+    {
+      "id": "s3_n16r8",
+      "mpn": "ESP32-S3-WROOM-1-N16R8",
+      "supplier": "LCSC",
+      "usd": {
+        "1": "5.1787",
+        "100": "3.63"
+      },
+      "source": "https://www.lcsc.com/product-detail/wifi%20modules_espressif%20systems_esp32-s3-wroom-1-n16r8_C2913202.html",
+      "condition": "Preco de catalogo sem desconto promocional. Flash 16 MB e PSRAM 8 MB no modulo."
+    },
+    {
+      "id": "p4_32x",
+      "mpn": "ESP32-P4NRW32X",
+      "supplier": "DigiKey",
+      "usd": {
+        "100": "4.7531"
+      },
+      "source": "https://www.digikey.com/en/products/detail/espressif-systems/ESP32-P4NRW32X/30310797?s=N4IgTCBcDaIKIGUAKBmCBdAvkA",
+      "condition": "Referencia de catalogo; nao ha compromisso de estoque ou prazo. Fontes externas nao incluidas."
+    },
+    {
+      "id": "flash_16mb",
+      "mpn": "GD25Q128ESIG",
+      "supplier": "LCSC",
+      "usd": {
+        "1": "1.481",
+        "95": "0.9068"
+      },
+      "source": "https://www.lcsc.com/product-image/C2758105.html",
+      "condition": "Faixa 95+ aplicavel a cem. Confirmar compatibilidade da flash com o SDK/placa."
+    },
+    {
+      "id": "h750ib",
+      "mpn": "STM32H750IBT6",
+      "supplier": "Mouser",
+      "usd": {
+        "100": "10.56"
+      },
+      "source": "https://www.mouser.com/en/ProductDetail/STMicroelectronics/STM32H750IBT6?qs=xZ%2FP%2Ba9zWqY4C2qMwW2Jsw%3D%3D",
+      "condition": "LQFP176; nao substituir pelo preco do VBT6 LQFP100."
+    },
+    {
+      "id": "h747",
+      "mpn": "STM32H747IIT6",
+      "supplier": "DigiKey",
+      "usd": {
+        "1": "22.35",
+        "100": "15.3935"
+      },
+      "source": "https://www.digikey.com/en/products/detail/stmicroelectronics/STM32H747IIT6/10326796",
+      "condition": "Nao inclui RAM externa, eventual flash de recursos nem radio."
+    },
+    {
+      "id": "h7s7",
+      "mpn": "STM32H7S7L8H6",
+      "supplier": "DigiKey",
+      "usd": {
+        "1": "14.65",
+        "100": "9.8448"
+      },
+      "source": "https://www.digikey.com/en/products/detail/stmicroelectronics/STM32H7S7L8H6/22519655",
+      "condition": "Nao inclui RAM externa, flash nem radio."
+    },
+    {
+      "id": "c3_n4x",
+      "mpn": "ESP32-C3-MINI-1-N4X",
+      "supplier": "Mouser",
+      "usd": {
+        "1": "3.26",
+        "100": "2.46"
+      },
+      "source": "https://www.mouser.com/en/ProductDetail/Espressif-Systems/ESP32-C3-MINI-1-N4X?qs=sGAEpiMZZMu3sxpa5v1qrhsPVXYeIr6WaCDCqeWXxSE%3D",
+      "condition": "Modulo usado apenas como referencia de conectividade para STM32."
+    },
+    {
+      "id": "cm5_2gb",
+      "mpn": "CM5002016",
+      "supplier": "Raspberry Pi, tabela novembro/2026",
+      "usd": {
+        "1": "92.50"
+      },
+      "source": "https://pip-assets.raspberrypi.com/categories/944-raspberry-pi-compute-module-5/documents/RP-008181-DS-13-cm5-product-brief.pdf",
+      "condition": "Preco de lista, 2 GB RAM/16 GB eMMC sem radio. Sem desconto de lote presumido."
+    },
+    {
+      "id": "m08",
+      "mpn": "ADS131M08IPBSR",
+      "supplier": "Mouser",
+      "usd": {
+        "1": "14.13",
+        "100": "9.46"
+      },
+      "source": "https://www.mouser.com/en/c/semiconductors/integrated-circuits-ics/data-converter-ics/?series=ADS131M08",
+      "condition": "Variante industrial TQFP32. A pagina possui outras embalagens/versoes com precos diferentes."
+    },
+    {
+      "id": "m06",
+      "mpn": "ADS131M06IPBSR",
+      "supplier": "Mouser",
+      "usd": {
+        "1": "10.89",
+        "100": "7.25"
+      },
+      "source": "https://www.mouser.com/en/c/?q=ADS131M06IPBS",
+      "condition": "Troca retira canais de diagnostico; nao escolhida."
+    },
+    {
+      "id": "lt5400",
+      "mpn": "LT5400AIMS8E-1#PBF",
+      "supplier": "Mouser",
+      "usd": {
+        "1": "38.45",
+        "100": "24.00"
+      },
+      "source": "https://www.mouser.com/en/ProductDetail/Analog-Devices/LT5400AIMS8E-1PBF?qs=hVkxg5c3xu%252BmTpTCBKKpCw%3D%3D",
+      "condition": "Duas redes no esquema atual. Remocao bruta nao equivale a economia liquida da substituicao."
+    },
+    {
+      "id": "m8",
+      "mpn": "1694376",
+      "supplier": "Mouser",
+      "usd": {
+        "1": "15.53"
+      },
+      "source": "https://www.mouser.com/en/ProductDetail/Phoenix-Contact/1694376?qs=qgZcrvoyHAfxMLNuFZkBxg%3D%3D",
+      "condition": "Sem preco de cem pecas confirmado. Nao entra no subtotal a cem aparelhos."
+    },
+    {
+      "id": "hmi_s3",
+      "mpn": "Waveshare ESP32-S3-Touch-LCD-7 SKU 27078",
+      "supplier": "Waveshare",
+      "usd": {
+        "1": "36.99",
+        "100": "34.95"
+      },
+      "source": "https://www.waveshare.com/esp32-s3-touch-lcd-7.htm?sku=27078",
+      "condition": "Conjunto COM touch 800x480, MCU, flash e PSRAM. Nao confundir com a variante sem touch. Desconto de lote requer reconfirmacao no checkout/cotacao."
+    },
+    {
+      "id": "bq25895",
+      "mpn": "BQ25895RTWR",
+      "supplier": "DigiKey",
+      "usd": {
+        "1": "3.36",
+        "100": "2.0804"
+      },
+      "source": "https://www.digikey.com/en/products/detail/texas-instruments/BQ25895RTWR/5214018",
+      "condition": "Candidato a dimensionamento. Nao inclui boost externo, indutores, protecao, conectores ou passivos."
+    }
+  ],
+  "processor_models": [
+    {
+      "name": "dois_s3",
+      "scope": "processamento_memoria_rede",
+      "lines": [
+        {
+          "quote": "s3_n16r8",
+          "count": 2
+        }
+      ],
+      "quoted_subtotal_usd": "7.26",
+      "unquoted_external_ram_allowance_usd": [
+        "0",
+        "0"
+      ],
+      "modeled_subtotal_range_usd": [
+        "7.26",
+        "7.26"
+      ],
+      "excludes": [
+        "LCD/touch",
+        "ADCs",
+        "fontes/passivos",
+        "RTC",
+        "isolacao",
+        "sensores/conectores",
+        "PCB/montagem",
+        "frete/impostos",
+        "engenharia/testes",
+        "eventual flash adicional de recursos"
+      ]
+    },
+    {
+      "name": "s3_p4",
+      "scope": "processamento_memoria_rede",
+      "lines": [
+        {
+          "quote": "s3_n16r8",
+          "count": 1
+        },
+        {
+          "quote": "p4_32x",
+          "count": 1
+        },
+        {
+          "quote": "flash_16mb",
+          "count": 1
+        }
+      ],
+      "quoted_subtotal_usd": "9.2899",
+      "unquoted_external_ram_allowance_usd": [
+        "0",
+        "0"
+      ],
+      "modeled_subtotal_range_usd": [
+        "9.2899",
+        "9.2899"
+      ],
+      "excludes": [
+        "LCD/touch",
+        "ADCs",
+        "fontes/passivos",
+        "RTC",
+        "isolacao",
+        "sensores/conectores",
+        "PCB/montagem",
+        "frete/impostos",
+        "engenharia/testes",
+        "eventual flash adicional de recursos"
+      ]
+    },
+    {
+      "name": "h750ib_c3",
+      "scope": "processamento_memoria_rede",
+      "lines": [
+        {
+          "quote": "h750ib",
+          "count": 1
+        },
+        {
+          "quote": "c3_n4x",
+          "count": 1
+        },
+        {
+          "quote": "flash_16mb",
+          "count": 1
+        }
+      ],
+      "quoted_subtotal_usd": "13.9268",
+      "unquoted_external_ram_allowance_usd": [
+        "2",
+        "5"
+      ],
+      "modeled_subtotal_range_usd": [
+        "15.9268",
+        "18.9268"
+      ],
+      "excludes": [
+        "LCD/touch",
+        "ADCs",
+        "fontes/passivos",
+        "RTC",
+        "isolacao",
+        "sensores/conectores",
+        "PCB/montagem",
+        "frete/impostos",
+        "engenharia/testes",
+        "eventual flash adicional de recursos"
+      ]
+    },
+    {
+      "name": "h747_c3",
+      "scope": "processamento_memoria_rede",
+      "lines": [
+        {
+          "quote": "h747",
+          "count": 1
+        },
+        {
+          "quote": "c3_n4x",
+          "count": 1
+        }
+      ],
+      "quoted_subtotal_usd": "17.8535",
+      "unquoted_external_ram_allowance_usd": [
+        "2",
+        "5"
+      ],
+      "modeled_subtotal_range_usd": [
+        "19.8535",
+        "22.8535"
+      ],
+      "excludes": [
+        "LCD/touch",
+        "ADCs",
+        "fontes/passivos",
+        "RTC",
+        "isolacao",
+        "sensores/conectores",
+        "PCB/montagem",
+        "frete/impostos",
+        "engenharia/testes",
+        "eventual flash adicional de recursos"
+      ]
+    },
+    {
+      "name": "h7s7_c3",
+      "scope": "processamento_memoria_rede",
+      "lines": [
+        {
+          "quote": "h7s7",
+          "count": 1
+        },
+        {
+          "quote": "c3_n4x",
+          "count": 1
+        },
+        {
+          "quote": "flash_16mb",
+          "count": 1
+        }
+      ],
+      "quoted_subtotal_usd": "13.2116",
+      "unquoted_external_ram_allowance_usd": [
+        "2",
+        "5"
+      ],
+      "modeled_subtotal_range_usd": [
+        "15.2116",
+        "18.2116"
+      ],
+      "excludes": [
+        "LCD/touch",
+        "ADCs",
+        "fontes/passivos",
+        "RTC",
+        "isolacao",
+        "sensores/conectores",
+        "PCB/montagem",
+        "frete/impostos",
+        "engenharia/testes",
+        "eventual flash adicional de recursos"
+      ]
+    },
+    {
+      "name": "cm5_s3",
+      "scope": "processamento_memoria_rede",
+      "lines": [
+        {
+          "quote": "cm5_2gb",
+          "count": 1
+        },
+        {
+          "quote": "s3_n16r8",
+          "count": 1
+        }
+      ],
+      "quoted_subtotal_usd": "96.13",
+      "unquoted_external_ram_allowance_usd": [
+        "0",
+        "0"
+      ],
+      "modeled_subtotal_range_usd": [
+        "96.13",
+        "96.13"
+      ],
+      "excludes": [
+        "LCD/touch",
+        "ADCs",
+        "fontes/passivos",
+        "RTC",
+        "isolacao",
+        "sensores/conectores",
+        "PCB/montagem",
+        "frete/impostos",
+        "engenharia/testes",
+        "eventual flash adicional de recursos"
+      ]
+    }
+  ],
+  "calculations": {
+    "selected_partial_subtotal": {
+      "scope": "somente_2_ADCs_modulo_metrologico_e_HMI_completa",
+      "lines": [
+        {
+          "quote": "m08",
+          "count": 2
+        },
+        {
+          "quote": "s3_n16r8",
+          "count": 1
+        },
+        {
+          "quote": "hmi_s3",
+          "count": 1
+        }
+      ],
+      "prototype_usd": "70.4287",
+      "lot_100_usd": "57.50",
+      "excludes": [
+        "referencias de diagnostico",
+        "isoladores",
+        "RTC",
+        "fontes/carregador/conversores",
+        "bateria",
+        "sensores",
+        "conectores",
+        "passivos",
+        "PCB/montagem",
+        "cabos/caixa",
+        "frete/impostos",
+        "engenharia/calibracao/ensaios"
+      ]
+    },
+    "two_lt5400_gross_cost_100_usd": "48.00",
+    "lt5400_replacement_price_usd": null,
+    "lt5400_net_saving_usd": null,
+    "two_m08_to_two_m06_adc_only_saving_100_usd": "4.42",
+    "four_m8_at_single_piece_price_usd": "62.12",
+    "four_m8_at_production_price_usd": null,
+    "framebuffer_rgb565": [
+      {
+        "width": 800,
+        "height": 480,
+        "one_bytes": 768000,
+        "two_bytes": 1536000,
+        "active_scanout_60hz_bytes_s": 46080000
+      },
+      {
+        "width": 1024,
+        "height": 600,
+        "one_bytes": 1228800,
+        "two_bytes": 2457600,
+        "active_scanout_60hz_bytes_s": 73728000
+      },
+      {
+        "width": 1280,
+        "height": 720,
+        "one_bytes": 1843200,
+        "two_bytes": 3686400,
+        "active_scanout_60hz_bytes_s": 110592000
+      }
+    ],
+    "uart_921600_8n1_max_bytes_s": 92160,
+    "external_raw_7ch_24bit_16ksps_bytes_s": 336000,
+    "adc_two_frames_30bytes_16ksps_bytes_s": 960000,
+    "dft_channel_sample_bin_iterations_per_nominal_window": 3360000,
+    "storage_examples_bytes_day": {
+      "summary_256B_1Hz": 22118400,
+      "spectrum_7x50_float32_every_3s": 40320000,
+      "raw_7ch_24bit_16ksps": 29030400000
+    },
+    "event_7ch_24bit_16ksps_two_seconds_bytes": 672000,
+    "battery_example": {
+      "status": "hipotese_nao_medida",
+      "cells": 2,
+      "cell_nominal_v": 3.6,
+      "cell_ah": 3,
+      "assumed_useful_fraction": 0.9,
+      "nominal_wh": 21.6,
+      "estimated_hours_at_6w": 3.24,
+      "estimated_hours_at_10w": 1.944
+    }
+  }
+}

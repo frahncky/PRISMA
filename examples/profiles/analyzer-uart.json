@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "PRISMA ANALYZER rev C (UART do Raspberry Pi)",
+  "protocol": "prisma-json-v1",
+  "baudrate": 921600
+}

@@ -1,4 +1,4 @@
-"""Esquema da placa 02 — Medição, rev C (a placa única do aparelho, encaixada no Raspberry Pi 5).
+"""Esquema da placa 02 — placa principal, rev F (a placa única do aparelho, atrás da HMI CrowPanel P4).
 
     python esquema_02.py saida/02_medição/02_medição.kicad_sch      # gerar_pcb.py 02 faz isso
 
@@ -12,10 +12,11 @@ Resumo:
   * Entradas de corrente só em TENSÃO (TC com carga no sensor, TC 333 mV ou Rogowski):
     sem carga nem jumper na placa. O modo de cada canal vem da identificação do sensor
     (EEPROM 1-Wire no conector), lida por DS2484 + TMUX1108 + PCA9536 no I2C.
-  * Rev C (2026-12-10, caixa/conceito_hat_7.md): o ESP32-S3 (módulo WROOM-1) fica soldado na
-    placa, que encaixa na barra de 40 pinos do Pi 5 como HAT (bloco 9). Os dois SPI vão direto
-    do módulo aos ADCs; o +3V3 sai de um regulador alimentado pelos 5 V do Pi; o ESP fala com
-    o Pi pela UART e o Pi grava o firmware pela mesma UART (EN e IO0 comandados pelo Pi).
+  * ESP32-S3 (módulo WROOM-1) soldado na placa; os dois SPI vão direto do módulo aos ADCs.
+  * Rev F (2026-12-12, 02_medição/REV_F.md): a HMI é a Elecrow CrowPanel Advance 7" P4. Saíram
+    o Pi 5, a EEPROM do HAT e o áudio. Entraram a USB-C (USB nativa do ESP e carga), a UART e
+    os 5 V da CrowPanel (bloco 9), o BQ25895 com pack 1S2P, o boost TPS61022 com chave para a
+    tela e o buck-boost TPS63001 de 3,3 V (bloco 10) e o DS3231SN (bloco 11).
 
 ATENÇÃO: gera o esquema do zero. Grave em ferramentas/saida/, não sobre o esquema do projeto.
 """
@@ -34,12 +35,13 @@ FB0603 = "Inductor_SMD:L_0603_1608Metric"
 FB0402 = "Inductor_SMD:L_0402_1005Metric"
 SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E): pad exposto 1,88 × 1,68 mm
-# M8 de painel (Phoenix SACC-DSI-M8FS-4CON-L-180, 1694376) numa parede da caixa, com chicote até a placa
-# (pinagem e cortes em caixa/chicotes.md). JST de 90°: o chicote sai rente à placa.
-CONN_SENSOR = "Connector_JST:JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal"
+# Rev D: M8 de pinos retos soldados na placa; acesso pela tampa traseira.
+CONN_SENSOR = "PRISMA:Phoenix_SACC-DSI-M8FS-4CON-L180"
+_original_fp_ok = sch_lib.fp_ok
+sch_lib.fp_ok = lambda fp: fp == CONN_SENSOR or _original_fp_ok(fp)
 # Bornes de painel (Hirschmann SEB 2610 F4,8) numa parede da caixa: fio de 0,5 mm² do faston até a placa.
 FIO_BORNE = "Connector_Wire:SolderWire-0.5sqmm_1x01_D0.9mm_OD2.1mm"
-cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0, "TP": 0})
+cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0, "TP": 0, "BT": 0})
 
 
 def _lt5400_symbol():
@@ -99,7 +101,7 @@ def adc(side, gnd, avdd, dvdd, cap, pins, x, y):
     place("Analog_ADC", "ADS131M08xPBS", nref("U"), "ADS131M08IPBSR", x, y, nets)
 
 
-text("PRISMA ANALYZER — 02 Medição (rev C)", 15.24, 12.7, 2.54, True)
+text("PRISMA ANALYZER — 02 Placa principal (rev F)", 15.24, 12.7, 2.54, True)
 text("Dois ADS131M08 com o MESMO clock de 8,192 MHz e o MESMO ~SYNC. Canais 0–3 medem; 4 = referência externa ADR4525 (deriva de ganho em tempo real), "
      "5 = NTC (temperatura), 6–7 em curto (offset e ruído).\n"
      "Tensões no domínio ISOLADO (GND_ISO = N), correntes no domínio do sistema (GND). Barreira REFORÇADA: ISOW7741 (isoPower + SPI) e ISO7762 (clock, ~SYNC, ~DRDY).\n"
@@ -185,7 +187,7 @@ text("Conector M8 4 pinos com trava: 1 = sinal +, 2 = sinal −, 3 = ID (EEPROM 
 ich = ["IA", "IB", "IC", "IN"]
 for k, ph in enumerate(ich):
     y = 289.56 + k * 38.1
-    place("Connector_Generic", "Conn_01x04", nref("J"), f"{ph} (chicote do M8)", 22.86, y,
+    place("Connector_Generic", "Conn_01x04", nref("J"), f"{ph} (M8 direto na placa)", 22.86, y,
           {"1": f"{ph}_P", "2": f"{ph}_M", "3": f"ID{k+1}", "4": "GND"}, CONN_SENSOR)
     esd(f"{ph}_P", 43.18, y - 7.62)
     esd(f"{ph}_M", 58.42, y - 7.62)
@@ -226,7 +228,7 @@ R("2.2k", "+3V3", "SDA", 365.76, 360.68)
 R("2.2k", "+3V3", "SCL", 375.92, 360.68)
 text("Dois SPI (SPI2 e SPI3 do ESP32-S3): cada ADC tem 10 palavras de 24 bits por amostra;\n"
      "lidos em paralelo a 8 MHz levam ~32 µs dos 62,5 µs (em série seriam ~64 µs: não cabe).\n"
-     "+3V3 vem do regulador U11 (bloco 9). Pulso em ~SYNC depois de configurar os dois ADCs.", 322.58, 378.46)
+     "+3V3 vem do buck-boost TPS63001 (bloco 10). Pulso em ~SYNC depois de configurar os dois ADCs.", 322.58, 378.46)
 power("power:PWR_FLAG", 411.48, 325.12, "PWR_FLAG"); wire(411.48, 325.12, 411.48, 327.66); power("power:GND", 411.48, 327.66, "GND")
 
 # ============ 7. Identificação dos sensores ============
@@ -266,80 +268,161 @@ C("10nF 0402", "VISO_OUT", "GNDP_ISO", 464.82, 86.36, C0402)  # C46: VISOOUT (12
 text("REFIN com 100 nF: condição de teste de todas as tabelas do ADS131M08 (SBAS950B).\n"
      "Não usar o modo current-detect: o datasheet proíbe capacitor no REFIN nesse modo.", 444.5, 96.52)
 
-# ============ 9. ESP32-S3 e encaixe no Raspberry Pi 5 (rev C, 2026-12-10) ============
+# ============ 9. ESP32-S3, USB-C e ligação com a HMI (rev F, 2026-12-12) ============
 # No fim do script, como o bloco 8: as referências dos blocos 1–8 não mudam.
-text("9 · ESP32-S3 e encaixe no Raspberry Pi 5 (HAT)", 571.5, 40.64, 1.8, True)
-text("A placa encaixa na barra de 40 pinos do Pi 5 (J10, barra fêmea alta embaixo da placa). Do Pi vêm os 5 V\n"
-     "(pinos 2 e 4), o 3,3 V do Pi só para ligar o regulador e alimentar a EEPROM do HAT, a UART e o comando de EN e IO0.\n"
-     "STANDBY do Pi (5 V ligado, 3,3 V desligado): o regulador U11 desliga e nada da placa alimenta os GPIOs do Pi.\n"
-     "Gravação do firmware pelo Pi: IO0 baixo (GPIO5), pulso em EN (GPIO4) e esptool na UART (GPIO14/15).", 571.5, 45.72)
-place("Connector_Generic", "Conn_02x20_Odd_Even", nref("J"), "Raspberry Pi 5 (barra fêmea 2x20 alta)", 609.6, 114.3, {
-    "1": "PI_3V3", "2": "+5V", "3": "NC", "4": "+5V", "5": "NC", "6": "GND", "7": "PI_EN", "8": "PI_TXD",
-    "9": "GND", "10": "PI_RXD", "11": "NC", "12": "NC", "13": "NC", "14": "GND", "15": "NC", "16": "NC",
-    "17": "PI_3V3", "18": "NC", "19": "NC", "20": "GND", "21": "NC", "22": "NC", "23": "NC", "24": "NC",
-    "25": "GND", "26": "NC", "27": "ID_SD", "28": "ID_SC", "29": "PI_BOOT", "30": "GND", "31": "NC", "32": "NC",
-    "33": "NC", "34": "GND", "35": "NC", "36": "NC", "37": "NC", "38": "NC", "39": "GND", "40": "NC"},
-      "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical")
-pwr_flag("+5V", 581.66, 76.2)
-pwr_flag("PI_3V3", 591.82, 76.2)
-text("J10, pinos do Pi: 7 = GPIO4 -> EN, 29 = GPIO5 -> IO0, 8 = GPIO14 (TXD do Pi), 10 = GPIO15 (RXD do Pi),\n"
-     "27/28 = ID_SD/ID_SC (EEPROM do HAT). Os outros GPIOs ficam livres (I2S para a voz, se um dia for pelo Pi).", 571.5, 147.32)
+text("9 · ESP32-S3, USB-C e ligação com a HMI CrowPanel", 571.5, 40.64, 1.8, True)
+text("Rev F: a HMI é a Elecrow CrowPanel Advance 7\" ESP32-P4 V2.0 (02_medição/REV_F.md). Saíram o Pi 5, a EEPROM do HAT e o áudio\n"
+     "(a CrowPanel V2.0 já tem microfones ES7210, codec ES8311 e saída de alto-falante).\n"
+     "Dados: UART0 do ESP (GPIO43/44) até o UART0_OUT da CrowPanel (HY2.0-4P, 3,3 V). Alimentação da tela: +5V_HMI até o UART_5V_IN\n"
+     "(XH2.54-4P); a UART desse conector é de 5 V e fica sem ligação. Gravação e PC: USB nativa do ESP (GPIO19/20) no USB-C do aparelho.", 571.5, 60.96)
 
-# ESP32-S3-WROOM-1-N8R8: GPIO 35–37 são da PSRAM octal; 43/44 (UART0) vão ao Pi.
+J_HMI_UART = "Connector_JST:JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal"   # HY2.0 tem o mesmo passo do PH
+J_HMI_PWR = "Connector_JST:JST_XH_S4B-XH-A_1x04_P2.50mm_Horizontal"
+place("Connector_Generic", "Conn_01x04", nref("J"), "CrowPanel UART0_OUT (HY2.0-4P)", 609.6, 96.52,
+      {"1": "GND", "2": "NC", "3": "HMI_TXD", "4": "HMI_RXD"}, J_HMI_UART)
+place("Connector_Generic", "Conn_01x04", nref("J"), "CrowPanel UART_5V_IN (XH2.54-4P)", 609.6, 127.0,
+      {"1": "GND", "2": "+5V_HMI", "3": "NC", "4": "NC"}, J_HMI_PWR)
+C("22uF 10V", "+5V_HMI", "GND", 635.0, 127.0, C0805)
+text("Ordem do desenho da Elecrow (esquema V2.0): UART0_OUT = GND, VDD_3V3, TXD1, RXD1; UART_5V_IN = GND, +5V_IN, RXD3, TXD3.\n"
+     "[conferir] o pino 1 dos dois conectores na placa comprada antes de fazer os cabos. O VDD_3V3 da tela não se liga aqui.", 571.5, 147.32)
+
+# ESP32-S3-WROOM-1-N8R8: GPIO 35–37 são da PSRAM octal. Strapping (0, 3, 45, 46) sem uso externo.
 place("RF_Module", "ESP32-S3-WROOM-1", nref("U"), "ESP32-S3-WROOM-1-N8R8", 736.6, 114.3, {
     "GND": "GND", "3V3": "+3V3", "EN": "ESP_EN",
     "IO4": "SCLK_I", "IO5": "MOSI_I", "IO6": "MISO_I", "IO15": "CS_I", "IO17": "DRDY_I",
     "IO12": "SCLK_V", "IO11": "MOSI_V", "IO7": "MISO_V", "IO16": "CS_V", "IO18": "DRDY_V",
     "IO8": "~{SYNC}", "IO1": "SDA", "IO2": "SCL", "IO21": "ISOW_EN",
     "IO0": "ESP_IO0", "RXD0": "ESP_RXD", "TXD0": "ESP_TXD",
-    "USB_D-": "NC", "USB_D+": "NC", "IO3": "NC", "IO46": "NC", "IO9": "NC", "IO10": "NC", "IO13": "NC",
-    "IO14": "NC", "IO47": "NC", "IO48": "NC", "IO45": "NC", "IO35": "NC", "IO36": "NC", "IO37": "NC",
+    "USB_D-": "USB_DN", "USB_D+": "USB_DP",
+    "IO9": "CC1_ADC", "IO10": "CC2_ADC", "IO13": "CHG_INT", "IO14": "HMI_EN", "IO47": "RTC_SQW", "IO48": "BTN_PWR",
+    "IO3": "NC", "IO46": "NC", "IO45": "NC", "IO35": "NC", "IO36": "NC", "IO37": "NC",
     "IO38": "NC", "IO39": "NC", "IO40": "NC", "IO41": "NC", "IO42": "NC"})
-C("22uF 10V", "+3V3", "GND", 787.4, 96.52, C0805)               # C47: 3V3 do módulo (pino 2)
-C("100nF", "+3V3", "GND", 797.56, 96.52)                       # C48
-R("10k", "+3V3", "ESP_EN", 787.4, 124.46)                      # R70: EN, com o RC da Espressif
-C("1uF", "ESP_EN", "GND", 797.56, 124.46)                      # C49
-R("1k", "PI_EN", "ESP_EN", 807.72, 124.46)                     # R71: GPIO4 do Pi segura o EN em baixo
+C("22uF 10V", "+3V3", "GND", 787.4, 96.52, C0805)               # 3V3 do módulo (pino 2)
+C("100nF", "+3V3", "GND", 797.56, 96.52)
+R("10k", "+3V3", "ESP_EN", 787.4, 124.46)                      # EN, com o RC da Espressif
+C("1uF", "ESP_EN", "GND", 797.56, 124.46)
 place("Switch", "SW_Push", nref("SW"), "EN (reset)", 797.56, 147.32, {"1": "ESP_EN", "2": "GND"},
       "Button_Switch_SMD:SW_Push_1P1T_NO_CK_KMR2")
-R("10k", "+3V3", "ESP_IO0", 787.4, 170.18)                     # R72: IO0 em alto = partida normal
-R("1k", "PI_BOOT", "ESP_IO0", 807.72, 170.18)                  # R73: GPIO5 do Pi põe o ESP em gravação
+R("10k", "+3V3", "ESP_IO0", 787.4, 170.18)                     # IO0 em alto = partida normal
 place("Switch", "SW_Push", nref("SW"), "BOOT (IO0)", 797.56, 193.04, {"1": "ESP_IO0", "2": "GND"},
       "Button_Switch_SMD:SW_Push_1P1T_NO_CK_KMR2")
-R("100", "PI_TXD", "ESP_RXD", 762.0, 170.18)                   # R74: TXD do Pi -> RXD0 do ESP
-R("100", "ESP_TXD", "PI_RXD", 762.0, 193.04)                   # R75: TXD0 do ESP -> RXD do Pi
-text("UART0 do ESP (GPIO43/44) = ligação com o Pi e gravação pelo ROM do ESP32-S3.\n"
-     "100 Ω em série nas duas linhas; os botões EN e BOOT servem para a bancada.", 736.6, 210.82)
+R("100", "HMI_TXD", "ESP_RXD", 762.0, 170.18)                  # TXD1 da CrowPanel -> RXD0 do ESP
+R("100", "ESP_TXD", "HMI_RXD", 762.0, 193.04)                  # TXD0 do ESP -> RXD1 da CrowPanel
+text("UART0 (GPIO43/44) = ligação com a HMI; a HMI atualiza o ESP por OTA nessa UART.\n"
+     "IO9/IO10 = CC1/CC2 (ADC1), IO13 = INT do BQ25895, IO14 = HMI_EN,\n"
+     "IO47 = 1 Hz do DS3231, IO48 = botão liga/desliga (lido pelo D).", 736.6, 210.82)
 
-# Regulador: 5 V do Pi -> +3V3 da placa (ESP, ADC de corrente, isoPower, identificação).
-place("Regulator_Linear", "BD33FC0WEFJ", nref("U"), "BD33FC0WEFJ-E2 (3,3 V 1 A)", 609.6, 223.52, {
-    "VCC": "+5V", "VO": "+3V3", "GND": "GND", "EN": "PI_3V3", "NC": "NC"},
-      "Package_SO:HTSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.4x3.2mm_ThermalVias")
-C("10uF 10V", "+5V", "GND", 584.2, 241.3, C0805)                # C50: entrada
-C("22uF 10V", "+3V3", "GND", 635.0, 241.3, C0805)               # C51: saída
-C("100nF", "+3V3", "GND", 645.16, 241.3)                       # C52
-R("100k", "PI_3V3", "GND", 596.9, 241.3)                       # R76: EN em baixo se o pino do Pi ficar solto
-C("22uF 10V", "+5V", "GND", 574.04, 241.3, C0805)               # C53: 5 V junto da barra (degrau da tela)
-place("Connector_Generic", "Conn_01x03", nref("J"), "Tela (5 V, 5 V, GND)", 685.8, 223.52,
-      {"1": "+5V", "2": "+5V", "3": "GND"}, "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Horizontal")
-text("Consumo no +3V3: ~180 mA em média, picos de ~450 mA no Wi-Fi do ESP -> 0,3 W médios no regulador.\n"
-     "J11: cabo de alimentação da tela (Touch Display 2), que no Pi ia nos pinos 2/4 (5 V) e 6 (GND).\n"
-     "Os 5 V passam pela barra do Pi: tela 450 mA + placa ~200 mA.", 571.5, 256.54)
+# USB-C do aparelho: carga (VBUS -> BQ25895) e USB nativa do ESP.
+place("Connector", "USB_C_Receptacle_USB2.0_16P", nref("J"), "USB4105-GF-A", 609.6, 190.5, {
+    "VBUS": "VBUS", "CC1": "CC1", "CC2": "CC2", "D+": "USB_DP", "D-": "USB_DN",
+    "SBU1": "NC", "SBU2": "NC", "GND": "GND", "SHIELD": "GND"},
+      "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal")
+place("Power_Protection", "USBLC6-2SC6", nref("U"), "USBLC6-2SC6", 650.24, 177.8,
+      {"I/O1": "USB_DP", "I/O2": "USB_DN", "VBUS": "VBUS", "GND": "GND"})
+R("5.1k 1%", "CC1", "GND", 660.4, 203.2)                        # Rd: o aparelho é só consumidor
+R("5.1k 1%", "CC2", "GND", 670.56, 203.2)
+R("10k", "CC1", "CC1_ADC", 680.72, 203.2)
+R("10k", "CC2", "CC2_ADC", 690.88, 203.2)
+pwr_flag("VBUS", 701.04, 177.8)
+text("CC com Rd de 5,1 kΩ (funciona com a bateria morta). O ESP lê a tensão do CC ativo e ajusta o IINLIM do BQ25895:\n"
+     "0,25–0,61 V = USB padrão, 0,70–1,16 V = 1,5 A, 1,31–2,04 V = 3 A. D+/D− do BQ25895 sem ligação (as linhas são do ESP).", 571.5, 228.6)
 
-# EEPROM de identificação do HAT+ (especificação RP-008281): 24C32 em 0x50 no ID_SD/ID_SC, no 3,3 V do Pi.
-place("Memory_EEPROM", "24LC32", nref("U"), "24LC32A (ID do HAT)", 609.6, 297.18, {
-    "A0": "GND", "A1": "GND", "A2": "GND", "GND": "GND", "SDA": "ID_SD", "SCL": "ID_SC", "WP": "EE_WP",
-    "VCC": "PI_3V3"}, SOIC8)
-C("100nF", "PI_3V3", "GND", 640.08, 297.18)                    # C54
-R("3.9k", "PI_3V3", "ID_SD", 650.24, 297.18)                   # R77
-R("3.9k", "PI_3V3", "ID_SC", 660.4, 297.18)                    # R78
-R("10k", "PI_3V3", "EE_WP", 670.56, 297.18)                    # R79: gravação protegida
-place("Connector", "TestPoint", nref("TP"), "WP (ao GND para gravar)", 680.72, 309.88, {"1": "EE_WP"},
-      "TestPoint:TestPoint_Pad_D1.5mm")
-text("WP em alto: a EEPROM só aceita gravação com o ponto TP1 ligado ao GND.", 571.5, 320.04)
+# ============ 10. Bateria e alimentação (rev F) ============
+text("10 · Bateria 1S2P e alimentação (BQ25895, boost de 5 V da tela, 3,3 V)", 571.5, 266.7, 1.8, True)
+place("Battery_Management", "BQ25895RTW", nref("U"), "BQ25895RTWR", 609.6, 320.04, {
+    "VBUS": "VBUS", "D+": "NC", "D-": "NC", "STAT": "CHG_STAT", "SCL": "SCL", "SDA": "SDA",
+    "~{INT}": "CHG_INT", "OTG": "GND", "~{CE}": "GND", "ILIM": "ILIM", "TS": "TS", "~{QON}": "QON",
+    "BAT": "VBAT", "SYS": "SYS", "PGND": "GND", "SW": "CHG_SW", "BTST": "CHG_BTST", "REGN": "REGN",
+    "PMID": "PMID", "DSEL": "NC"})
+place("Device", "L", nref("L"), "1uH XAL6030", 650.24, 304.8, {"1": "CHG_SW", "2": "SYS"},
+      "Inductor_SMD:L_Coilcraft_XAL6030-XXX")
+for i, (val, top, bot, fp) in enumerate([
+        ("1uF 25V", "VBUS", "GND", C0603), ("10uF 25V", "PMID", "GND", C0805),
+        ("47nF", "CHG_BTST", "CHG_SW", C0603), ("4.7uF 10V", "REGN", "GND", C0805),
+        ("10uF 10V", "SYS", "GND", C0805), ("10uF 10V", "SYS", "GND", C0805),
+        ("10uF 10V", "VBAT", "GND", C0805)]):
+    C(val, top, bot, 571.5 + i * 10.16, 365.76, fp)
+R("120 1%", "ILIM", "GND", 642.62, 365.76)                     # ILIM: 355 / 120 Ω ≈ 3 A no máximo
+R("5.23k 1%", "REGN", "TS", 652.78, 365.76)                    # TS: divisor do datasheet para NTC 10k
+R("30.1k 1%", "TS", "GND", 662.94, 365.76)
+R("2.2k", "REGN", "CHG_LED", 571.5, 391.16)
+place("Device", "LED", nref("D"), "verde (carregando)", 586.74, 391.16, {"A": "CHG_LED", "K": "CHG_STAT"},
+      "LED_SMD:LED_0603_1608Metric")
+R("10k", "+3V3", "CHG_INT", 601.98, 391.16)
+place("Switch", "SW_Push", nref("SW"), "LIGA (QON)", 617.22, 391.16, {"1": "QON", "2": "GND"},
+      "Button_Switch_SMD:SW_Push_1P1T_NO_CK_KMR2")
+place("Connector_Generic", "Conn_01x02", nref("J"), "botão do painel (QON, GND)", 640.08, 391.16,
+      {"1": "QON", "2": "GND"}, "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal")
+place("Diode", "BAT54W", nref("D"), "BAT54W", 660.4, 391.16, {"A": "BTN_PWR", "K": "QON", "NC": "NC"})
+R("10k", "+3V3", "BTN_PWR", 675.64, 391.16)
+place("Connector_Generic", "Conn_01x02", nref("J"), "pack 1S2P 18650 com BMS (BAT+, BAT−)", 581.66, 416.56,
+      {"1": "VBAT", "2": "GND"}, "Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical")
+place("Connector_Generic", "Conn_01x02", nref("J"), "NTC do pack (10k B3435)", 627.38, 416.56,
+      {"1": "TS", "2": "GND"}, "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal")
+pwr_flag("SYS", 632.46, 281.94)
+text("BQ25895: NVDC, carga até 5 A, BATFET de até 9 A; I2C 0x6A no mesmo barramento do DS2484 (0x18), PCA9536 (0x41) e DS3231 (0x68).\n"
+     "SYS alimenta tudo, com ou sem USB. ILIM de 120 Ω limita a entrada a ≈ 3 A; o ESP baixa o IINLIM conforme o CC.\n"
+     "QON: o botão tira o BQ25895 do modo de transporte (liga). O ESP lê o mesmo botão pelo D (IO48) e, num toque longo,\n"
+     "põe o BQ25895 em modo de transporte (desliga). [conferir] valores de L, C e TS no datasheet SLUSC88 antes de fabricar.", 571.5, 444.5)
 
-sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Medição (rev C)", "2026-12-10", "C",
-              "2x ADS131M08, barreira reforçada, sensores identificados, ESP32-S3 soldado, encaixe no Pi 5")
+# Boost dos 5 V da tela: 5,1 V para compensar o Schottky DSS34 da entrada da CrowPanel.
+place("Converter_DCDC", "TPS61022", nref("U"), "TPS61022RWUR", 698.5, 314.96, {
+    "VIN": "SYS", "SW": "BST_SW", "VOUT": "+5V_BST", "FB": "BST_FB", "EN": "HMI_EN", "MODE": "GND", "GND": "GND"})
+place("Device", "L", nref("L"), "1uH XAL6030", 685.8, 287.02, {"1": "SYS", "2": "BST_SW"},
+      "Inductor_SMD:L_Coilcraft_XAL6030-XXX")
+R("750k 1%", "+5V_BST", "BST_FB", 680.72, 340.36)              # 0,6 V × (1 + 750/100) = 5,1 V
+R("100k 1%", "BST_FB", "GND", 690.88, 340.36)
+C("22uF 10V", "+5V_BST", "GND", 701.04, 340.36, C1206)
+C("22uF 10V", "+5V_BST", "GND", 711.2, 340.36, C1206)
+C("22uF 10V", "+5V_BST", "GND", 721.36, 340.36, C1206)
+C("10uF 10V", "SYS", "GND", 731.52, 340.36, C0805)
+R("100k", "+3V3", "HMI_EN", 741.68, 340.36)                    # tela ligada por padrão
+
+# Chave da tela: AO3401A no lado alto, comandada pelo 2N7002.
+place("Transistor_FET", "AO3401A", nref("Q"), "AO3401A", 767.08, 312.42,
+      {"G": "HMI_GATE", "S": "+5V_BST", "D": "+5V_HMI"})
+place("Transistor_FET", "2N7002", nref("Q"), "2N7002", 767.08, 337.82,
+      {"G": "HMI_EN", "S": "GND", "D": "HMI_PD"})
+R("47k", "+5V_BST", "HMI_GATE", 787.4, 355.6)
+R("10k", "HMI_GATE", "HMI_PD", 797.56, 355.6)                  # Vgs ≈ −4,2 V com o 2N7002 ligado
+C("100nF", "HMI_GATE", "+5V_HMI", 807.72, 355.6)               # partida suave (Miller)
+text("HMI_EN alto (padrão, pull-up): boost ligado e AO3401A conduzindo.\n"
+     "Assim a tela liga mesmo sem firmware no ESP e pode regravá-lo.\n"
+     "HMI_EN baixo: desliga a tela sem parar a medição.\n"
+     "[conferir] 2 A contínuos com a bateria em 3,0 V (TPS61022) e a partida suave.", 680.72, 368.3)
+
+# 3,3 V: buck-boost a partir do SYS (3,0–4,4 V).
+place("Regulator_Switching", "TPS63001", nref("U"), "TPS63001DRCR (3,3 V)", 698.5, 401.32, {
+    "VIN": "SYS", "VINA": "SYS_A", "EN": "SYS", "PS/SYNC": "SYS_A", "L1": "BB_L1", "L2": "BB_L2",
+    "VOUT": "+3V3", "FB": "+3V3", "GND": "GND", "PGND": "GND"})
+place("Device", "L", nref("L"), "2.2uH XAL4020", 660.4, 401.32, {"1": "BB_L1", "2": "BB_L2"},
+      "Inductor_SMD:L_Coilcraft_XAL4020-XXX")
+R("100", "SYS", "SYS_A", 680.72, 431.8)
+C("100nF", "SYS_A", "GND", 690.88, 431.8)
+C("10uF 10V", "SYS", "GND", 701.04, 431.8, C0805)
+C("22uF 10V", "+3V3", "GND", 711.2, 431.8, C0805)
+C("22uF 10V", "+3V3", "GND", 721.36, 431.8, C0805)
+C("100nF", "+3V3", "GND", 731.52, 431.8)
+pwr_flag("SYS_A", 744.22, 424.18)                             # VINA: SYS pelo filtro RC
+text("TPS63001: PS/SYNC alto = PWM fixo (menos ruído para os ADCs). Carga ≈ 180 mA, picos de ≈ 450 mA no Wi-Fi do ESP.\n"
+     "Indutores (saturação mínima): carregador 1 µH ≥ 7 A; boost 1 µH ≥ 10 A; buck-boost 2,2 µH ≥ 3 A.", 571.5, 474.98)
+
+# ============ 11. Relógio ============
+text("11 · Relógio (hora metrológica)", 762.0, 383.54, 1.8, True)
+place("Timer_RTC", "DS3231M", nref("U"), "DS3231SN# (TCXO, ±2 ppm)", 787.4, 406.4, {
+    "32KHZ": "NC", "VCC": "+3V3", "~{INT}/SQW": "RTC_SQW", "~{RST}": "NC", "GND": "GND", "VBAT": "RTC_VBAT",
+    "SDA": "SDA", "SCL": "SCL"})
+place("Device", "Battery_Cell", nref("BT"), "CR1220", 820.42, 406.4, {"+": "RTC_VBAT", "-": "GND"},
+      "Battery:BatteryHolder_Keystone_3000_1x12mm")
+pwr_flag("RTC_VBAT", 833.12, 391.16)                          # pilha do relógio
+C("100nF", "+3V3", "GND", 777.24, 431.8)
+R("10k", "+3V3", "RTC_SQW", 787.4, 431.8)
+text("Símbolo do DS3231M: mesma pinagem SOIC-16\n"
+     "do DS3231SN (pinos 5–12 ao GND, como pede\n"
+     "o datasheet). SQW em 1 Hz no IO47.", 762.0, 457.2)
+
+sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Placa principal (rev F)", "2026-12-12", "F",
+              "2x ADS131M08, barreira reforçada, sensores identificados, ESP32-S3, bateria 1S2P, HMI CrowPanel P4")
 
 # Biblioteca do projeto com o LT5400, para o ERC achar o símbolo (o mesmo texto embutido no esquema).
 pasta = os.path.dirname(os.path.abspath(sys.argv[1]))
@@ -350,3 +433,9 @@ with open(os.path.join(pasta, "PRISMA.kicad_sym"), "w", encoding="utf-8") as f:
 with open(os.path.join(pasta, "sym-lib-table"), "w", encoding="utf-8") as f:
     f.write('(sym_lib_table\n\t(version 7)\n\t(lib (name "PRISMA")(type "KiCad")(uri "${KIPRJMOD}/PRISMA.kicad_sym")'
             '(options "")(descr "Símbolos do PRISMA ANALYZER (gerados)"))\n)\n')
+
+# Biblioteca M8 compartilhada com a antiga placa adaptadora.
+import shutil
+origem_m8 = os.path.join(os.path.dirname(__file__), "..", "03_adaptador_m8", "PRISMA.pretty")
+shutil.copytree(origem_m8, os.path.join(pasta, "PRISMA.pretty"), dirs_exist_ok=True)
+shutil.copyfile(os.path.join(os.path.dirname(origem_m8), "fp-lib-table"), os.path.join(pasta, "fp-lib-table"))

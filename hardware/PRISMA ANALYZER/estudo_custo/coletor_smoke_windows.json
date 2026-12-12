@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "target": "verificador-windows",
+  "recorded_utc": "2026-12-11T17:32:02.835841+00:00",
+  "platform": "Windows-11-10.0.26100-SP0",
+  "machine": "AMD64",
+  "python": "3.14.3",
+  "qt_backend": "offscreen",
+  "offscreen": true,
+  "complete": true,
+  "mode": "DEMO, painel 1280x720, alternância de páginas a cada 5 s",
+  "measurement_s": 31.111024600002565,
+  "cpu_percent_one_core": 72.2714063232689,
+  "rss_peak_sampled_mib": null,
+  "rss_mean_mib": null,
+  "timer_lateness_p95_ms": 59.82510000030743,
+  "timer_lateness_p99_ms": 145.02680000005057,
+  "timer_lateness_max_ms": 226.3885999993363,
+  "timer_samples": 537,
+  "samples": [
+    {
+      "t_s": 1.051,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 2.137,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 3.157,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 4.226,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 5.287,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 6.3,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 7.35,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 8.408,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 9.469,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 10.485,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 11.512,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 12.585,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 13.603,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 14.633,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 15.649,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 16.656,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 17.703,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 18.709,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 19.73,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 20.78,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 21.787,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 22.8,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 23.801,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 24.929,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 25.982,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 27.028,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 28.05,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 29.056,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 30.224,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    },
+    {
+      "t_s": 31.252,
+      "rss_kib": null,
+      "peak_rss_kib": null,
+      "system_available_kib": null,
+      "swap_free_kib": null
+    }
+  ],
+  "visited_pages": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "panel_page_count": 6,
+  "limitations": [
+    "Atraso do timer não é FPS nem latência completa do toque.",
+    "Não inclui voz, comunicação real, gravação nem bateria.",
+    "Offscreen não valida tela, driver gráfico ou fluidez real.",
+    "Não aprova automaticamente substituição do computador."
+  ]
+}

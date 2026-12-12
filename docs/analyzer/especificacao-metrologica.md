@@ -2,6 +2,25 @@
 
 **Estado:** rascunho 1, 2026-12-04. Define o alvo do produto e o que a rev B das placas, o firmware e a calibração precisam cumprir. Os valores marcados **[conferir]** vêm de memória das normas e precisam ser confirmados no texto oficial antes de qualquer declaração de conformidade.
 
+**Referência normativa a revisar (pesquisa de 2026-12-11):** a publicação atual
+é a [IEC 61000-4-30:2025, edição 4, com corrigendum de julho/2026](https://webstore.iec.ch/en/publication/71611).
+O texto abaixo ainda contém referências à edição anterior. Não foi conferido
+contra o texto integral da edição 4; limites e métodos permanecem pendentes
+de revisão antes de qualquer declaração de conformidade.
+
+**Decisão do usuário em 2026-12-11:** o novo escopo tem três entradas de tensão
+(L1–N, L2–N e L3–N) e quatro de corrente (IA, IB, IC e IN), sem áudio.
+A medição adicional PE–N foi retirada dos requisitos. O terra de proteção,
+a isolação e os requisitos de segurança continuam no projeto. Os arquivos
+anteriores de hardware e firmware ainda contêm o canal antigo; sua retirada
+será implementada no redesenho da arquitetura escolhida.
+
+**Prioridade e tela confirmadas na continuação da análise:** pequena produção,
+redução de custo por aparelho e tela de 7 polegadas em 800 × 480 autorizada,
+desde que o painel continue legível. A [decisão de arquitetura](decisao-baixo-custo.md)
+define dois S3 com funções separadas e mantém dois ADS131M08 como alvo da
+próxima implementação. Isso não homologa o hardware ou os algoritmos atuais.
+
 ## 1. Alvo
 
 | Item | Decisão |
@@ -116,7 +135,7 @@ O sensor é **o maior erro da cadeia** e é tratado à parte, como a IEC 61000-4
 | Saturação | amostra no fundo de escala | marca a janela, sobe a faixa (corrente) |
 | Validade da calibração | data e identificação do último ensaio no aparelho | aviso de calibração vencida (ex.: 12 meses) |
 | Relógio | estado do NTP/GPS e deriva do RTC | marca de tempo como "não sincronizado" |
-| Ligação | fasores fundamentais de cada janela: fase ausente, sequência, corrente oposta (~180°) ou deslocada (~120°) das outras, soma I1+I2+I3 contra IN, tensão PE–N | aviso com a causa provável, depois de 5 janelas seguidas |
+| Ligação | fasores fundamentais de cada janela: fase ausente, sequência, corrente oposta (~180°) ou deslocada (~120°) das outras, soma I1+I2+I3 contra IN | aviso com a causa provável, depois de 5 janelas seguidas |
 
 **Implementado no app** (`prisma.core.analyzer_diagnostics`, menu Aquisição → Diagnóstico do PRISMA ANALYZER): validade da calibração (ausente, sem data, vencida em 12 meses, aviso 30 dias antes, ganho diferente do calibrado, não gravada), relógio, contadores da linha de estado (CRC, DRDY, sincronismo, confirmação de ganho, fila, saída, tempo de leitura acima de 80 % do período), saturação e ligação. Os achados de ligação têm histerese de 5 janelas. Dependem da rev B: deriva de ganho pela referência interna e temperatura.
 

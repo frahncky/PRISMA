@@ -40,7 +40,7 @@ BIBLIOTECAS = ("sym-lib-table", "PRISMA.kicad_sym", "fp-lib-table", "PRISMA.pret
 # das outras redes 2,75 mm, o máximo abaixo do vão de 2,8 mm dentro de cada MELF; placa_02.py
 # tira os planos e as áreas de cobre a 3 mm dos pads de alta tensão.
 CLASSES = {
-    "02": [("HV", 0.3, 2.75, 0.6, 0.3), ("Power", 0.3, 0.15, 0.6, 0.3)],
+    "02": [("HV", 0.3, 2.75, 0.6, 0.3), ("Power", 0.3, 0.15, 0.6, 0.3), ("Power5V", 0.6, 0.15, 0.6, 0.3)],
 }
 # Regras extras do DRC (arquivo .kicad_dru ao lado da placa). Na 02, a classe HV roteia a
 # 2,75 mm (o vão do MELF entre nós HV vizinhos é 2,8 mm), mas a CAT III 300 V pede 3,0 mm no
@@ -78,8 +78,9 @@ CLASSES["04"] = [("Power", 0.3, 0.15, 0.6, 0.3)]  # áudio: 0,3 mm entra de pont
 PADROES = {
     # divisor de 4 MELF (L*_H1–H3); VISO_OUT e GNDP_ISO são a saída do isoPower antes das ferrites
     "02": [("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3")]
-    + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO", "/GNDP_ISO",
-                              "/+5V")],   # rev C: 5 V do Pi para o regulador e a tela (~0,7 A)
+    + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO", "/GNDP_ISO")]
+    # rev C: 5 V do Pi para o regulador e a tela, até ~0,9 A; 0,6 mm na face aguenta ~1,7 A (IPC-2221, +10 °C)
+    + [("Power5V", "/+5V")],
 }
 PADROES["03"] = []
 PADROES["04"] = [("Power", n) for n in ("/+5V", "/SPK_P", "/SPK_N", "GND")]  # ~0,9 A de pico no alto-falante

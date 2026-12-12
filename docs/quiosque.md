@@ -50,7 +50,23 @@ python -m prisma --quiosque --port COM3 --ligacao mono  # experimento monofásic
 3. Tela sempre ligada: `sudo raspi-config` → Display Options → Screen Blanking → No.
 4. Rotação e toque: em Preferências → Screen Configuration. Para o PRISMA, a tela é só uma janela em tela cheia.
 
+## PRISMA ANALYZER rev C (placa de medição encaixada no Pi 5) — não testado
+
+Na rev C, a placa de medição encaixa na barra de 40 pinos do Pi 5, e o ESP32-S3 fala com o Pi pela UART dos GPIO14/15, a 921600 baud ([firmware](../firmware/analyzer_esp32s3/README.md#rev-c-esp32-s3-soldado-na-placa-02-encaixada-no-pi-5)).
+
+1. Ligue a UART: acrescente `dtparam=uart0=on` ao `/boot/firmware/config.txt` e reinicie. A porta é `/dev/ttyAMA0`. O console do Pi 5 fica no conector de depuração, então não disputa a porta.
+2. Abra o app com o perfil da UART, que dá os 921600 baud:
+
+   ```bash
+   .venv/bin/python -m prisma --quiosque --port /dev/ttyAMA0 --profile examples/profiles/analyzer-uart.json
+   ```
+
+   Ponha a mesma linha no `Exec=` do `prisma-quiosque.desktop`. O app acerta a hora do aparelho pelo relógio do Pi ao conectar e a cada hora. Para a hora valer sem rede, ligue a bateria do RTC no conector BAT do Pi 5.
+3. Gravar o firmware do ESP: feche o quiosque e rode `scripts/gravar_analyzer_pi.sh analyzer_revc_completa.bin` (precisa do `pip install "esptool>=5"`).
+
 ## Bateria do ANALYZER
+
+> Esta seção vale para a rev B, com a placa 01, que foi [arquivada](../arquivo/analyzer_placa_01/README.md). Na rev C, a bateria é de um UPS comprado, ainda por escolher, e a leitura dela pelo Pi ainda não existe.
 
 Com o firmware 0.16 e a placa 01 (`ANALYZER_CHARGER=1`), o painel mostra a bateria no cabeçalho: `🔋 72 %` na bateria (amarelo até 15 %, vermelho até 5 %), `⚡ 72 %` na fonte e "sem bateria" com o pack ausente. A carga é estimada pela tensão.
 

@@ -1,5 +1,21 @@
 # PRISMA ANALYZER · 02 Medição (rev C)
 
+**Revisão F em desenvolvimento (2026-12-12):** a placa passa a ficar atrás da
+HMI Elecrow CrowPanel Advance 7" P4 e reúne medição, ESP32-S3, bateria 1S2P,
+alimentação da tela e relógio. Veja o [escopo e as peças](REV_F.md). O esquema
+já sai de `ferramentas/esquema_02.py`; a PCB e os arquivos desta pasta ainda
+são da rev C/D. As notas sobre CM5 e rev D abaixo são histórico.
+
+**Arquitetura escolhida em 2026-12-11:** uma PCB principal própria com Raspberry
+Pi Compute Module, medição, áudio e alimentação integrados. Veja a
+[revisão E com CM5](REV_E_CM5.md), que substitui a proposta de HAT no Pi 5.
+Os arquivos elétricos atuais ainda são das revisões anteriores.
+
+**Revisão D em desenvolvimento (2026-12-11):** áudio I2S e quatro conectores M8
+integrados à placa principal. Veja [escopo e pendências](REV_D.md). A revisão
+integrada foi gerada separadamente em `../ferramentas/saida/integrada_rev_d/`;
+os arquivos desta pasta continuam sendo a revisão anterior até concluir o roteamento.
+
 **Estado:** rev C (2026-12-10): a placa passou a ser a única placa própria do aparelho, com o ESP32-S3 soldado e encaixada no Raspberry Pi 5 como HAT ([o que muda](#o-que-muda-na-rev-c-2026-12-10)). ERC sem erros nem avisos (`kicad-cli`); PCB gerada com `gerar_pcb.py 02` ([PCB](#pcb-rascunho-gerado)). Ainda não há protótipo. Os valores marcados **[conferir]** precisam ser confirmados no datasheet ou na norma antes de fabricar; os que já foram conferidos estão em [Conferido nos datasheets](#conferido-nos-datasheets-2026-12-06).
 
 Arquivos: [02_medição.kicad_sch](02_medição.kicad_sch), [02_medição.pdf](02_medição.pdf) e [02_medição.kicad_pcb](02_medição.kicad_pcb). Não edite no KiCad: o esquema sai de [ferramentas/esquema_02.py](../ferramentas/esquema_02.py) e a placa de [ferramentas/placa_02.py](../ferramentas/placa_02.py), e os dois são gerados e instalados aqui por:
