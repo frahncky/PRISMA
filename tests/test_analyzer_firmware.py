@@ -446,6 +446,19 @@ def test_rtc_ds3231_grava_na_virada_e_le_com_erro_de_1_ms(check):
     assert check("rtc").strip() == "ok rtc"
 
 
+def test_enlace_da_hmi_poe_crc32_em_cada_linha(check):
+    """Rev F: cada linha da UART da HMI leva TAB + CRC-32 (o do zlib) do JSON; o pq_info leva boot."""
+    import zlib
+
+    out = [line.rstrip("\r") for line in check("hmilink").splitlines() if line.strip()]
+    assert out[-1] == "ok hmilink"
+    framed = out[:-1]
+    assert len(framed) == 2
+    for line in framed:
+        body, crc = line.rsplit("\t", 1)
+        assert json.loads(body) and crc == f"{zlib.crc32(body.encode()):08X}"
+
+
 def test_carregador_bq25895_configura_renova_e_le_a_bateria(check):
     """Rev F: ICHG, IINLIM pelo CC da USB-C, watchdog do chip, leitura e estimativa da carga."""
     out = check("charger").splitlines()

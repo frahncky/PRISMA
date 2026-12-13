@@ -57,6 +57,7 @@
 #include "ads131m.h"
 #include "analyzer_acq.h"
 #include "bq25895.h"
+#include "hmi_link.h"
 #include "analyzer_cal.h"
 #include "pq_core.h"
 #include "pq_json.h"
@@ -119,8 +120,9 @@
 #if ANALYZER_REV_F && !ARDUINO_USB_CDC_ON_BOOT
 #error "Rev F: o PC fica na USB nativa e a HMI na UART0; compile com ARDUINO_USB_CDC_ON_BOOT=1"
 #endif
-// UART0 (GPIO43/44) até a CrowPanel na rev F: mesmas linhas e comandos da USB. A UART0 também
-// solta as mensagens do ROM na partida; o leitor da HMI se ressincroniza pela quebra de linha.
+// UART0 (GPIO43/44) até a CrowPanel na rev F: mesmas linhas e comandos da USB, cada linha com
+// TAB + CRC-32 no fim (lib/analyzer_acq/hmi_link), nos dois sentidos. A UART0 também solta as
+// mensagens do ROM na partida: sem CRC, a HMI as descarta.
 #ifndef ANALYZER_HMI_UART
 #define ANALYZER_HMI_UART ANALYZER_REV_F
 #endif
@@ -197,7 +199,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.18.0"
+#define ANALYZER_FIRMWARE "0.19.0"
 #endif
 
 // ---------- watchdog ----------
@@ -332,6 +334,7 @@ selftest::SelfTest selfTest;         // só o laço usa
 cal::Settings settings;
 bool settingsSaved = false;  // em uso = gravado na flash
 Preferences prefs;
+uint32_t bootCount = 0;  // partidas contadas na NVS: "boot" do pq_info
 pq::Config baseCfg;  // fs, OSR, filtro: fixos desde a partida
 portMUX_TYPE handoff = portMUX_INITIALIZER_UNLOCKED;
 pq::Config appliedCfg;  // calibração aplicada (settings + sensores identificados + temperatura)
@@ -682,7 +685,9 @@ void processing(void *) {
 // ---------- saída: USB CDC e um cliente TCP ----------
 uint32_t usbDropBytes = 0, tcpDropBytes = 0;
 #if ANALYZER_HMI_UART
-uint32_t hmiDropBytes = 0;
+uint32_t hmiDropBytes = 0, hmiCrcErrors = 0;
+
+void hmiWrite(const uint8_t *data, size_t n, void *) { Serial0.write(data, n); }
 #endif
 
 #if ANALYZER_WIFI
@@ -790,8 +795,9 @@ void writeOut(const uint8_t *data, size_t len) {
     else usbDropBytes += len;  // host sem ler: a linha incompleta é descartada pelo parser
   }
 #if ANALYZER_HMI_UART
-  if (Serial0.availableForWrite() >= static_cast<int>(len)) Serial0.write(data, len);
-  else hmiDropBytes += len;  // UART cheia: a HMI descarta a linha incompleta
+  const size_t framed = hmilink::framedSize(data, len);
+  if (Serial0.availableForWrite() >= static_cast<int>(framed)) hmilink::frame(data, len, hmiWrite, nullptr);
+  else hmiDropBytes += framed;  // UART cheia: nada sai, para não cortar uma linha
 #endif
 #if ANALYZER_WIFI
   if (tcpClient && tcpClient.connected()) {
@@ -818,6 +824,7 @@ void sendInfo() {
   i.pga = settings.pga;
   i.calId = settings.id;
   i.serial = deviceSerial();
+  i.boot = bootCount;
   const size_t n = pqjson::info(i, line, sizeof line);
   if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
 }
@@ -1190,12 +1197,20 @@ void handle(const pqjson::Command &cmd, bool usb) {
 
 // Comandos do host: uma linha JSON por comando, pela USB, pela UART da HMI (rev F) ou pelo TCP.
 // usb = caminho com acesso físico (USB e HMI): só ele muda calibração e relógio.
+// crc = linha com TAB + CRC-32 (UART da HMI): sem ele, ou errado, a linha é descartada.
 struct LineIn {
   bool usb;
-  char buf[128];
+  bool crc;
+  char buf[128 + hmilink::kSuffix];
   size_t len = 0;
   void feed(int c) {
     if (c == 0x0A || c == 0x0D) {
+      if (len && crc && hmilink::verify(buf, len) != hmilink::Check::Ok) {
+#if ANALYZER_HMI_UART
+        ++hmiCrcErrors;
+#endif
+        len = 0;
+      }
       if (len) {
         buf[len] = 0;
         pqjson::Command cmd;
@@ -1209,12 +1224,12 @@ struct LineIn {
     }
   }
 };
-LineIn usbIn{true};
+LineIn usbIn{true, false};
 #if ANALYZER_HMI_UART
-LineIn hmiIn{true};
+LineIn hmiIn{true, true};
 #endif
 #if ANALYZER_WIFI
-LineIn tcpIn{false};
+LineIn tcpIn{false, false};
 #endif
 void serviceNetwork() {
 #if ANALYZER_WIFI
@@ -1276,11 +1291,13 @@ void serviceIso() {}
 const char *isoText() { return ""; }
 #endif
 
-// Bytes que não couberam na UART da HMI (rev F): a HMI parou de ler ou a saída passou de 92 KB/s.
+// UART da HMI (rev F): bytes que não couberam (a HMI parou de ler ou a saída passou de 92 KB/s)
+// e comandos descartados por CRC ausente ou errado.
 const char *hmiText() {
-  static char text[40];
+  static char text[64];
 #if ANALYZER_HMI_UART
-  snprintf(text, sizeof text, ",\"hmi_drop_bytes\":%lu", static_cast<unsigned long>(hmiDropBytes));
+  snprintf(text, sizeof text, ",\"hmi_drop_bytes\":%lu,\"hmi_crc_err\":%lu", static_cast<unsigned long>(hmiDropBytes),
+           static_cast<unsigned long>(hmiCrcErrors));
 #else
   text[0] = 0;
 #endif
@@ -1379,6 +1396,15 @@ void setup() {
   digitalWrite(ANALYZER_PIN_SYNC, HIGH);
   pinMode(ANALYZER_PIN_DRDY_I, INPUT_PULLUP);
 
+  {
+    Preferences boot;  // contador de partidas: a HMI distingue o reinício do S3 de uma linha perdida
+    if (boot.begin("boot", false)) {
+      bootCount = boot.getUInt("n", 0) + 1;
+      if (!bootCount) bootCount = 1;  // 0 quer dizer "sem contador" no pq_info
+      boot.putUInt("n", bootCount);
+      boot.end();
+    }
+  }
   fs = ads131m::dataRateMilliHz(osrCode(), ANALYZER_CLKIN_HZ) / 1000.0f;
   baseCfg.fs = fs;
   baseCfg.osr = ANALYZER_OSR;

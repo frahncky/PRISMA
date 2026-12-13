@@ -74,6 +74,52 @@ int main(void) {
     const char ack[]="{\"type\":\"pq_ack\",\"cmd\":\"wave\",\"ok\":0,\"error\":\"busy\"}\n";
     hmi_feed(&stream,&state,ack,sizeof ack-1);
     assert(state.ack_count==1 && !state.ack_ok && strcmp(state.ack_error,"busy")==0);
-    puts("HMI telemetry: framing, channels, sequence, wave mapping/atomicity, event ring, ACK: OK");
+    // Enlace com CRC-32: vetor padrao, comando enquadrado e volta.
+    assert(hmi_crc32("123456789",9)==0xCBF43926u);
+    char framed[160];
+    size_t fl=hmi_frame_command("{\"cmd\":\"info\"}",framed,sizeof framed);
+    assert(fl==14+HMI_CRC_SUFFIX+1 && framed[14]=='\t' && framed[fl-1]=='\n');
+    size_t check_len=fl-1;
+    assert(hmi_link_check(framed,&check_len)==1 && check_len==14);
+    assert(hmi_frame_command("{\"a\":\"\t\"}",framed,sizeof framed)==0);  // TAB no JSON: recusa
+    assert(hmi_frame_command("{\"cmd\":\"info\"}",framed,24)==0);         // nao cabe
+    hmi_state_t link={0};
+    hmi_stream_t strict={0};
+    strict.require_crc=true;
+    const char *body="{\"type\":\"pq_info\",\"protocol\":1,\"calibrated\":1,\"boot\":5}";
+    char line[256];
+    int ln=snprintf(line,sizeof line,"%s\t%08lX\r\n",body,(unsigned long)hmi_crc32(body,strlen(body)));
+    for (int i=0;i<ln;++i) hmi_feed(&strict,&link,line+i,1);
+    assert(link.have_info && link.have_boot && link.boot==5 && link.calibrated && link.crc_errors==0);
+    line[3]^=1;  // um bit trocado no JSON
+    hmi_feed(&strict,&link,line,(size_t)ln);
+    assert(link.crc_errors==1 && link.invalid==0);
+    const char rom[]="ESP-ROM:esp32s3-20210327\r\n{\"type\":\"pq_info\",\"protocol\":1,\"calibrated\":0}\n";
+    hmi_feed(&strict,&link,rom,sizeof rom-1);
+    assert(link.crc_missing==2 && link.calibrated);  // sem CRC: descartadas, nada muda
+    // Janelas 0..2 com CRC; o S3 reinicia (boot 6) e recomeca do 0: sem perdidas.
+    for (unsigned seq=0;seq<3;++seq) {
+        char w[256];
+        int wn=snprintf(w,sizeof w,"{\"type\":\"pq_window\",\"seq\":%u,\"flags\":0,\"hz\":60,"
+            "\"v\":[127,127,127],\"i\":[1,1,1,0],\"p\":[1,1,1]}",seq);
+        wn+=snprintf(w+wn,sizeof w-wn,"\t%08lX\n",(unsigned long)hmi_crc32(w,(size_t)wn));
+        hmi_feed(&strict,&link,w,(size_t)wn);
+    }
+    assert(link.windows==3 && link.missing==0 && link.restarted==0);
+    body="{\"type\":\"pq_info\",\"protocol\":1,\"calibrated\":0,\"boot\":6}";
+    ln=snprintf(line,sizeof line,"%s\t%08lx\n",body,(unsigned long)hmi_crc32(body,strlen(body)));  // hex minusculo
+    hmi_feed(&strict,&link,line,(size_t)ln);
+    assert(link.boot==6 && link.restarted==1 && !link.have_seq && !link.calibrated);
+    {
+        char w[256];
+        int wn=snprintf(w,sizeof w,"{\"type\":\"pq_window\",\"seq\":0,\"flags\":0,\"hz\":60,"
+            "\"v\":[127,127,127],\"i\":[1,1,1,0],\"p\":[1,1,1]}");
+        wn+=snprintf(w+wn,sizeof w-wn,"\t%08lX\n",(unsigned long)hmi_crc32(w,(size_t)wn));
+        hmi_feed(&strict,&link,w,(size_t)wn);
+    }
+    assert(link.windows==4 && link.missing==0 && link.restarted==1);  // reinicio contado uma vez
+    const char badboot[]="{\"type\":\"pq_info\",\"protocol\":1,\"calibrated\":1,\"boot\":0}";
+    assert(hmi_decode(&link,badboot,sizeof badboot-1)==-1);
+    puts("HMI telemetry: framing, channels, sequence, wave mapping/atomicity, event ring, ACK, CRC link, boot: OK");
     return 0;
 }

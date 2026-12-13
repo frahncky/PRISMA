@@ -192,10 +192,11 @@ void hmi_ui_update(const hmi_state_t *s,bool stale,const char *storage) {
     }
     snprintf(buf,sizeof buf,
         "%s\nJanelas: %llu | perdidas: %llu | reinicios/recuos: %llu\n"
-        "Invalidas: %llu | longas: %llu | flags: 0x%08lx%s\n"
-        "Ultimo ACK: %s | %s %s",
+        "Invalidas: %llu | longas: %llu | CRC errado/ausente: %llu/%llu | S3 boot %lu\n"
+        "flags: 0x%08lx%s | Ultimo ACK: %s | %s %s",
         storage,(unsigned long long)s->windows,(unsigned long long)s->missing,(unsigned long long)s->restarted,
-        (unsigned long long)s->invalid,(unsigned long long)s->oversized,(unsigned long)s->flags,
+        (unsigned long long)s->invalid,(unsigned long long)s->oversized,(unsigned long long)s->crc_errors,
+        (unsigned long long)s->crc_missing,(unsigned long)s->boot,(unsigned long)s->flags,
         stale ? " | SEM DADOS ATUAIS" : "",s->ack_command,s->ack_count ? (s->ack_ok ? "OK" : "ERRO") : "--",s->ack_error);
     lv_label_set_text(diagnostics,buf);
 }

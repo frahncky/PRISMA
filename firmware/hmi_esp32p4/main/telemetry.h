@@ -6,6 +6,8 @@
 #define HMI_LINE_MAX 10240
 #define HMI_WAVE_POINTS 400
 #define HMI_EVENTS 24
+// Enlace da UART com o S3: cada linha termina em TAB + CRC-32 (zlib) do JSON em 8 hex.
+#define HMI_CRC_SUFFIX 9
 
 typedef struct {
     char kind[16];
@@ -32,12 +34,17 @@ typedef struct {
     uint32_t ack_count;
     bool ack_ok;
     char ack_command[24], ack_error[96];
+    // Enlace: linhas descartadas por CRC errado ou ausente; partida do S3 (boot do pq_info).
+    uint64_t crc_errors, crc_missing;
+    uint32_t boot;
+    bool have_boot, have_info;
 } hmi_state_t;
 
 typedef struct {
     char line[HMI_LINE_MAX + 1];
     size_t used;
     bool discard;
+    bool require_crc;  // true: linha sem TAB + CRC e descartada (as do ROM do S3 na partida)
     void (*on_message)(const char *line, size_t length, void *context);
     void *context;
 } hmi_stream_t;
@@ -49,3 +56,9 @@ int hmi_decode(hmi_state_t *state, const char *line, size_t length);
 // Alimentar bytes de UART; aceita fragmentacao e descarta linha longa ate '\n'.
 // Retorna quantidade de janelas aplicadas neste bloco.
 unsigned hmi_feed(hmi_stream_t *stream, hmi_state_t *state, const char *data, size_t length);
+// CRC-32/ISO-HDLC (zlib).
+uint32_t hmi_crc32(const void *data, size_t length);
+// 1: CRC confere e *length passa a excluir o sufixo; 0: sem sufixo; -1: CRC errado ou malformado.
+int hmi_link_check(const char *line, size_t *length);
+// Comando para o S3: json + TAB + CRC + "\n" em out. Retorna o comprimento, ou 0 se nao couber.
+size_t hmi_frame_command(const char *json, char *out, size_t capacity);

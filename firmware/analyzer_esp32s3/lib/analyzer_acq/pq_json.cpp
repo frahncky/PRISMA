@@ -168,6 +168,7 @@ size_t info(const Info &i, char *out, size_t capacity) {
     o.f("]");
   }
   if (i.serial && i.serial[0]) o.f(",\"serial\":\"%s\"", i.serial);
+  if (i.boot) o.f(",\"boot\":%lu", (unsigned long)i.boot);
   return o.end();
 }
 

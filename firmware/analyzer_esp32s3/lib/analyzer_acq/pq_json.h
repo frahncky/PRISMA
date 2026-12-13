@@ -56,6 +56,7 @@ struct Info {
   const char *calId = "";
   const uint8_t *pga = nullptr;  // ganho dos 8 canais (opcional)
   const char *serial = "";      // número de série (MAC de fábrica, 12 dígitos hex); "" = não sai
+  uint32_t boot = 0;            // contador de partidas (NVS): a HMI distingue o reinício; 0 = não sai
 };
 
 size_t info(const Info &i, char *out, size_t capacity);

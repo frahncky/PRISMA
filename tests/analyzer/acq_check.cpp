@@ -47,6 +47,7 @@
 #include "analyzer_acq.h"
 #include "analyzer_cal.h"
 #include "bq25895.h"
+#include "hmi_link.h"
 #include "pq_core.h"
 #include "pq_json.h"
 #include "sensor_id.h"
@@ -1449,7 +1450,63 @@ int chargerMode() {
   return 0;
 }
 
+// acq_check hmilink: CRC-32 e enquadramento da UART com a HMI (lib/analyzer_acq/hmi_link) e o
+// campo boot do pq_info. Imprime as linhas enquadradas (para o teste em Python) e "ok hmilink".
+int hmiLinkMode() {
+  expect(hmilink::crc32("123456789", 9) == 0xCBF43926u && hmilink::crc32("", 0) == 0, "CRC-32 padrão");
+  char tail[hmilink::kSuffix];
+  hmilink::suffix("123456789", 9, tail);
+  expect(memcmp(tail, "\tCBF43926", hmilink::kSuffix) == 0, "sufixo TAB + 8 hex maiúsculos");
+
+  // Duas linhas (uma com CR LF, outra só com LF) e uma vazia.
+  const char data[] = "{\"a\":1}\r\n\r\n{\"b\":2}\n";
+  const uint8_t *bytes = reinterpret_cast<const uint8_t *>(data);
+  std::string out;
+  hmilink::frame(bytes, sizeof data - 1,
+                 [](const uint8_t *d, size_t n, void *ctx) { static_cast<std::string *>(ctx)->append((const char *)d, n); },
+                 &out);
+  expect(hmilink::framedSize(bytes, sizeof data - 1) == out.size() && out.size() == 2 * (7 + 9 + 2),
+         "tamanho enquadrado");
+  fputs(out.c_str(), stdout);
+
+  // Volta: cada linha confere e perde o sufixo.
+  size_t pos = 0, lines = 0;
+  while (pos < out.size()) {
+    size_t eol = out.find("\r\n", pos);
+    std::string line = out.substr(pos, eol - pos);
+    size_t n = line.size();
+    expect(hmilink::verify(line.data(), n) == hmilink::Check::Ok && n == 7 && line[0] == '{', "volta");
+    pos = eol + 2;
+    ++lines;
+  }
+  expect(lines == 2, "duas linhas");
+
+  auto check = [](const char *s) {
+    size_t n = strlen(s);
+    return hmilink::verify(s, n);
+  };
+  expect(check("ESP-ROM:esp32s3-20210327") == hmilink::Check::Missing, "mensagem do ROM: sem sufixo");
+  expect(check("{\"cmd\":\"info\"}") == hmilink::Check::Missing, "sem sufixo");
+  expect(check("\tCBF4392") == hmilink::Check::Missing, "curta demais");
+  expect(check("123456789\tcbf43926") == hmilink::Check::Ok, "hex minúsculo aceito");
+  expect(check("123456788\tCBF43926") == hmilink::Check::Bad, "um byte trocado");
+  expect(check("123456789\tCBF4392G") == hmilink::Check::Bad, "hex inválido");
+  expect(check("123456789\tCBF43927") == hmilink::Check::Bad, "CRC errado");
+
+  // boot no pq_info: sai com o contador, não sai com 0.
+  pqjson::Info info{"0.18.0", 16000, 60, 127, pq::Wiring::ThreePhase4W, 1, 1};
+  char line[640];
+  info.boot = 7;
+  expect(pqjson::info(info, line, sizeof line) && strstr(line, ",\"boot\":7}"), "boot no pq_info");
+  info.boot = 0;
+  expect(pqjson::info(info, line, sizeof line) && !strstr(line, "boot"), "sem contador: sem boot");
+  if (failures) return 1;
+  printf("ok hmilink\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && strcmp(argv[1], "hmilink") == 0) return hmiLinkMode();
   if (argc >= 2 && strcmp(argv[1], "charger") == 0) return chargerMode();
   if (argc >= 2 && strcmp(argv[1], "rtc") == 0) return rtcMode();
   if (argc >= 2 && strcmp(argv[1], "selftest") == 0) return selfTestMode(argc, argv);

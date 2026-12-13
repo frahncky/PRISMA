@@ -26,10 +26,10 @@ static bool command(const char *json) {
     (void)json;
     return false;
 #else
-    if (CONFIG_PRISMA_HMI_UART_TX<0 || strlen(json)>126) return false;
-    char line[128];
-    int n=snprintf(line,sizeof line,"%s\n",json);
-    return n>0 && n<(int)sizeof line && uart_write_bytes(UART_NUM_1,line,n)==n;
+    if (CONFIG_PRISMA_HMI_UART_TX<0) return false;
+    char line[127+HMI_CRC_SUFFIX+2];  // o S3 aceita ate 127 bytes de JSON por comando
+    const size_t n=hmi_frame_command(json,line,sizeof line);
+    return n>0 && uart_write_bytes(UART_NUM_1,line,n)==(int)n;
 #endif
 }
 #if !CONFIG_PRISMA_HMI_DEMO
@@ -93,6 +93,7 @@ void app_main(void) {
         UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE));
     ESP_ERROR_CHECK(uart_driver_install(UART_NUM_1,32768,2048,0,NULL,0));
     stream.on_message=hmi_storage_enqueue;
+    stream.require_crc=CONFIG_PRISMA_HMI_LINK_CRC;
 #endif
     lv_display_t *display=bsp_display_start();
     ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
@@ -124,7 +125,8 @@ void app_main(void) {
         snapshot=state;
         bool stale=!state.valid || now-last_window_us>2000000;
         xSemaphoreGive(state_lock);
-        if (now-last_query>=10000000) {
+        // Sem identificacao (HMI recem-ligada ou S3 calado), pede info a cada 1 s; depois, a cada 10 s.
+        if (now-last_query>=(snapshot.have_info ? 10000000 : 1000000)) {
             command("{\"cmd\":\"info\"}");
             command("{\"cmd\":\"wave\",\"every\":10}");
             last_query=now;

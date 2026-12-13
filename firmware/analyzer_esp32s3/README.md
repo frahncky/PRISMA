@@ -133,7 +133,7 @@ Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica s
 
 ### Rev F (placa principal atrás da CrowPanel P4)
 
-Ambiente `analyzer_revf` (firmware 0.18). O ESP32-S3-WROOM-1-N8R8 fica soldado na [placa principal](../../hardware/analyzer/placa_principal/REV_F.md), presa atrás da CrowPanel Advance 7" ESP32-P4. A medição (SPI, ~SYNC, I2C, autoteste e identificação dos sensores) é a da rev B. Muda o resto:
+Ambiente `analyzer_revf` (firmware 0.18; enlace com CRC desde o 0.19). O ESP32-S3-WROOM-1-N8R8 fica soldado na [placa principal](../../hardware/analyzer/placa_principal/REV_F.md), presa atrás da CrowPanel Advance 7" ESP32-P4. A medição (SPI, ~SYNC, I2C, autoteste e identificação dos sensores) é a da rev B. Muda o resto:
 
 | GPIO | Uso | `build_flags` |
 |---|---|---|
@@ -147,8 +147,9 @@ Ambiente `analyzer_revf` (firmware 0.18). O ESP32-S3-WROOM-1-N8R8 fica soldado n
 | 47 | 1 Hz do DS3231 | não usado: o RTC é lido pela virada do registrador dos segundos |
 | 48 | botão liga/desliga (pelo BAT54W) | ainda não usado (modo de transporte: pendente) |
 
-- **Dois caminhos confiáveis:** a USB (PC) e a UART0 (CrowPanel). As linhas saem pelos dois, e os comandos que mudam o aparelho (calibração, relógio) valem pelos dois, porque os dois pedem acesso físico. O TCP continua só de leitura. Bytes que não couberam na UART saem em `hmi_drop_bytes`.
-- **ROM na UART0:** na partida, a ROM do S3 solta mensagens a 115200 baud na UART0. O leitor da HMI descarta o que não é linha JSON válida e se ressincroniza pela quebra de linha.
+- **Dois caminhos confiáveis:** a USB (PC) e a UART0 (CrowPanel). As linhas saem pelos dois, e os comandos que mudam o aparelho (calibração, relógio) valem pelos dois, porque os dois pedem acesso físico. O TCP continua só de leitura.
+- **Enlace com CRC (firmware 0.19):** na UART0 cada linha termina em TAB + CRC-32 do JSON (`lib/analyzer_acq/hmi_link`), nos dois sentidos. Comando da HMI sem CRC ou com CRC errado é descartado e contado em `hmi_crc_err`. Bytes que não couberam na UART saem em `hmi_drop_bytes`; o corte é por linhas inteiras. O `pq_info` traz `boot`, o contador de partidas na NVS, para a HMI distinguir o reinício do S3. Formato em [protocolo.md](../../docs/analyzer/protocolo.md#enlace-uart-com-a-hmi-rev-f).
+- **ROM na UART0:** na partida, a ROM do S3 solta mensagens a 115200 baud na UART0. Sem CRC, a HMI as descarta e se ressincroniza pela quebra de linha.
 - **RTC e carregador ligados por padrão** (`ANALYZER_RTC`, `ANALYZER_CHARGER`): ver [Carregador e bateria](#carregador-e-bateria-libanalyzer_acqbq25895-firmware-018).
 - **Gravação:** pela USB-C do aparelho (`pio run -e analyzer_revf -t upload`). Pela HMI, a atualização vai pela UART com o OTA do aplicativo, que ainda não existe.
 
@@ -343,7 +344,7 @@ Escalas e PN tirados do datasheet (SLUSC88), **[conferir]** na bancada, assim co
 - `ring`, `ring_high`, `ring_overflow`: tamanho da fila, maior ocupação e amostras perdidas por fila cheia.
 - `proc_max_us`: maior tempo de `pq::Engine::push` nos últimos 5 s, ou seja, o processamento de uma janela. Tem de ficar bem abaixo da duração de uma fila cheia.
 - `windows`, `flagged_windows`, `synced`: janelas, janelas marcadas e sincronismo com a rede.
-- `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída. Na rev F, também `hmi_drop_bytes` (UART da CrowPanel).
+- `psram`, `heap_free`, `out_drop_lines`, `usb_drop_bytes`, `tcp_drop_bytes`: memória e perdas de saída. Na rev F, também `hmi_drop_bytes` e `hmi_crc_err` (UART da CrowPanel: bytes descartados por fila cheia e comandos recusados por CRC).
 - `reset`, `wdt` (firmware 0.15): motivo da última partida (1 ligado, 2 pino EN, 3 software, 4 pânico, 5 watchdog, 6 sono, 7 queda de tensão, 8 USB, 0 outro) e watchdog ligado (1) ou não (0). O app avisa quando a partida foi por pânico, watchdog ou queda de tensão.
 - `mqtt`, `mqtt_sent`, `mqtt_drop` (só com `PRISMA_MQTT_URI`): cliente parado (0), desconectado (1) ou conectado (2); mensagens postas na fila; mensagens descartadas (rede caída ou fila cheia).
 - `rtc`, `rtc_offset_ms`, `rtc_temp` (só com `ANALYZER_RTC=1`): RTC ausente (0), sem hora (1, troque a bateria) ou ok (2); diferença para o NTP/PC na última leitura; temperatura do DS3231 (°C).
@@ -376,6 +377,7 @@ pio run -e analyzer_psram -t upload                 # grava (escolha o ambiente 
 
 - `test_analyzer_firmware.py` compila no PC `lib/ads131m`, `lib/analyzer_acq`, `lib/pq_core` e `tests/analyzer/acq_check.cpp`. Confere o driver (comandos, registradores, CRC), a fila, a conversão com o PGA e a cadeia completa com quadros de 24 bits: medições, marcas de CRC e de saturação, e as linhas JSON.
 - `test_analyzer_firmware.py` também passa o driver do BQ25895 (`acq_check charger`) por um chip simulado: partida, ICHG, IINLIM pelo CC, watchdog expirado, falhas que zeram na leitura, NTC aberto, leitura e estimativa da carga. `tests/test_battery.py` confere o diagnóstico, o indicador no painel e o desligamento no quiosque.
+- `test_analyzer_firmware.py` também confere o enlace da HMI (`acq_check hmilink`): CRC-32 contra o `zlib`, enquadramento, linhas sem sufixo ou com CRC errado e o `boot` do `pq_info`. `test_hmi_telemetry.py` compila o decodificador da HMI com o ensaio C.
 - `test_analyzer_mqtt.py` passa as linhas do `acq_check` pelo roteador de `lib/iot` (`tests/analyzer/mqtt_check.cpp`) e confere tópicos, QoS, retenção, o limite do estado e do autoteste e o payload sem CR LF.
 - `test_pq_core.py` mede a exatidão do núcleo com sinais conhecidos que passam pelo modelo do filtro do ADC.
 - `test_analyzer_firmware.py` também passa a saída do firmware pelo decodificador do app (`prisma.core.analyzer`) e confere os comandos nos dois sentidos. `test_ui_analyzer.py` confere a tela do app com janelas, agregações, eventos e forma de onda do aparelho.

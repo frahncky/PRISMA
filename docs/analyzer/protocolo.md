@@ -9,8 +9,25 @@ O PRISMA ANALYZER mede no próprio aparelho, pelo método da IEC 61000-4-30 clas
 
 `, publicadas num broker. Ver [Publicação MQTT](#publicação-mqtt).
 - **Linhas JSON:** ASCII, uma mensagem por linha, terminada em `\r\n`, com no máximo 8 KB. O aparelho só manda linhas inteiras.
-- **Integridade:** não há CRC na linha. A USB e o TCP já detectam erro, e uma linha truncada falha no parser JSON e é descartada. As falhas da **medição** vêm nas marcas (`flags`) de cada resultado.
+- **UART com a HMI** (rev F, firmware 0.19): UART0 do S3 até o P4 da CrowPanel, 921600 8N1, as mesmas linhas com CRC no fim. Ver [Enlace UART com a HMI](#enlace-uart-com-a-hmi-rev-f).
+- **Integridade:** na USB e no TCP não há CRC na linha: o transporte já detecta erro, e uma linha truncada falha no parser JSON e é descartada. Na UART com a HMI, cada linha leva CRC-32. As falhas da **medição** vêm nas marcas (`flags`) de cada resultado.
 - **Tempo:** `start` conta amostras desde a partida do aparelho (`fs` em `pq_info`). Com o relógio acertado (NTP, comando `time` ou RTC), `pq_window`, `pq_agg`, `pq_event` e `pq_freq` trazem também `utc`: a hora UTC da primeira amostra, em ms desde 1970. Sem relógio, o campo não vem.
+
+## Enlace UART com a HMI (rev F)
+
+Vale só na UART0 entre o S3 e a CrowPanel; a USB e o TCP continuam sem sufixo.
+
+```text
+{"type":"pq_window","seq":41,...}\t<CRC de 8 hex>\r\n
+{"cmd":"info"}\t865FFBE4\n
+```
+
+- **CRC:** depois do JSON vêm um TAB e o CRC-32 dele em 8 dígitos hexadecimais (o aparelho manda maiúsculos; os dois lados aceitam minúsculos). É o CRC-32/ISO-HDLC, o mesmo do `zlib.crc32`, sobre os bytes do JSON, sem o TAB e sem o fim de linha. JSON válido não tem TAB cru, então o sufixo é inequívoco.
+- **Nos dois sentidos:** o S3 descarta comando sem CRC ou com CRC errado e conta em `hmi_crc_err` (linha de estado). A HMI descarta linha com CRC errado e, com `PRISMA_HMI_LINK_CRC` (padrão), também a sem CRC: as mensagens do ROM do S3 na partida caem aí.
+- **Comprimento:** a linha termina no `\n`; o sufixo não muda os limites (8 KB do aparelho para a HMI, 127 bytes de JSON por comando).
+- **Partida do S3:** o `pq_info` traz `boot`, o contador de partidas guardado na NVS do S3. Com outro `boot`, a HMI conta um reinício, recomeça a sequência sem acusar janelas perdidas e marca a energia como incompleta. Sem o `pq_info` (perdido), o recuo de `seq` também conta como reinício.
+- **Partida da HMI:** sem identificação, a HMI pede `info` a cada 1 s; depois, a cada 10 s. O S3 responde com `pq_info` e `pq_config`, e as janelas seguem sem interrupção: a medição não depende da HMI.
+- **Banda:** a 921600 baud cabem 92 KB/s; o aparelho manda cerca de 18 KB/s em média, e o sufixo acrescenta 9 bytes por linha. O que não cabe na fila da UART é descartado por linhas inteiras e contado em `hmi_drop_bytes`.
 
 ## Aparelho → host
 
@@ -28,6 +45,7 @@ Sai na partida e em resposta ao comando `info`.
 - `clock`: `none` (não acertado), `host` (comando `time`), `ntp` ou `rtc` (lida do DS3231 com bateria, firmware 0.11 com `ANALYZER_RTC=1`: sem NTP e sem PC, ou com os dois calados por 2 h).
 - `calibrated`: 1 se a calibração em uso foi lida da flash, tem identificação e cada canal está no ganho em que foi calibrado. Com 0, os valores são nominais ou a escala foi medida em outro ganho.
 - `pga`: ganho do PGA de cada canal (faixa de medição). `pga_v` e `pga_i` repetem o de V1 e o de I1.
+- `boot` (firmware 0.19): contador de partidas do S3 (NVS, a partir de 1). Não sai se a NVS falhar.
 - `serial` (firmware 0.13): número de série, o MAC de fábrica do ESP32-S3 em 12 dígitos hexadecimais maiúsculos (eFuse, não muda com o firmware). O app recusa outro formato. Firmware anterior não manda o campo.
 
 - `wiring`: `1p` (monofásico), `3w` (trifásico 3 fios) ou `4w` (trifásico 4 fios).

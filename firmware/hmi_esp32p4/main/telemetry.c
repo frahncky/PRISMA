@@ -1,5 +1,6 @@
 #include "telemetry.h"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include "cJSON.h"
@@ -115,12 +116,24 @@ int hmi_decode(hmi_state_t *state, const char *line, size_t length) {
     int result = -1;
     if (!cJSON_IsString(type)) goto done;
     if (strcmp(type->valuestring, "pq_info") == 0) {
-        uint32_t protocol;
+        uint32_t protocol, boot = 0;
         if (!integer(root, "protocol", &protocol) || protocol != 1) goto done;
         const cJSON *cal = cJSON_GetObjectItemCaseSensitive(root, "calibrated");
         if (!(cJSON_IsBool(cal) || (cJSON_IsNumber(cal) &&
              (cal->valuedouble == 0 || cal->valuedouble == 1)))) goto done;
+        if (cJSON_HasObjectItem(root, "boot") && (!integer(root, "boot", &boot) || boot == 0)) goto done;
+        if (boot) {
+            // Outra partida do S3: a sequencia recomeca sem contar janelas perdidas.
+            if (state->have_boot && boot != state->boot) {
+                state->restarted++;
+                state->have_seq = false;
+                state->energy_incomplete = true;
+            }
+            state->boot = boot;
+            state->have_boot = true;
+        }
         state->calibrated = cJSON_IsTrue(cal) || (cJSON_IsNumber(cal) && cal->valuedouble == 1);
+        state->have_info = true;
         result = 2;
     } else if (strcmp(type->valuestring, "pq_window") == 0) {
         // The large wave/history state must never be copied onto a task's stack.
@@ -214,6 +227,39 @@ done:
     return result;
 }
 
+uint32_t hmi_crc32(const void *data, size_t length) {
+    const uint8_t *p = data;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < length; ++i) {
+        crc ^= p[i];
+        for (int b = 0; b < 8; ++b) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+    }
+    return ~crc;
+}
+
+int hmi_link_check(const char *line, size_t *length) {
+    const size_t n = *length;
+    if (n < HMI_CRC_SUFFIX || line[n - HMI_CRC_SUFFIX] != '\t') return 0;
+    uint32_t want = 0;
+    for (size_t i = n - 8; i < n; ++i) {
+        const char c = line[i];
+        const int v = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 :
+                      c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+        if (v < 0) return -1;
+        want = (want << 4) | (uint32_t)v;
+    }
+    if (hmi_crc32(line, n - HMI_CRC_SUFFIX) != want) return -1;
+    *length = n - HMI_CRC_SUFFIX;
+    return 1;
+}
+
+size_t hmi_frame_command(const char *json, char *out, size_t capacity) {
+    const size_t n = strlen(json);
+    if (!n || memchr(json, '\t', n) || memchr(json, '\n', n) || n + HMI_CRC_SUFFIX + 2 > capacity) return 0;
+    const int w = snprintf(out, capacity, "%s\t%08lX\n", json, (unsigned long)hmi_crc32(json, n));
+    return w > 0 && (size_t)w < capacity ? (size_t)w : 0;
+}
+
 unsigned hmi_feed(hmi_stream_t *stream, hmi_state_t *state, const char *data, size_t length) {
     unsigned applied = 0;
     for (size_t i = 0; i < length; ++i) {
@@ -221,11 +267,17 @@ unsigned hmi_feed(hmi_stream_t *stream, hmi_state_t *state, const char *data, si
         if (ch == '\n') {
             if (!stream->discard && stream->used) {
                 if (stream->line[stream->used-1] == '\r') stream->used--;
-                stream->line[stream->used] = '\0';
-                const int r = hmi_decode(state, stream->line, stream->used);
-                if (r < 0) state->invalid++;
-                if (r == 1) applied++;
-                if (r >= 0 && stream->on_message) stream->on_message(stream->line,stream->used,stream->context);
+                size_t used = stream->used;
+                const int link = hmi_link_check(stream->line, &used);
+                if (link < 0) state->crc_errors++;
+                else if (link == 0 && stream->require_crc) state->crc_missing++;
+                else {
+                    stream->line[used] = '\0';
+                    const int r = hmi_decode(state, stream->line, used);
+                    if (r < 0) state->invalid++;
+                    if (r == 1) applied++;
+                    if (r >= 0 && stream->on_message) stream->on_message(stream->line,used,stream->context);
+                }
             }
             stream->used = 0;
             stream->discard = false;

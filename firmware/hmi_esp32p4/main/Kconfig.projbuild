@@ -9,6 +9,13 @@ config PRISMA_HMI_ROTATE_180
         Na caixa, a CrowPanel fica de cabeca para baixo em relacao ao
         desenho da Elecrow: bornes em cima e USB-C embaixo. O LVGL gira a
         imagem e o toque. Desligue so para usar a tela solta na bancada.
+config PRISMA_HMI_LINK_CRC
+    bool "Exigir CRC-32 nas linhas da UART"
+    default y
+    help
+        O S3 (firmware 0.19+, rev F) termina cada linha em TAB + CRC-32. Linha sem
+        CRC e descartada (as mensagens do ROM do S3 na partida, firmware antigo).
+        Linha com CRC errado e sempre descartada.
 config PRISMA_HMI_UART_RX
     int "GPIO RX: recebe TX do S3"
     range -1 54
