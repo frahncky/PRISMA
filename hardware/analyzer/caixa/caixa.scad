@@ -1,11 +1,15 @@
 // Caixa do PRISMA ANALYZER para a CrowPanel Advance 7" ESP32-P4 com a placa principal atrás dela.
 // Protótipo impresso na Bambu Lab P2S (mesa de 256 × 256 mm), OpenSCAD 2021.01.
 //
-//   openscad -D 'peca="frente"' -o stl/frente.stl caixa.scad   frente, paredes, faixa dos bornes e do pack
+//   openscad -D 'peca="frente"' -o stl/frente.stl caixa.scad   frente e paredes, bordas rentes à tela
+//   openscad -D 'peca="berco"'  -o stl/berco.stl  caixa.scad   berço entre as placas: bornes (rede) e pack
 //   openscad -D 'peca="tampa"'  -o stl/tampa.stl  caixa.scad   tampa traseira (entra por dentro das paredes)
 //   openscad -D 'peca="teste"'  -o stl/teste.stl  caixa.scad   faixa de teste dos furos (imprimir antes)
 //   openscad -D 'peca="montagem"' caixa.scad                   conjunto com as placas, só para ver
 //   openscad -D 'peca="conferencia"' -o x.stl caixa.scad       interseção das peças com as placas: tem de sair vazia
+//   openscad -D 'vista="frente"' -D alfa_frente=1 --camera=0,0,0,0,0,0,0 --autocenter --viewall
+//            --projection=o --imgsize=1400,1250 --colorscheme=Tomorrow -o img/frente.png caixa.scad
+//            (frente opaca; depois recortar a borda vazia)
 //
 // Coordenadas ("vista F"): olhando o aparelho de frente, x da esquerda para a direita e y de CIMA para BAIXO,
 // em mm, a partir do canto de cima à esquerda da placa da CrowPanel; z é a profundidade, a partir da face de
@@ -15,12 +19,17 @@
 // O aparelho fica girado 180° em relação à vista do KiCad: a ilha da rede (canto de baixo à esquerda no
 // KiCad) fica em cima à esquerda, junto dos bornes. Na vista F, x = x do KiCad e y = 104 − y do KiCad.
 // A imagem da tela gira por software (LVGL). Medidas a conferir na peça estão marcadas [conferir].
+//
+// Bordas rentes à tela (pedido do usuário, 2026-12-12): não há faixa em cima. Os bornes e o pack ficam no
+// vão entre a CrowPanel e a placa principal, num berço impresso à parte; o vão passa de 15 para 32 mm.
 
 include <volumes.scad>   // caixas envolventes das peças das duas placas (gerado por volumes.py)
 
 peca = "montagem";
 vista = "";                // "frente": só para gerar imagens (gira a montagem)
-mostrar_frente = true;  mostrar_tampa = true;  explodir = 0;
+mostrar_frente = true;  mostrar_tampa = true;  mostrar_berco = true;  explodir = 0;
+alfa_frente = 0.35;        // transparência da frente na montagem; 1 na imagem de frente (senão as paredes aparecem)
+alfa_tampa = 0.5;          // transparência da tampa na montagem; 1 na imagem de trás fechada
 
 // --- placas: a da CrowPanel e a principal têm o mesmo contorno e os mesmos furos ---
 PW = 176.9;  PH = 104;                                     // .brd da Elecrow
@@ -29,8 +38,10 @@ FURO_ILHA = 0;                                               // índice em furos
 
 // --- CrowPanel (STEP da Elecrow, 2025-12-29) ---
 vidro = [6, 2, 164.9, 100];                                 // x, y, largura, altura (centrado na placa)
-jan_c = [PW / 2, PH / 2];                                    // centro da área ativa [conferir: suposta no centro]
-jan = [157, 89];                                             // área ativa de 155 × 87 mais 1 mm de cada lado
+aba = 1.5;                                                   // a frente cobre 1,5 mm da borda do vidro
+jan_c = [vidro[0] + vidro[2] / 2, vidro[1] + vidro[3] / 2];
+jan = [vidro[2] - 2 * aba, vidro[3] - 2 * aba];             // o vidro inteiro aparece: a borda preta dele em volta
+                                                             // da área ativa (155 × 87) faz parte da tela [conferir]
 chanfro_jan = 1.5;                                           // chanfro de 45° na borda de fora da janela
 pilha_vidro = 6.0;                                           // frente do vidro até a frente da placa (STEP)
 folga_vidro = 0.3;                                           // o vidro não é apertado; fita de espuma de 0,5 mm na borda
@@ -41,30 +52,30 @@ t = 2.5;                                                     // paredes
 tt = 2.5;                                                    // tampa
 z_crow = tf + pilha_vidro + folga_vidro;                     // frente da placa da CrowPanel (topo dos ressaltos)
 z_crow_costas = z_crow + 1.7;
-vao = 15;                                                    // espaçador M-F M3 × 15 entre as placas: o J2 e o J10
-                                                             // da CrowPanel são verticais e o plugue vem para trás
+vao = 32;                                                    // entre as placas: o berço dos bornes e do pack.
+                                                             // Furos de cima: M-F M3 × 6, orelha do berço (6 mm) e
+                                                             // M-F M3 × 20; furos de baixo: M-F M3 × 12 + 20
 z_placa = z_crow_costas + vao;                               // face de baixo da placa principal
 z_topo = z_placa + 1.6;
-esp_tampa = 8;                                               // espaçador M-F M3 × 8 da placa até a tampa
+esp_tampa = 8;                                               // espaçador M-F M3 × 8 da placa até a tampa (os M8)
 z_tampa = z_topo + esp_tampa;                                // face de dentro da tampa
 D = z_tampa + tt;                                            // profundidade total
 
-// --- interior: folgas em volta das placas e faixa de cima (bornes e pack) ---
+// --- interior: folgas em volta das placas ---
 fe = 0.6;                                                    // esquerda
 fd = 1.5;                                                    // direita: a USB-C da CrowPanel vai até x 177,9; os plugues
                                                              // de 90° (J11, J13, J14, J15) ficam sobre a placa
-fb = 8;                                                      // embaixo: plugue do J10, que dá a volta até o J2 da CrowPanel
-faixa = 41;                                                  // em cima: pack 1S2P (37 mm) e corpo dos bornes
-IX0 = -fe;  IX1 = PW + fd;  IY0 = -faixa;  IY1 = PH + fb;
+fc = 0.6;                                                    // em cima
+fb = 6;                                                      // embaixo: plugue do J10 (até y 107), que dá a volta até o
+                                                             // J2 da CrowPanel [conferir a dobra dos fios]
+IX0 = -fe;  IX1 = PW + fd;  IY0 = -fc;  IY1 = PH + fb;
 X0 = IX0 - t;  X1 = IX1 + t;  Y0 = IY0 - t;  Y1 = IY1 + t;
 W = X1 - X0;  H = Y1 - Y0;
 r_ext = 4;  r_int = r_ext - t;
 
 // --- separação da rede (CAT III 300 V; reforçada: 6,5 mm no ar) ---
-xb = 101;                                                    // parede entre o compartimento dos bornes e o do pack
-yb = -1.5;                                                   // parede entre os bornes e a borda de cima da CrowPanel
 // Fosso da ilha na placa (vista F): x 78,4–85,6 para y ≤ 59,2 e y 52–59,2 para x ≤ 85,6, canto arredondado.
-fosso_x = 82;  fosso_y = 55.6;  fosso_r = 8.6;               // linha de centro da nervura da tampa
+fosso_x = 82;  fosso_y = 55.6;  fosso_r = 8.6;               // linha de centro das paredes do berço e da nervura da tampa
 
 // --- chapa V-0 sobre a ilha (protótipo em PLA): PC V-0 ou FR4 sem cobre, colada na tampa entre a nervura e
 // as paredes, com recorte no espaçador de náilon do furo da ilha ---
@@ -78,22 +89,36 @@ module chapa_v0_2d() difference() {
 }
 module chapa_v0() translate([0, 0, z_tampa - v0_esp]) linear_extrude(v0_esp) chapa_v0_2d();
 
+// --- berço (entre as placas) ---
+b_folga = 0.3;                                               // do berço até as paredes da frente
+b_z0 = z_crow_costas + 6;                                    // face de baixo do piso: a peça mais alta das costas da
+                                                             // CrowPanel sob o berço tem 5,5 mm
+b_piso = 1.5;  b_parede = 2;  b_tampo = 1.5;
+b_z1 = z_placa - 0.5;                                        // topo das paredes e do tampo, 0,5 mm abaixo da placa
+orelha = 6;                                                  // orelhas nos furos de cima, entre os espaçadores
+faixa_x = 108;                                               // parede entre a faixa dos bornes N e PE e o pack
+faixa_y = 38;                                                // parede de baixo da faixa (sob o tampo)
+
 // --- painel ---
 borne_d = 12.2;                                              // Hirschmann SEB 2610: furo de 12,2 mm, painel até 6 mm
-bornes = [["L1", 10], ["L2", 30], ["L3", 50], ["N", 70], ["PE", 90]];  // x, na face de cima; passo de 20 mm (porcas)
+// x, na face de cima; passo de 20 mm (porcas). O L1 fica a 7 mm do espaçador do furo da ilha.
+bornes = [["L1", 17], ["L2", 37], ["L3", 57], ["N", 77], ["PE", 97]];
 borne_porca = 19.5;  borne_corpo = [12, 34];                 // Ø da porca e corpo (Ø, comprimento) por dentro [conferir]
-z_borne = (tf + z_tampa) / 2;
-reforco = 1.5;                                               // parede de 4 mm em volta dos furos de painel
-// Botão liga/desliga de 8 mm na face DIREITA, no vão entre as placas, entre as duas USB-C da CrowPanel
-// (y 46–58): a porca (envelope de Ø13) cabe nos 15 mm do vão. Não há lugar na faixa ao lado do pack.
-botao = [52, 18, 8.2, 13, 20];                               // y, z, furo, porca, corpo [conferir]
+// No meio entre o piso e o tampo do berço: a junta da parede da frente com a do berço tem 12,7 mm do furo até
+// o piso e até o tampo (6,5 mm além da borda do furo de 12,2 mm).
+z_borne = (b_z0 + b_z1) / 2;
+y_porca = IY0 + b_folga + b_parede;                          // a porca aperta a parede do berço contra a da frente
+// Botão liga/desliga de 8 mm na face DIREITA, no meio do vão entre as placas, entre as duas USB-C da CrowPanel
+// (y 46–58).
+botao = [52, z_crow_costas + vao / 2, 8.2, 13, 20];          // y, z, furo, porca, corpo [conferir]
 m8_x = [112, 128, 144, 160];  m8_y = 9;                      // J6–J9, saem pela tampa
 m8_d = 12.4;                                                 // rosca M12 × 1; furo redondo: o conector é soldado na placa
 usb = [134, 13, 8, z_topo + 1.24];                            // USB-C J12 na parede de baixo: x, largura, altura, z do centro
 
-// --- pack 1S2P (2 × 18650 com BMS), deitado na faixa, à direita da parede da rede [conferir] ---
-pack = [xb + 2 + 0.6, IY0 + 1.5, 70, 37, 18.5];              // x, y, comprimento, altura, espessura
-z_pack = tf + 2;                                             // apoiado em 3 trilhos de 2 mm
+// --- pack 1S2P (2 × 18650 com BMS), em pé no berço, à direita da faixa da rede [conferir] ---
+pack = [faixa_x + b_parede + 0.5, 1, 37, 70, 18.5];          // x, y, largura (x), comprimento (y), espessura (z)
+z_pack = b_z0 + b_piso + 2;                                  // apoiado em 3 trilhos de 2 mm
+pack_x1 = pack[0] + pack[2];  pack_y1 = pack[1] + pack[3];
 
 // --- fixação ---
 piloto = 2.6;                                                // furo para a rosca macho do espaçador M-F (M3 × 6)
@@ -111,23 +136,23 @@ module bloco(x0, y0, z0, x1, y1, z1) translate([x0, y0, z0]) cube([x1 - x0, y1 -
 module texto(s, tam, x, y, prof = 0.6)   // gravado na face da frente, legível de frente
     translate([x, y, -0.01]) linear_extrude(prof + 0.01) mirror([0, 1, 0])
         text(s, size = tam, halign = "center", valign = "center", font = "Liberation Sans:style=Bold");
+module texto_cima(s, tam, x, z, prof = 0.6)   // gravado na face de cima, legível de cima (o pé da letra na frente)
+    translate([x, Y0 + prof, z]) rotate([90, 0, 0]) linear_extrude(prof + 0.01)
+        text(s, size = tam, halign = "center", valign = "center", font = "Liberation Sans:style=Bold");
 
 // furo passante na parede de cima (eixo y), na profundidade z
-module furo_cima(x, z, d) translate([x, Y0 - 1, z]) rotate([-90, 0, 0]) cylinder(d = d, h = t + reforco + 2);
-module reforco_cima(x, z, d) translate([x, IY0 - 0.01, z]) rotate([-90, 0, 0]) cylinder(d = d, h = reforco);
+module furo_cima(x, z, d) translate([x, Y0 - 1, z]) rotate([-90, 0, 0]) cylinder(d = d, h = t + b_folga + b_parede + 2);
 
-// nervura de largura 2 ao longo da linha de centro do fosso
-module nervura_fosso(z0, z1) {
-    translate([0, 0, z0]) linear_extrude(z1 - z0) {
-        translate([fosso_x - 1, -2.5]) square([2, fosso_y - fosso_r + 2.5]);
-        translate([IX0, fosso_y - 1]) square([fosso_x - fosso_r - IX0, 2]);
-        translate([fosso_x - fosso_r, fosso_y - fosso_r]) intersection() {
-            difference() { circle(r = fosso_r + 1, $fn = 96); circle(r = fosso_r - 1, $fn = 96); }
-            square(fosso_r + 2);
-        }
-        translate([fosso_x - 1, -3.5]) square([xb - fosso_x, 2]);   // até a parede da faixa
+// linha de centro do fosso, com largura 2, a partir de y_ini
+module fosso_2d(y_ini) {
+    translate([fosso_x - 1, y_ini]) square([2, fosso_y - fosso_r - y_ini]);
+    translate([IX0 + b_folga, fosso_y - 1]) square([fosso_x - fosso_r - IX0 - b_folga, 2]);
+    translate([fosso_x - fosso_r, fosso_y - fosso_r]) intersection() {
+        difference() { circle(r = fosso_r + 1, $fn = 96); circle(r = fosso_r - 1, $fn = 96); }
+        square(fosso_r + 2);
     }
 }
+module nervura_fosso(z0, z1) translate([0, 0, z0]) linear_extrude(z1 - z0) fosso_2d(IY0 + b_folga);
 
 // ----------------------------------------- volumes de fora (compra) ----------------------------------------
 module vol_m8(x) {
@@ -136,7 +161,7 @@ module vol_m8(x) {
     translate([x, m8_y, D]) cylinder(d = 17, h = 2.5, $fn = 6);                  // porca chata [conferir]
 }
 module vol_borne(x) {
-    translate([x, IY0 + reforco, z_borne]) rotate([-90, 0, 0]) cylinder(d = borne_porca, h = 4, $fn = 6);
+    translate([x, y_porca, z_borne]) rotate([-90, 0, 0]) cylinder(d = borne_porca, h = 4, $fn = 6);
     translate([x, IY0, z_borne]) rotate([-90, 0, 0]) cylinder(d = borne_corpo[0], h = borne_corpo[1]);
     translate([x, Y0 - 12, z_borne]) rotate([-90, 0, 0]) cylinder(d = 15, h = 12);  // por fora
 }
@@ -154,12 +179,13 @@ plugues = [[157.0, 38.0, z_topo + 0.3, 164.7, 49.5, z_topo + 6.0],     // J11 (X
            [13.5, 103.0, z_topo + 0.3, 22.5, 107.0, z_topo + 4.8],     // J10 (PH 4): UART até a CrowPanel
            [13.0, 96.0, z_crow_costas, 23.0, 101.8, z_crow_costas + 11.5],   // plugue no J2 da CrowPanel (HY2.0)
            [169.4, 13.8, z_crow_costas, 174.7, 25.8, z_crow_costas + 11.5]]; // plugue no J10 da CrowPanel (XH)
+module vol_pack() bloco(pack[0], pack[1], z_pack, pack_x1, pack_y1, z_pack + pack[4]);
 module vol_fora() {
     for (x = m8_x) vol_m8(x);
     for (b = bornes) vol_borne(b[1]);
     vol_botao();
     for (p = plugues) bloco(p[0], p[1], p[2], p[3], p[4], p[5]);
-    bloco(pack[0], pack[1], z_pack, pack[0] + pack[2], pack[1] + pack[3], z_pack + pack[4]);
+    vol_pack();
     bloco(0, 0, z_placa, PW, PH, z_topo);                                    // placa principal
     chapa_v0();
 }
@@ -187,25 +213,8 @@ module frente() {
                 translate([0, 0, tf]) linear_extrude(D) ret(IX0, IY0, IX1 - IX0, IY1 - IY0, r_int);
             }
             for (f = furos) ressalto(f);
-            // paredes da rede: entre bornes e pack (até a tampa) e sobre a borda de cima da CrowPanel
-            bloco(xb, IY0 - 0.01, tf - 0.01, xb + 2, yb, z_tampa);
-            bloco(IX0 - 0.01, yb - 2, tf - 0.01, xb + 2, yb, z_placa - 0.5);
-            // reforço dos furos de painel
-            for (b = bornes) reforco_cima(b[1], z_borne, borne_d + 10);
-            // berço do pack: 3 trilhos de 2 mm e paredes de 10 mm (a parede da rede faz o lado esquerdo)
-            for (i = [0 : 2]) bloco(pack[0] + 8 + i * 25, pack[1] + 2, tf - 0.01, pack[0] + 12 + i * 25,
-                                    pack[1] + pack[3] - 2, z_pack);
-            difference() {
-                bloco(pack[0] - 0.6, pack[1] - 0.01 - 1.5, tf - 0.01, pack[0] + pack[2] + 2.5,
-                      pack[1] + pack[3] + 2.5, tf + 10);
-                bloco(pack[0] - 1, pack[1] - 2, tf - 1, pack[0] + pack[2] + 0.5, pack[1] + pack[3] + 0.5, tf + 11);
-                for (i = [0 : 1]) bloco(pack[0] + 20 + i * 30, pack[1] - 3, tf + 3, pack[0] + 25 + i * 30,
-                                        pack[1] + pack[3] + 3, tf + 7);   // passagem das abraçadeiras
-            }
-            // borda de cima: as abas da tampa entram por baixo dela
-            bloco(IX0, IY0 - 0.01, z_tampa + 1, IX1, IY0 + 1.2, D);
         }
-        // janela da tela, com chanfro por fora
+        // janela do vidro, com chanfro por fora
         hull() {
             translate([jan_c[0] - jan[0] / 2, jan_c[1] - jan[1] / 2, -1]) cube([jan[0], jan[1], tf + 2]);
             translate([jan_c[0] - jan[0] / 2 - chanfro_jan, jan_c[1] - jan[1] / 2 - chanfro_jan, -1])
@@ -216,14 +225,76 @@ module frente() {
         // USB-C do aparelho (J12): abertura para a capa do plugue entrar [conferir com o cabo]
         translate([usb[0] - usb[1] / 2, IY1 - 0.1, usb[3] - usb[2] / 2])
             cube([usb[1], t + 1, usb[2]]);
-        // ventilação embaixo (entrada), só do lado de baixa tensão
-        for (x = [102 : 4 : 126]) translate([x, IY1 - 0.1, tf + 6]) cube([2, t + 1, 16]);
-        for (x = [144 : 4 : 172]) translate([x, IY1 - 0.1, tf + 6]) cube([2, t + 1, 16]);
-        // marcações
-        for (b = bornes) texto(b[0], 4.5, b[1], IY0 + 6);
-        texto("CAT III 300 V", 5, 50, IY0 + 15);
-        texto("PRISMA ANALYZER", 6, (xb + 2 + IX1) / 2, IY0 + 20);
-        texto("I/O", 3, (vidro[0] + vidro[2] + X1) / 2, botao[0]);   // o botão fica na face direita, nesta altura
+        // ventilação: entrada embaixo e saída em cima, sobre o pack, só do lado de baixa tensão
+        for (x = [102 : 4 : 126]) translate([x, IY1 - 0.1, z_crow_costas + 4]) cube([2, t + 1, 22]);
+        for (x = [144 : 4 : 172]) translate([x, IY1 - 0.1, z_crow_costas + 4]) cube([2, t + 1, 22]);
+        for (x = [pack[0] + 4 : 4 : pack_x1 - 4]) translate([x, Y0 - 1, z_pack + 2]) cube([2, t + 2, 14]);
+        marcacoes_frente();
+        marcacoes_cima();
+    }
+}
+
+module marcacoes_frente() {   // gravadas na frente; na montagem também aparecem pintadas, para a imagem
+    texto("PRISMA ANALYZER", 5, jan_c[0], (jan_c[1] + jan[1] / 2 + chanfro_jan + Y1) / 2);
+    texto("I/O", 3, (jan_c[0] + jan[0] / 2 + chanfro_jan + X1) / 2, botao[0]);   // o botão fica na face direita
+}
+module marcacoes_cima() {     // na face de cima, entre os bornes e a frente
+    for (b = bornes) texto_cima(b[0], 4.5, b[1], z_borne - 12.5);
+    texto_cima("CAT III 300 V", 4, (pack[0] + pack_x1) / 2, z_borne - 12.5);
+}
+
+// ----------------------------------------------------- berço ----------------------------------------------
+// Fica no vão entre as placas, preso pelas 5 porcas dos bornes (a parede dele fica atrás da parede de cima da
+// frente) e pelas orelhas nos 2 furos de cima, entre os espaçadores. Na esquerda é o compartimento da rede:
+// piso do lado da CrowPanel, paredes na linha do fosso da ilha até 0,5 mm da placa principal e tampo sobre a
+// faixa dos bornes N e PE, que passa da ilha. Só fica aberto para a ilha, onde os fios chegam aos furos J1–J5.
+// Na direita é o berço do pack. Imprimir com o piso na mesa; o tampo é uma ponte de 38 mm em y.
+module berco_2d() {
+    x0 = IX0 + b_folga;  y0 = IY0 + b_folga;
+    // ilha, até a linha de centro do fosso
+    translate([x0, y0]) square([fosso_x - fosso_r - x0, fosso_y + 1 - y0]);
+    translate([x0, y0]) square([fosso_x + 1 - x0, fosso_y - fosso_r - y0]);
+    translate([fosso_x - fosso_r, fosso_y - fosso_r]) intersection() { circle(r = fosso_r + 1, $fn = 96); square(fosso_r + 2); }
+    // faixa dos bornes N e PE
+    translate([fosso_x - 1, y0]) square([faixa_x + b_parede - fosso_x + 1, faixa_y + b_parede - y0]);
+    // berço do pack
+    translate([faixa_x, y0]) square([pack_x1 + 0.5 + b_parede - faixa_x, pack_y1 + 0.5 + b_parede - y0]);
+    // braço até a orelha do furo de cima à direita
+    translate([faixa_x, y0]) square([IX1 - b_folga - faixa_x, 7.5 - y0]);
+}
+
+module berco() {
+    y0 = IY0 + b_folga;
+    zp = b_z0 + b_piso;                                                       // face de cima do piso
+    intersection() {   // dentro do contorno de dentro da caixa, com os cantos arredondados dele
+    translate([0, 0, b_z0 - 1]) linear_extrude(b_z1 - b_z0 + 2)
+        ret(IX0 + b_folga, IY0 + b_folga, IX1 - IX0 - 2 * b_folga, IY1 - IY0 - 2 * b_folga, max(r_int - b_folga, 0.5));
+    difference() {
+        union() {
+            translate([0, 0, b_z0]) linear_extrude(b_piso) berco_2d();
+            // orelhas: em cima de um M-F M3 × 6; o M-F M3 × 20 entra por cima
+            bloco(IX0 + b_folga, y0, b_z0, 6.8, 7.5, b_z0 + orelha);
+            bloco(169, y0, b_z0, IX1 - b_folga, 7.5, b_z0 + orelha);
+            // compartimento da rede
+            bloco(7.2, y0, b_z0, faixa_x + b_parede, y0 + b_parede, b_z1);          // parede dos bornes
+            bloco(faixa_x, y0, b_z0, faixa_x + b_parede, faixa_y + b_parede, b_z1);  // parede do lado do pack
+            bloco(fosso_x - 1, faixa_y, b_z0, faixa_x + b_parede, faixa_y + b_parede, b_z1);
+            translate([0, 0, b_z0]) linear_extrude(b_z1 - b_z0) fosso_2d(faixa_y);
+            bloco(fosso_x - 1, y0, b_z1 - b_tampo, faixa_x + b_parede, faixa_y + b_parede, b_z1);   // tampo
+            // berço do pack: 3 trilhos de 2 mm e paredes de 10 mm, com passagem para 2 abraçadeiras
+            for (dy = [4, 28, 52]) bloco(pack[0] + 2, pack[1] + dy, zp - 0.01, pack_x1 - 2, pack[1] + dy + 4, z_pack);
+            difference() {
+                union() {
+                    bloco(faixa_x, faixa_y, zp - 0.01, faixa_x + b_parede, pack_y1 + 0.5 + b_parede, zp + 10);
+                    bloco(pack_x1 + 0.5, y0, zp - 0.01, pack_x1 + 0.5 + b_parede, pack_y1 + 0.5 + b_parede, zp + 10);
+                    bloco(faixa_x, pack_y1 + 0.5, zp - 0.01, pack_x1 + 0.5 + b_parede, pack_y1 + 0.5 + b_parede, zp + 10);
+                }
+                for (dy = [42, 62]) bloco(faixa_x - 1, pack[1] + dy, zp + 3, pack_x1 + 4, pack[1] + dy + 5, zp + 7);
+            }
+        }
+        for (b = bornes) furo_cima(b[1], z_borne, borne_d);
+        for (i = [0, 1]) translate([furos[i][0], furos[i][1], b_z0 - 1]) cylinder(d = 3.3, h = orelha + 2);
+    }
     }
 }
 
@@ -239,21 +310,15 @@ module tampa() {
         union() {
             translate([0, 0, z_tampa]) linear_extrude(tt)
                 ret(IX0 + folga, IY0 + folga, IX1 - IX0 - 2 * folga, IY1 - IY0 - 2 * folga, max(r_int - folga, 0.5));
-            // nervura sobre o fosso da ilha e até a parede da faixa (os componentes no caminho viram rebaixos)
+            // nervura sobre o fosso da ilha (os componentes no caminho viram rebaixos)
             difference() {
                 nervura_fosso(z_placa - 0.2, z_tampa + 0.01);
                 for (v = VP) bloco(v[0] - 0.5, v[1] - 0.5, v[2] - 0.5, v[3] + 0.5, v[4] + 0.5, v[5] + 0.5);
                 bloco(-1, -0.5, z_placa - 0.5, PW + 1, PH + 0.5, z_topo + 0.5);
             }
-            // canaleta sobre a parede da rede (o caminho pela junta passa de 6,5 mm)
-            for (x = [xb - 0.3 - 1.5, xb + 2 + 0.3]) bloco(x, IY0 + folga, z_tampa - 3, x + 1.5, yb, z_tampa + 0.01);
         }
-        // a faixa de cima fica com 1 mm, por baixo da borda da parede
-        bloco(IX0 - 1, IY0 - 1, z_tampa + 1, IX1 + 1, IY0 + 1.2 + 0.3, D + 1);
         for (f = furos) escareado(f[0], f[1]);
         for (x = m8_x) translate([x, m8_y, z_tampa - 1]) cylinder(d = m8_d, h = tt + 2);
-        // ventilação (saída) no alto do compartimento do pack, longe da rede
-        for (y = [IY0 + 6 : 4 : IY0 + 30]) translate([pack[0] + 6, y, z_tampa - 1]) cube([pack[2] - 12, 2, tt + 2]);
     }
 }
 
@@ -263,7 +328,6 @@ module teste() {
     difference() {
         union() {
             cube([90, 30, t]);                                          // parede, impressa em pé
-            translate([15, 15, t - 0.01]) cylinder(d = borne_d + 10, h = reforco);
             translate([0, 30, 0]) cube([90, 2, 20]);                    // pé
             translate([82, 8, 0]) cylinder(d = 7, h = z_crow - tf + t);
         }
@@ -288,35 +352,48 @@ module placas() {
     color([0.6, 0.6, 0.65]) for (x = m8_x) vol_m8(x);
     color([0.8, 0.1, 0.1]) for (b = bornes) vol_borne(b[1]);
     color([0.3, 0.3, 0.3]) vol_botao();
-    color([0.2, 0.3, 0.8]) bloco(pack[0], pack[1], z_pack, pack[0] + pack[2], pack[1] + pack[3], z_pack + pack[4]);
+    color([0.2, 0.3, 0.8]) vol_pack();
     color([0.9, 0.9, 0.9]) for (p = plugues) bloco(p[0], p[1], p[2], p[3], p[4], p[5]);
     color([0.95, 0.85, 0.3, 0.8]) chapa_v0();
-    color([0.85, 0.85, 0.8]) for (f = furos) {          // espaçadores (o da ilha é de náilon)
+    color([0.85, 0.85, 0.8]) for (f = furos) {          // espaçadores (os do furo da ilha são de náilon)
         translate([f[0], f[1], z_crow_costas]) cylinder(d = 6.35, h = vao, $fn = 6);
         translate([f[0], f[1], z_topo]) cylinder(d = 6.35, h = esp_tampa, $fn = 6);
     }
 }
 
 if (peca == "frente") frente();
+else if (peca == "berco") berco();
 else if (peca == "tampa") tampa();
 else if (peca == "teste") teste();
 else if (peca == "conferencia") intersection() {
-    union() { frente(); tampa(); }
+    union() { frente(); berco(); tampa(); }
     union() {
         for (v = concat(VC, VP))
             bloco(v[0] + 0.05, v[1] + 0.05, v[2] + 0.05, v[3] - 0.05, v[4] - 0.05, v[5] - 0.05);
         // o que é de compra, menos as faces de apoio de propósito (porcas, flanges, roscas nos furos)
         for (p = plugues) bloco(p[0] + 0.05, p[1] + 0.05, p[2] + 0.05, p[3] - 0.05, p[4] - 0.05, p[5] - 0.05);
-        bloco(pack[0] + 0.05, pack[1] + 0.05, z_pack + 0.05, pack[0] + pack[2] - 0.05, pack[1] + pack[3] - 0.05,
-              z_pack + pack[4] - 0.05);
+        bloco(pack[0] + 0.05, pack[1] + 0.05, z_pack + 0.05, pack_x1 - 0.05, pack_y1 - 0.05, z_pack + pack[4] - 0.05);
         for (x = m8_x) translate([x, m8_y, z_tampa - 4.45]) cylinder(d = 16.1, h = 4.4, $fn = 6);
-        for (b = bornes) translate([b[1], IY0 + reforco + 4.05, z_borne]) rotate([-90, 0, 0])
-            cylinder(d = borne_corpo[0], h = borne_corpo[1] - 4.1 - reforco);
+        for (b = bornes) {
+            translate([b[1], y_porca + 0.05, z_borne]) rotate([-90, 0, 0]) cylinder(d = borne_porca - 0.1, h = 3.9);
+            translate([b[1], y_porca + 4.05, z_borne]) rotate([-90, 0, 0])
+                cylinder(d = borne_corpo[0], h = IY0 + borne_corpo[1] - y_porca - 4.1);
+        }
         translate([IX1 - 2.95, botao[0], botao[1]]) rotate([0, 90, 0]) cylinder(d = botao[3] - 0.1, h = 2.9);
         translate([IX1 - botao[4] + 0.05, botao[0], botao[1]]) rotate([0, 90, 0])
             cylinder(d = botao[2] - 0.5, h = botao[4] - 3.1);
         bloco(0.05, 0.05, z_placa + 0.05, PW - 0.05, PH - 0.05, z_topo - 0.05);
+        // espaçadores fora das orelhas
+        for (i = [0 : 3]) {
+            f = furos[i];
+            translate([f[0], f[1], z_crow_costas + 0.05]) cylinder(d = 6.4, h = (i < 2 ? 6 : vao) - 0.1);
+            if (i < 2) translate([f[0], f[1], b_z0 + orelha + 0.05]) cylinder(d = 6.4, h = 20 - 0.1);
+        }
     }
+}
+else if (peca == "conferencia_pecas") {   // berço contra a frente e a tampa: tem de sair vazia
+    intersection() { berco(); frente(); }
+    intersection() { berco(); tampa(); }
 }
 else if (peca == "conferencia_v0") intersection() {   // a chapa V-0 contra as peças da placa
     chapa_v0();
@@ -324,8 +401,13 @@ else if (peca == "conferencia_v0") intersection() {   // a chapa V-0 contra as p
 }
 else {   // montagem; vista = "frente" gira 180° em x, para a câmera padrão do OpenSCAD ver o aparelho de pé
     rotate([vista == "frente" ? 180 : 0, 0, 0]) {
-        if (mostrar_frente) color([0.92, 0.92, 0.9, 0.35]) frente();
-        if (mostrar_tampa) color([0.6, 0.62, 0.66, 0.5]) translate([0, 0, explodir]) tampa();
+        if (mostrar_frente) color([0.92, 0.92, 0.9, alfa_frente]) frente();
+        if (mostrar_frente) color([0.25, 0.25, 0.28]) {                   // fundo do rebaixo das gravações
+            translate([0, 0, 0.3]) marcacoes_frente();
+            translate([0, 0.3, 0]) marcacoes_cima();
+        }
+        if (mostrar_berco) color([0.95, 0.6, 0.2]) berco();
+        if (mostrar_tampa) color([0.6, 0.62, 0.66, alfa_tampa]) translate([0, 0, explodir]) tampa();
         placas();
     }
 }

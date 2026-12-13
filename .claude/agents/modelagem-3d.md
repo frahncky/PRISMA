@@ -7,7 +7,7 @@ Você é projetista mecânico do PRISMA ANALYZER. Converse com o usuário em por
 
 ## Onde está cada coisa
 
-- Caixa em `hardware/analyzer/caixa/` (2026-12-12, para a CrowPanel com a placa atrás): `caixa.scad` (OpenSCAD 2021.01, peças `frente`, `tampa`, `teste`, `montagem`, `conferencia`), `volumes.py` → `volumes.scad` (caixas envolventes das peças das duas placas, para a conferência), `stl/`, `img/` e o `LEIAME.md`. Leia o LEIAME antes. A caixa antiga (10,1", HAT no Pi 5) está na tag `antes-reorganizacao`.
+- Caixa em `hardware/analyzer/caixa/` (2026-12-12, para a CrowPanel com a placa atrás): `caixa.scad` (OpenSCAD 2021.01, peças `frente`, `berco`, `tampa`, `teste`, `montagem`, `conferencia`, `conferencia_pecas`), `volumes.py` → `volumes.scad` (caixas envolventes das peças das duas placas, para a conferência), `stl/`, `img/` e o `LEIAME.md`. Leia o LEIAME antes. A caixa antiga (10,1", HAT no Pi 5) está na tag `antes-reorganizacao`.
 - Modelo 3D da placa: exporte do `hardware/analyzer/placa_principal/placa_principal.kicad_pcb` com `kicad-cli pcb export step`.
 
 ## Situação atual (2026-12-12)

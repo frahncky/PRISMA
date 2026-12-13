@@ -19,7 +19,7 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [ ] Comandos e eventos pela tela da HMI (calibração, faixa, exportação) e limites de fila da UART medidos na placa.
 - [ ] Revisar a autoverificação sem LT5400, com novo orçamento de incerteza e faixas no firmware.
 - [ ] Cotar as pinças OEM ([RFQ](../hardware/analyzer/sensores/RFQ_clamp_OEM.md)), conectores e bateria para pequena série.
-- [ ] Caixa nova para a CrowPanel com a placa atrás (184 × 158 × 37,6 mm, bordas da tela iguais dos dois lados): modelo e STL feitos, sem interferências ([caixa](../hardware/analyzer/caixa/LEIAME.md)); falta imprimir a faixa de teste, conferir as medidas marcadas e a imagem girada em 180° (já no firmware da HMI) na CrowPanel.
+- [ ] Caixa para a CrowPanel com a placa atrás (184 × 115,6 × 54,6 mm, bordas rentes à tela; bornes e pack num berço entre as placas): modelo e STL feitos ([caixa](../hardware/analyzer/caixa/LEIAME.md)); falta imprimir a faixa de teste, conferir as medidas marcadas e a imagem girada em 180° (já no firmware da HMI) na CrowPanel.
 - [ ] Rever a especificação contra IEC 61000-4-30:2025 e seu corrigendum, sem declarar conformidade antes dos ensaios.
 
 ## Critério de conclusão
