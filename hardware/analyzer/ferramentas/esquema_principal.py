@@ -1,4 +1,4 @@
-"""Esquema da placa principal, rev F (a placa única do aparelho, atrás da HMI CrowPanel P4).
+"""Esquema da placa principal, rev G (a placa única do aparelho, atrás da HMI CrowPanel P4).
 
     python esquema_principal.py saida/placa_principal/placa_principal.kicad_sch      # gerar_pcb.py faz isso
 
@@ -17,6 +17,8 @@ Resumo:
     o Pi 5, a EEPROM do HAT e o áudio. Entraram a USB-C (USB nativa do ESP e carga), a UART e
     os 5 V da CrowPanel (bloco 9), o BQ25895 com pack 1S2P, o boost TPS61022 com chave para a
     tela e o buck-boost TPS63001 de 3,3 V (bloco 10) e o DS3231SN (bloco 11).
+  * Rev G (2026-12-13, placa_principal/REV_G.md): os bornes de tensão (Cliff FCR7370) vão soldados na
+    borda da ilha; saem os fios dos bornes de painel SEB 2610.
 
 ATENÇÃO: gera o esquema do zero. Grave em ferramentas/saida/, não sobre o esquema do projeto.
 """
@@ -38,9 +40,10 @@ MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E): 
 # Rev D: M8 de pinos retos soldados na placa; acesso pela tampa traseira.
 CONN_SENSOR = "PRISMA:Phoenix_SACC-DSI-M8FS-4CON-L180"
 _original_fp_ok = sch_lib.fp_ok
-sch_lib.fp_ok = lambda fp: fp == CONN_SENSOR or _original_fp_ok(fp)
-# Bornes de painel (Hirschmann SEB 2610 F4,8) numa parede da caixa: fio de 0,5 mm² do faston até a placa.
-FIO_BORNE = "Connector_Wire:SolderWire-0.5sqmm_1x01_D0.9mm_OD2.1mm"
+# Rev G: bornes de 4 mm com gola soldados na borda da ilha (Cliff FCR7370, 1 kV CAT III), na face de baixo.
+# Todos os pads do footprint são o pino 1: as duas meias-luas do contato e as pernas do suporte.
+BORNE = "PRISMA:Cliff_FCR7370_S16N-2PC"
+sch_lib.fp_ok = lambda fp: fp in (CONN_SENSOR, BORNE) or _original_fp_ok(fp)
 cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0, "TP": 0, "BT": 0})
 
 
@@ -101,7 +104,7 @@ def adc(side, gnd, avdd, dvdd, cap, pins, x, y):
     place("Analog_ADC", "ADS131M08xPBS", nref("U"), "ADS131M08IPBSR", x, y, nets)
 
 
-text("PRISMA ANALYZER — Placa principal (rev F)", 15.24, 12.7, 2.54, True)
+text("PRISMA ANALYZER — Placa principal (rev G)", 15.24, 12.7, 2.54, True)
 text("Dois ADS131M08 com o MESMO clock de 8,192 MHz e o MESMO ~SYNC. Canais 0–3 medem; 4 = referência externa ADR4525 (deriva de ganho em tempo real), "
      "5 = NTC (temperatura), 6–7 em curto (offset e ruído).\n"
      "Tensões no domínio ISOLADO (GND_ISO = N), correntes no domínio do sistema (GND). Barreira REFORÇADA: ISOW7741 (isoPower + SPI) e ISO7762 (clock, ~SYNC, ~DRDY).\n"
@@ -112,15 +115,16 @@ text("1 · Entradas de tensão — domínio ISOLADO (GND_ISO = N)", 15.24, 40.64
 text("Divisor 4 × 499k MMB 0207 HV (1 %, 50 ppm/°C, Umax 1000 V) / 2,10k 0,1 % 10 ppm/°C: razão 951,5:1. 600 V rms -> 0,89 V pico (FS ±1,2 V, ganho 1).\n"
      "Filtro 470 + 470 / 2,2 nF C0G: com a perna baixa do divisor em série, fc ≈ 24 kHz (rev A: ≈ 3,9 kHz). Até 3 kHz o RC é um atraso fixo de ≈ 6,7 µs,\n"
      "compensado pelo atraso do canal na calibração; queda de 0,8 % na 50ª harmônica a 60 Hz.", 15.24, 45.72)
-place("Connector_Generic", "Conn_01x01", nref("J"), "N (fio do borne SEB 2610, azul)", 22.86, 58.42,
-      {"1": "GND_ISO"}, FIO_BORNE)
+place("Connector_Generic", "Conn_01x01", nref("J"), "N (borne FCR7370L, azul)", 22.86, 58.42,
+      {"1": "GND_ISO"}, BORNE)
 # GND_ISO vem do GND2 do ISOW7741 pela ferrite do bloco 8: o PWR_FLAG fica lá
 
-vch = [("L1", "vermelho"), ("L2", "preto"), ("L3", "cinza"), ("PE", "verde/amarelo")]
+# A Cliff só faz o FCR7370 em preto (B), vermelho (R), verde (G) e azul (L).
+vch = [("L1", "FCR7370B, preto"), ("L2", "FCR7370B, preto"), ("L3", "FCR7370B, preto"), ("PE", "FCR7370G, verde")]
 for k, (ph, cor) in enumerate(vch):
     y = 76.2 + k * 33.02
-    place("Connector_Generic", "Conn_01x01", nref("J"), f"{ph} (fio do borne SEB 2610, {cor})", 22.86, y,
-          {"1": f"{ph}_IN"}, FIO_BORNE)
+    place("Connector_Generic", "Conn_01x01", nref("J"), f"{ph} (borne {cor})", 22.86, y,
+          {"1": f"{ph}_IN"}, BORNE)
     prev = f"{ph}_IN"
     for i in range(4):
         nxt = f"{ph}_H{i+1}" if i < 3 else f"{ph}_DIV"
@@ -423,7 +427,7 @@ text("Símbolo do DS3231M: mesma pinagem SOIC-16\n"
      "do DS3231SN (pinos 5–12 ao GND, como pede\n"
      "o datasheet). SQW em 1 Hz no IO47.", 762.0, 457.2)
 
-sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Placa principal (rev F)", "2026-12-12", "F",
+sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Placa principal (rev G)", "2026-12-13", "G",
               "2x ADS131M08, barreira reforçada, sensores identificados, ESP32-S3, bateria 1S2P, HMI CrowPanel P4")
 
 # Biblioteca do projeto com o LT5400, para o ERC achar o símbolo (o mesmo texto embutido no esquema).

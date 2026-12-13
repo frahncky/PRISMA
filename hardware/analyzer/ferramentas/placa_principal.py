@@ -1,4 +1,4 @@
-"""Placa principal, rev F: monta a PCB (4 camadas) a partir da netlist de esquema_principal.py.
+"""Placa principal, rev G: monta a PCB (4 camadas) a partir da netlist de esquema_principal.py.
 
 Rodar com o Python do KiCad (gerar_pcb.py faz isso):
     python.exe placa_principal.py <netlist> <pcb> [<dsn>]
@@ -22,10 +22,12 @@ Isolação: ilha da rede no canto de baixo à esquerda (decisão de 2026-12-12)
   desenha; assim o fosso vale para o cobre de fora também.
 
 Disposição:
-  * ilha (x < 78,4, y > 52): ADC de tensão (U1), ADR4525 e isoladores com o arranjo da rev B
-    (rede à esquerda, sem giro), 23 mm mais abaixo; divisores em quatro colunas verticais (PE,
-    L3, L2, L1 da esquerda para a direita e o N junto do ADC), com o fio de cada borne embaixo,
-    na parede de baixo da caixa;
+  * ilha (x < 78,4, y > 42): ADC de tensão (U1) e isoladores com o arranjo da rev B (rede à
+    esquerda, sem giro), 23 mm mais abaixo. Rev G (REV_G.md): os 5 bornes Cliff FCR7370 ficam
+    soldados na borda de baixo da ilha, na face de baixo (a da CrowPanel), em x 8, 24, 40, 56 e 72,
+    na ordem L1, L2, L3, PE, N; a ilha cresceu 10 mm para cima, os divisores subiram para as colunas
+    sobre os bornes (o do PE fica à esquerda do borne dele, por causa dos filtros do U1) e a
+    referência (ADR4525, LT5400) foi para o alto da ilha;
   * ESP32-S3-WROOM-1 com a antena na borda de cima (rádio desligado no produto; a área sem
     cobre fica para o desenvolvimento);
   * medição de corrente no canto de baixo à direita: o bloco da rev C girado 180°, com os M8
@@ -42,8 +44,7 @@ Alta tensão (revisão de 2026-12-09, REVISAO_PCB.md): nenhum plano ou área de 
 HV_FOLGA dos pads de fase e dos nós H1–H3 dos divisores, em camada nenhuma (surto de 4 kV da
 CAT III 300 V: 3,0 mm no ar pela IEC 60664-1, Tabela F.2). O vão dentro de cada MELF (2,8 mm,
 ≈ ¼ do surto) fica como está; a classe HV de gerar_pcb.py afasta as trilhas das outras redes.
-O furo da ilha (H3) fica sem plano nem via num quadrado de 2 × FURO_ILHA: 7,2 mm entre o plano da ilha
-e um espaçador metálico de 5,5 mm. Mesmo assim, ele leva parafuso e espaçador de náilon.
+Na rev G a placa não tem o furo da ilha (H3): o borne do L1 ocupa o canto.
 """
 import math, re, sys
 import pcbnew
@@ -56,12 +57,11 @@ R_BORDA = 3.0          # raio dos cantos da placa
 FUROS = [(3.0, 3.0), (W - 3.0, 3.0), (3.0, H - 3.0), (W - 3.0, H - 3.0)]   # M3, os mesmos da CrowPanel
 BAR = 3.6              # meia largura do fosso sem cobre (pads dos isoladores começam em 3,625)
 XB = 82.0              # centro do trecho vertical do fosso (isoladores)
-YB = 48.4              # centro do trecho horizontal
+YB = 38.4              # centro do trecho horizontal (rev G: 10 mm mais acima, para os bornes na borda)
 XI, YI = XB - BAR, YB + BAR    # ilha: x < XI e y > YI
 XL, YL = XB + BAR, YB - BAR    # baixa tensão: x > XL ou y < YL
 R_ILHA = 5.0           # raio do canto da ilha; o lado de fora do fosso tem raio R_ILHA + 2·BAR
 HV_FOLGA = 3.0         # pads de fase e nós H1–H3 até qualquer plano ou área de cobre
-FURO_ILHA = 10.0       # meia largura do quadrado sem cobre em volta do furo da ilha
 ESP = (100.0, 12.75)   # centro do ESP32-S3-WROOM-1 (18 × 25,5 mm); antena na borda y = 0
 ANTENA_C6 = (0.0, 14.0, 24.0, 40.0)   # ESP32-C6-MINI da CrowPanel (IC1 em x 10,9, y 26,7)
 
@@ -150,13 +150,8 @@ B["FB1"] = (64, 58, 0)
 B["C8"] = (67.25, 44.2, 90)                        # VISO (DVDD, pino 26) 100 nF
 B["C7"] = (74.4, 38.55, 180)                       # VISO 1 µF no pino 14 do U3 (VISO), ao lado do GND_ISO (15)
 B["C9"] = (72.5, 48, 90)                           # CAP
-B["U2"] = (60, 67, 0)                              # ADR4525 (referência do canal 4)
-B["C10"] = (54.5, 68, 90)
-B["C11"] = (66, 67, 90)
-B["RN1"] = (61.2, 72.8, 0)                         # LT5400: divisor casado da referência
-B["R34"] = (58, 75.5, 0)                           # 47 kΩ do NTC
 B["U3"] = (82, 40, 180)                            # ISOW7741: lado 1 (sistema) à direita
-B["U4"] = (82, 60, 180)                            # ISO7762
+B["U4"] = (82, 54, 180)                            # ISO7762 (rev G: 6 mm acima, longe do borne N)
 # ISOW7741, como na Figura 12-1 do datasheet: 10 nF 0402 a < 1 mm dos pinos, depois
 # 1 µF e 10 µF; no lado 2, ferrites no VISOOUT e no GND2 fora da área de 4 mm (ISOW_ZONA).
 B["C41"] = (75.2, 34.9, 90)                        # 10 nF VISOOUT (12) / GND2 (11)
@@ -168,31 +163,43 @@ B["FB4"] = (67.8, 34.0, 180)                       # GND2 -> GND_ISO
 B["C43"] = (75.2, 46.2, 90)                        # 10 nF VISOIN (20)
 B["C15"] = (73, 51.5, 0)                           # VISO 10 µF
 B["C16"] = (73, 53.5, 0)                           # VISO 1 µF
-B["C21"] = (74, 64, 90)                            # ISO7762 lado 2
+B["C21"] = (74, 57, 90)                            # ISO7762 lado 2
 B["C39"] = (88.8, 34.9, 90)                        # 10 nF VDD (9) / GND1 (10)
 B["C18"] = (90.6, 34.9, 90)                        # 1 µF VDD
 B["C17"] = (92.6, 34.9, 90)                        # 10 µF VDD
 B["C40"] = (88.8, 45.2, 90)                        # 10 nF VIO (1)
 B["C19"] = (90.6, 45.2, 90)                        # 1 µF VIO
 B["R37"] = (90.6, 38.5, 90)                        # pull-up do EN/FLT
-B["C20"] = (90, 64, 90)                            # ISO7762 lado 1
+B["C20"] = (90, 57, 90)                            # ISO7762 lado 1
 for ref, (x, y, rot) in B.items():
     P[ref] = (x, y + DY, rot)
 assert P["U3"][0] == XB and P["U4"][0] == XB
 # Pinos 11 (GND2) e 12 (VISOOUT) do U3: em cima, do lado da ilha.
 ISOW_ZONA = (XI - 9.5, P["U3"][1] - 9.0, XI, P["U3"][1] - 1.7)
 
-# --- divisores: quatro colunas; perna baixa (2,10 kΩ) em cima, fio do borne embaixo ---
-# Na coluna, de cima para baixo: 2,10 kΩ, MELF 4 (DIV–H3), 3, 2, 1 (H1–IN) e o fio do borne.
-# MELF a 7,6 mm (os pads vizinhos são da mesma rede); colunas a 8 mm: 5,4 mm entre fases.
-for k, xc in enumerate((39, 31, 23, 15)):          # L1, L2, L3, PE (L1 junto do ADC)
+# --- bornes (rev G): Cliff FCR7370 na face de baixo, com o flange 0,6 mm além da borda (encosta na
+# parede de dentro da caixa); passo de 16 mm: 3,8 mm entre pads de fases vizinhas ---
+BORNE_Y = H + 0.6                                  # nível X do datasheet (face da frente do flange)
+BORNES = {"J2": 8, "J3": 24, "J4": 40, "J5": 56, "J1": 72}   # L1, L2, L3, PE, N
+for ref, xb in BORNES.items():
+    P[ref] = (xb, BORNE_Y, 0)
+
+# --- divisores: uma coluna por fase sobre o borne; o MELF 1 (fase) embaixo, junto do borne ---
+# Na coluna, de baixo para cima: MELF 1 (IN–H1), 2, 3, 4 (H3–DIV); a perna baixa (2,10 kΩ) fica ao
+# lado do MELF 4. MELF a 7,6 mm (os pads vizinhos são da mesma rede). A coluna do PE fica em x 49,
+# entre a do L3 e os filtros do U1 (a 2,9 mm do borne do L3 e a 5,3 mm dos filtros).
+for k, xc in enumerate((8, 24, 40, 49)):           # L1, L2, L3, PE
     b = 1 + 7 * k                                  # R1–R7 (L1), R8–R14 (L2), R15–R21 (L3), R22–R28 (PE)
-    P[f"R{b + 4}"] = (xc, 64.5, 90)                # 2,10 kΩ: pino 1 (DIV) embaixo
     for i in range(4):
-        P[f"R{b + i}"] = (xc, 92.9 - 7.6 * i, 90)  # 499 kΩ MELF: pino 1 (lado da fase) embaixo
-    P[f"J{2 + k}"] = (xc, 98.5, 0)                 # fio do borne, na parede de baixo
-P["J1"] = (47, 98.5, 0)                            # N = GND_ISO
-P["TH1"] = (27, 60, 0)                             # NTC da tensão, entre L2 e L3, acima das pernas baixas
+        P[f"R{b + i}"] = (xc, 80.5 - 7.6 * i, 90)  # 499 kΩ MELF: pino 1 (lado da fase) embaixo
+    P[f"R{b + 4}"] = (xc + 3.6, 55.0, 0)           # 2,10 kΩ: pino 1 (DIV) junto do MELF 4
+# Referência (ADR4525 e LT5400) e NTC no alto da ilha, acima das colunas.
+P["U2"] = (30, 47, 0)
+P["C10"] = (24.5, 48, 90)
+P["C11"] = (36, 47, 90)
+P["RN1"] = (33.4, 52.4, 0)
+P["R34"] = (35, 55.6, 0)                           # 47 kΩ do NTC
+P["TH1"] = (32, 62, 0)                             # NTC da tensão, entre as colunas do L2 e do L3
 
 # --- oscilador: embaixo do ISO7762, junto do pino 2 (CLK) dele ---
 P["X1"] = (92, 92.5, 0)
@@ -257,9 +264,9 @@ for i, ref in enumerate(("R86", "R82", "R90", "R83")):
     P[ref] = (ESP[0] - 5 + 2.5 * i, 29.5, 90)      # HMI_EN, CHG_INT, RTC_SQW, BTN_PWR
 
 # --- relógio: à esquerda do ESP, fora da antena do C6 da CrowPanel ---
-P["U15"] = (50, 18, 0)                             # DS3231SN
-P["C68"] = (57.5, 11.4, 0)
-P["BT1"] = (54, 35, 0)                             # CR1220 (Keystone 3000)
+P["U15"] = (64, 16, 0)                             # DS3231SN
+P["C68"] = (71.5, 9.4, 0)
+P["BT1"] = (40, 27, 0)                             # CR1220 (Keystone 3000), acima do fosso da rev G
 
 # --- HMI: J10 junto do J2 (UART0_OUT) da CrowPanel; J11 na borda direita ---
 # O J10 abre para a borda: o cabo dá a volta na borda (folga de baixo da caixa) até o J2 da CrowPanel.
@@ -349,7 +356,7 @@ for ref, c in sorted(comps.items()):
     fp.SetValue(c["value"])
     fp.SetFPIDAsString(c["fp"])
     fp.SetPath(pcbnew.KIID_PATH("/" + c["tstamp"]))
-    fp.SetExcludedFromBOM(False)  # todo símbolo está na lista de material (a ilha de fio dos bornes vem marcada fora)
+    fp.SetExcludedFromBOM(False)  # todo símbolo está na lista de material, os bornes também
     if c["ds"]:
         fp.GetField(pcbnew.FIELD_T_DATASHEET).SetText(c["ds"])
     x, y, rot = P[ref]
@@ -361,6 +368,8 @@ for ref, c in sorted(comps.items()):
             pad.SetNet(nets[n])
     fp.Value().SetVisible(False)
     board.Add(fp)
+    if ref in BORNES:                              # bornes na face de baixo, virados para a CrowPanel
+        fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
 
 
 def furo(ref, nome, x, y):
@@ -376,7 +385,8 @@ def furo(ref, nome, x, y):
 
 
 for i, (x, y) in enumerate(FUROS):
-    furo(f"H{i + 1}", "MountingHole_3.2mm_M3", x, y)
+    if i != 2:                                     # rev G: o furo da ilha (H3) saiu, o borne do L1 ocupa o canto
+        furo(f"H{i + 1}", "MountingHole_3.2mm_M3", x, y)
 
 
 def borda(shape, *pts):
@@ -483,10 +493,13 @@ regra("antena do ESP32-S3", (ESP[0] - 24, 0, ESP[0] + 24, ESP[1] - 6.75))
 regra("antena do C6 da CrowPanel", ANTENA_C6)
 
 
-def pads_hv(fileira):
-    """Contorno dos pads de alta tensão de uma fase: o borne e os pads L*_IN/L*_H1–H3."""
+def pads_hv(fileira, prefixo):
+    """Contorno dos pads de alta tensão de uma fase (L*_IN/L*_H1–H3) nos footprints cuja
+    referência começa com prefixo: "J" para o borne, "R" para o divisor."""
     xs, ys = [], []
     for fp in board.GetFootprints():
+        if not fp.GetReference().startswith(prefixo):
+            continue
         for pad in fp.Pads():
             n = pad.GetNetname()
             if n == f"/{fileira}_IN" or re.fullmatch(rf"/{fileira}_H\d", n):
@@ -498,20 +511,17 @@ def pads_hv(fileira):
 
 
 # Divisores: sem plano nem área de cobre a menos de HV_FOLGA dos pads de alta tensão, em
-# todas as camadas. As trilhas da fase passam (trilhas=False); as vias não.
+# todas as camadas. As trilhas da fase passam (trilhas=False); as vias não. Um retângulo
+# para o borne e outro para o divisor: um só, no PE, cobriria os filtros do U1.
 for fase in ("L1", "L2", "L3", "PE"):
-    x1, y1, x2, y2 = pads_hv(fase)
-    regra(f"alta tensão {fase}", (x1 - HV_FOLGA, y1 - HV_FOLGA, x2 + HV_FOLGA, min(H, y2 + HV_FOLGA)),
-          trilhas=False)
-# Furo da ilha (H3): sem plano nem via em volta, para o parafuso e o espaçador não chegarem
-# perto do cobre da ilha. Trilhas podem passar: as do PE ficam na borda desta área e a classe
-# HV as afastaria 2,75 mm dela.
-xh, yh = FUROS[2]
-regra("furo da ilha", (0, yh - FURO_ILHA, xh + FURO_ILHA, H), trilhas=False)
+    for parte, prefixo in (("borne", "J"), ("divisor", "R")):
+        x1, y1, x2, y2 = pads_hv(fase, prefixo)
+        regra(f"alta tensão {fase} {parte}",
+              (x1 - HV_FOLGA, y1 - HV_FOLGA, x2 + HV_FOLGA, min(H, y2 + HV_FOLGA)), trilhas=False)
 
 txt = pcbnew.PCB_TEXT(board)
 txt.SetText("PERIGO: LADO DA REDE — não tocar com a placa energizada")
-txt.SetPosition(mm(33, 54.6))                      # na ilha, acima das colunas dos divisores
+txt.SetPosition(mm(38, 43.2))                      # na ilha, entre o fosso e a referência (U2)
 txt.SetLayer(pcbnew.F_SilkS)
 txt.SetTextSize(pcbnew.VECTOR2I_MM(1.0, 1.0))
 board.Add(txt)

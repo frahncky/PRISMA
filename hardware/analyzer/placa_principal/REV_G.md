@@ -1,8 +1,8 @@
-# Revisão G — bornes de tensão soldados na borda da ilha (plano)
+# Revisão G — bornes de tensão soldados na borda da ilha
 
 **Pedido do usuário (2026-12-13):** planejar a rev G com o borne **Cliff FCR7370** soldado na borda da
-ilha, no lugar dos fios dos bornes de painel (Hirschmann SEB 2610). Este documento é só o plano:
-esquema, PCB e caixa continuam na rev F até a execução.
+ilha, no lugar dos fios dos bornes de painel (Hirschmann SEB 2610). Execução: esquema e PCB em
+andamento (ver [Estado](#estado)); a caixa continua na rev F até a placa fechar.
 
 **Por quê:** a caixa com as bordas rentes à tela ([caixa](../caixa/LEIAME.md)) pôs os bornes SEB 2610
 no vão entre as placas. Eles têm um corpo de 34 mm, e para fechar a rede em volta deles o vão foi de
@@ -25,47 +25,51 @@ Fonte: [datasheet S16N-2PC](https://mm.digikey.com/Volume0/opasdata/d220001/medi
 | Gola (passa pelo furo da caixa) | Ø 11 mm × 14 mm à frente do flange ("nível X") |
 | Flange | 12 × 12,3 mm (largura × altura) |
 | Eixo sobre a placa | 6,3 mm |
-| Pinos | 4 num quadrado de 10,16 × 10,16 mm (furo Ø 1,2) e 1 central (furo Ø 2,2); 3,5 mm abaixo do corpo |
-| Do flange até o pino central | 13,5 mm **[conferir]** |
-| Contato | duas meias-luas isoladas, ligadas uma à outra quando o plugue entra (função de chave) |
+| Pinos de fixação | 4 (0,84 × 0,80 mm) num quadrado de 10,16 mm, a 7,14 e 17,30 mm do nível X; furo Ø 1,2 |
+| Pinos de contato | 2 lâminas (1,8 × 0,5 mm) no eixo, a 13,5 e 18,5 mm do nível X; furo Ø 2,2 |
+| Contato | duas meias-luas isoladas (uma em cada lâmina), ligadas uma à outra quando o plugue entra (função de chave) |
 
 - **Corrente:** 10 A basta: nas entradas de tensão passam microampères (divisor de 2 MΩ).
 - **Contato em duas metades:** a rev G liga as duas metades juntas na placa e não usa a função de
   chave. Detectar o cabo ligado exigiria um circuito do lado da rede; fica como opção.
-- **Pinos [conferir]:** quais dos 5 pinos são elétricos (as duas metades) e se o central é metal ou um
-  pino plástico de guia. O desenho do datasheet é pequeno. Pedir o desenho em escala à Cliff ou medir
-  uma amostra antes de desenhar o footprint. Até lá, **todos os 5 pads contam como alta tensão**.
+- **Pinos:** medidos no desenho do datasheet renderizado a 600 dpi. São 6: as duas lâminas no eixo
+  (as meias-luas) e os 4 de fixação nos cantos. Os 4 de fixação são metálicos e soldados; por
+  segurança, **todos os 6 pads vão na rede da fase** e contam como alta tensão. O footprint
+  `Cliff_FCR7370_S16N-2PC` tem a origem no nível X e todos os pads com o número 1. **[conferir]** na
+  amostra antes de fabricar.
 - **Cores:** para fazer L1, L2, L3, N e PE com as cores da NBR 5410 (marrom, preto, cinza, azul e
-  verde-amarelo) só há preto, vermelho, verde e azul. Proposta: L1, L2 e L3 pretos, N azul, PE verde,
-  com a gravação na caixa. **[decidir]**
+  verde-amarelo) só há preto, vermelho, verde e azul. No esquema: L1, L2 e L3 pretos (FCR7370B), PE
+  verde (G), N azul (L), com a gravação na caixa. **[decidir]** se o usuário quiser outra combinação.
 
 ## Na placa
 
 Coordenadas da placa (vista pela face dos componentes, como no `placa_principal.py`): a ilha fica em
-x < 78,4 e y > 52, e a borda dos bornes é a de baixo (y = 104). Na caixa, essa borda fica em cima
+x < 78,4 e y > 42 (na rev F, y > 52), e a borda dos bornes é a de baixo (y = 104). Na caixa, essa borda fica em cima
 (vista F: y = 104 − y da placa).
 
 ### Posição dos bornes
 
 | Borne | x (mm) | Rede |
 |---|---|---|
-| L1 | 8 | `/L1_IN` |
-| L2 | 24 | `/L2_IN` |
-| L3 | 40 | `/L3_IN` |
-| N | 56 | `/GND_ISO` |
-| PE | 72 | `/PE_IN` |
+| J2 — L1 | 8 | `/L1_IN` |
+| J3 — L2 | 24 | `/L2_IN` |
+| J4 — L3 | 40 | `/L3_IN` |
+| J5 — PE | 56 | `/PE_IN` |
+| J1 — N | 72 | `/GND_ISO` |
 
 - **Face:** os bornes ficam na **face de baixo** (a que olha para a CrowPanel), com o eixo 6,3 mm abaixo
   da placa. Na face dos componentes não cabem: o corpo chega a 12,3 mm, e a tampa fica a 8 mm da placa
   por causa dos M8.
-- **Flange:** fica rente à borda da placa (passa 0,6 mm, até a parede de dentro da caixa). Os pinos
-  ficam numa faixa de y ≈ 86 a 96, e o corpo vai até y ≈ 85,6.
+- **Flange:** fica rente à borda da placa (passa 0,6 mm, até a parede de dentro da caixa). Os pads
+  ocupam a faixa de y ≈ 85 a 98,5, e o corpo vai até y ≈ 85,6.
 - **Passo de 16 mm:** com pads de ≈ 2 mm, sobram ≈ 3,8 mm entre pads de fases vizinhas, acima dos
   3,0 mm do `HV_FOLGA` (surto de 4 kV da CAT III 300 V).
-- **Último borne:** o PE termina em x = 78 mm, dentro da ilha. Do pad mais à direita até o cobre de
-  baixa tensão (x 85,6) ficam 7,6 mm, acima dos 6,5 mm da isolação reforçada.
-- **Ordem:** L1, L2, L3, N e PE da esquerda para a direita, na ordem de quem olha a caixa de frente. Na
-  rev F a ordem na placa era PE, L3, L2, L1, N, e os fios se cruzavam no berço.
+- **Último borne:** o N termina em x = 78 mm, dentro da ilha. Do pad mais à direita (x 78,1) até o cobre
+  de baixa tensão (x 85,6) ficam 7,5 mm, acima dos 6,5 mm da isolação reforçada.
+- **Ordem:** L1, L2, L3, PE e N da esquerda para a direita, na ordem de quem olha a caixa de frente. O
+  plano dizia N antes do PE, mas a coluna do divisor do PE não cabe sobre x 56–72, onde fica o bloco
+  do U1; com o PE em x 56, a coluna dele vai para x 49, entre o L3 e o U1. Na rev F a ordem na placa
+  era PE, L3, L2, L1, N, e os fios se cruzavam no berço.
 
 ### Furo da ilha
 
@@ -74,7 +78,8 @@ O L1 ocupa o canto do furo da ilha, (3, 101). Por isso, **não há espaçador ne
 - a placa principal fica em 3 espaçadores e nos 5 bornes, que atravessam a parede da caixa;
 - a CrowPanel, nesse canto, vai presa na frente com um parafuso M3 curto, que fica do lado dela, a
   ≈ 10 mm do corpo do L1;
-- some o parafuso de náilon. A área "furo da ilha" sem plano fica, porque o furo continua na placa.
+- some o parafuso de náilon. A área "furo da ilha" sem plano saiu: o furo, sem nada nele, fica dentro
+  das áreas de alta tensão do L1.
 
 ### O que muda na ilha
 
@@ -135,6 +140,29 @@ horizontal, e o ESP, mais acima, tem folga para isso.
   ≈ 14 mm. Isso afasta a placa da face de cima e alarga a borda de cima em ≈ 11 mm, contra a decisão
   das bordas rentes. Fica de fora; a proteção da fileira pode ser feita com duas abas nas pontas.
 
+## Estado
+
+**2026-12-13: esquema e PCB da rev G gerados e instalados.** `gerar_pcb.py --instalar`: 214 peças, 183 redes,
+1556 trilhas e 303 vias. DRC final com 0 erros, 0 sem conexão e paridade 0. Sobram os 2 avisos de serigrafia do
+ESP32-S3 que já havia na rev F. O `fabricar.py` gera os arquivos (rascunho enquanto houver [conferir]).
+
+O que a execução mudou em relação ao plano:
+
+- **Ilha 10 mm maior:** `YB` passou de 48,4 para 38,4 (ilha em y > 42). Os divisores não cabiam fora das colunas
+  em pé, mas cabem em pé com a coluna inteira 12,4 mm mais acima (MELF em y 57,7–80,5). A perna de 2,10 kΩ
+  fica ao lado do MELF 4. A referência (U2, RN1, R34, C10, C11) ocupa a faixa nova, em y 47–56, e o TH1
+  fica entre as colunas do L2 e do L3.
+- **Colunas:** x 8, 24 e 40 (sobre os bornes do L1, L2 e L3) e x 49 para o PE, entre o L3 e os filtros do U1.
+- **Peças que saíram do fosso novo:** U4 subiu 6 mm (y 83 → 77) e ficou longe do pad de canto do borne do N; C20 e
+  C21 foram junto. BT1 foi para (40, 27), U15 para (64, 16) e C68 para (71,5; 9,4).
+- **Áreas de alta tensão:** um retângulo para o borne e outro para o divisor de cada fase. Um só, no PE,
+  cobriria os filtros do U1, que precisam de vias.
+- **Furo da ilha (H3):** saiu da placa (o courtyard do borne do L1 o cobria). A placa principal fica em 3
+  espaçadores; a CrowPanel, nesse canto, vai presa por um parafuso curto.
+- **Texto de perigo:** em (38; 43,2), entre o fosso e a referência.
+
+Falta: a caixa (vão de 25 mm, furos de 11,5 mm, berço só do pack) e os documentos da placa e da caixa.
+
 ## Ordem de execução
 
 1. **Amostras e desenho em escala** da Cliff: pinos elétricos, posição do pino central, altura real
@@ -155,6 +183,5 @@ horizontal, e o ESP, mais acima, tem folga para isso.
 - Desenho em escala do FCR7370 (pinos elétricos, pino central, nível X até os pinos).
 - Se o "1 kV CAT III" da Cliff vale para o conjunto montado na placa, e qual distância a Cliff pede
   entre bornes vizinhos.
-- Se a ilha comporta os divisores fora das colunas em pé, sem ampliar o fosso.
 - Cores: só há quatro (preto, vermelho, verde, azul).
 - Força de encaixe e de retirada sobre a solda, com o apoio da caixa.
