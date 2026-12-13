@@ -70,6 +70,9 @@ size_t frequency(const pq::Frequency &f, char *out, size_t capacity, double utcM
 size_t config(const cal::Settings &s, bool saved, char *out, size_t capacity, const pq::Config *applied = nullptr,
               cal::Effect fx = {});
 size_t ack(const char *cmd, const char *error, char *out, size_t capacity);  // error nullptr = ok
+// Liga/desliga (rev F): event "button" (toque curto), "off" (o pack desliga em inS),
+// "cancel" ou "refused" (why), "hmi" (tela ligada ou desligada: on). why nullptr = sem.
+size_t power(const char *event, const char *why, int inS, int on, char *out, size_t capacity);
 // Estado do conector port (0..3) de I1, I2, I3, IN.
 size_t sensorPort(unsigned port, const sensor::Port &p, char *out, size_t capacity);
 // Autoteste da rev B (a cada 5 s): temperaturas, referências, g = r_cal/ref, offset e ruído.
@@ -78,7 +81,9 @@ size_t selfTest(const selftest::SelfTest &t, const cal::Settings &s, char *out, 
 // kWavePoints, como int16 por canal com escala própria, em base64.
 size_t wave(const pq::Window &w, const float *rows, uint32_t n, float fs, char *out, size_t capacity);
 
-enum class Cmd : uint8_t { None, Info, Wave, Config, Set, Save, Defaults, Time, Sensors, SensorData, SensorWrite };
+enum class Cmd : uint8_t {
+  None, Info, Wave, Config, Set, Save, Defaults, Time, Sensors, SensorData, SensorWrite, Power, Hmi
+};
 struct Command {
   Cmd cmd = Cmd::None;
   int32_t every = 0;
@@ -97,6 +102,7 @@ struct Command {
   uint8_t data[kChunk] = {};
   int8_t port = -1;
   uint64_t rom = 0;
+  int8_t flag = -1;  // power: off (1 desliga, 0 cancela); hmi: on (0 ou 1)
 };
 
 // Registro do sensor montado pelos sensor_data até o sensor_write (só pela USB).

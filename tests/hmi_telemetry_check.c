@@ -120,6 +120,24 @@ int main(void) {
     assert(link.windows==4 && link.missing==0 && link.restarted==1);  // reinicio contado uma vez
     const char badboot[]="{\"type\":\"pq_info\",\"protocol\":1,\"calibrated\":1,\"boot\":0}";
     assert(hmi_decode(&link,badboot,sizeof badboot-1)==-1);
-    puts("HMI telemetry: framing, channels, sequence, wave mapping/atomicity, event ring, ACK, CRC link, boot: OK");
+    // Liga/desliga (pq_power): desligamento pendente ate o cancel; eventos invalidos recusados.
+    const char off[]="{\"type\":\"pq_power\",\"event\":\"off\",\"in_s\":10}";
+    assert(hmi_decode(&link,off,sizeof off-1)==2 && link.power_off && link.power_in_s==10 && link.power_count==1);
+    const char refused[]="{\"type\":\"pq_power\",\"event\":\"refused\",\"why\":\"fonte USB ligada\"}";
+    assert(hmi_decode(&link,refused,sizeof refused-1)==2 && link.power_off && link.power_count==2 &&
+           !strcmp(link.power_event,"refused") && !strcmp(link.power_why,"fonte USB ligada"));
+    const char cancel[]="{\"type\":\"pq_power\",\"event\":\"cancel\",\"why\":\"botao\"}";
+    assert(hmi_decode(&link,cancel,sizeof cancel-1)==2 && !link.power_off && link.power_count==3);
+    const char press[]="{\"type\":\"pq_power\",\"event\":\"button\"}";
+    assert(hmi_decode(&link,press,sizeof press-1)==2 && link.power_count==4 && !link.power_why[0] && link.power_on==-1);
+    const char screen[]="{\"type\":\"pq_power\",\"event\":\"hmi\",\"on\":1}";
+    assert(hmi_decode(&link,screen,sizeof screen-1)==2 && link.power_on==1);
+    const char *bad_power[]={"{\"type\":\"pq_power\",\"event\":\"reboot\"}",
+        "{\"type\":\"pq_power\",\"event\":\"off\"}","{\"type\":\"pq_power\",\"event\":\"hmi\",\"on\":2}",
+        "{\"type\":\"pq_power\",\"event\":\"off\",\"in_s\":-1}"};
+    for (unsigned k=0;k<sizeof bad_power/sizeof bad_power[0];++k)
+        assert(hmi_decode(&link,bad_power[k],strlen(bad_power[k]))==-1);
+    assert(link.power_count==5 && !link.power_off);
+    puts("HMI telemetry: framing, channels, sequence, wave mapping/atomicity, event ring, ACK, CRC link, boot, power: OK");
     return 0;
 }

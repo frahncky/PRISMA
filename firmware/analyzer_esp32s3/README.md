@@ -133,7 +133,7 @@ Ambiente `analyzer_revc` (firmware 0.17). O módulo ESP32-S3-WROOM-1-N8R8 fica s
 
 ### Rev F (placa principal atrás da CrowPanel P4)
 
-Ambiente `analyzer_revf` (firmware 0.18; enlace com CRC desde o 0.19). O ESP32-S3-WROOM-1-N8R8 fica soldado na [placa principal](../../hardware/analyzer/placa_principal/REV_F.md), presa atrás da CrowPanel Advance 7" ESP32-P4. A medição (SPI, ~SYNC, I2C, autoteste e identificação dos sensores) é a da rev B. Muda o resto:
+Ambiente `analyzer_revf` (firmware 0.18; enlace com CRC desde o 0.19; botão, INT e chave da tela desde o 0.20). O ESP32-S3-WROOM-1-N8R8 fica soldado na [placa principal](../../hardware/analyzer/placa_principal/REV_F.md), presa atrás da CrowPanel Advance 7" ESP32-P4. A medição (SPI, ~SYNC, I2C, autoteste e identificação dos sensores) é a da rev B. Muda o resto:
 
 | GPIO | Uso | `build_flags` |
 |---|---|---|
@@ -142,10 +142,10 @@ Ambiente `analyzer_revf` (firmware 0.18; enlace com CRC desde o 0.19). O ESP32-S
 | 1, 2 | I2C: DS2484 (0x18), PCA9536 (0x41), DS3231 (0x68), BQ25895 (0x6A) | `ANALYZER_PIN_SDA` / `_SCL` |
 | 9, 10 | CC1 e CC2 da USB-C, pelo ADC1 | `ANALYZER_PIN_CC1` / `_CC2` |
 | 21 | EN/FLT do ISOW7741 (só entrada) | `ANALYZER_PIN_ISO_FLT` |
-| 13 | INT do BQ25895 | ainda não usado: o ESP lê o chip a cada 2 s |
-| 14 | HMI_EN (boost e chave da tela) | não usado: o pull-up da placa deixa a tela ligada |
+| 13 | INT do BQ25895: lê o chip sem esperar o passo de 2 s | `ANALYZER_PIN_CHG_INT` |
+| 14 | HMI_EN (boost e chave da tela): solto, o pull-up da placa liga a tela; baixo a desliga | `ANALYZER_PIN_HMI_EN` |
 | 47 | 1 Hz do DS3231 | não usado: o RTC é lido pela virada do registrador dos segundos |
-| 48 | botão liga/desliga (pelo BAT54W) | ainda não usado (modo de transporte: pendente) |
+| 48 | botão liga/desliga (pelo BAT54W): curto e longo, ver [Botão](#botão-ligadesliga-e-tela-firmware-020) | `ANALYZER_PIN_BTN` |
 
 - **Dois caminhos confiáveis:** a USB (PC) e a UART0 (CrowPanel). As linhas saem pelos dois, e os comandos que mudam o aparelho (calibração, relógio) valem pelos dois, porque os dois pedem acesso físico. O TCP continua só de leitura.
 - **Enlace com CRC (firmware 0.19):** na UART0 cada linha termina em TAB + CRC-32 do JSON (`lib/analyzer_acq/hmi_link`), nos dois sentidos. Comando da HMI sem CRC ou com CRC errado é descartado e contado em `hmi_crc_err`. Bytes que não couberam na UART saem em `hmi_drop_bytes`; o corte é por linhas inteiras. O `pq_info` traz `boot`, o contador de partidas na NVS, para a HMI distinguir o reinício do S3. Formato em [protocolo.md](../../docs/analyzer/protocolo.md#enlace-uart-com-a-hmi-rev-f).
@@ -328,7 +328,22 @@ Campos na linha de estado:
 
 O app mostra a bateria no painel e avisa no diagnóstico: abaixo de 15 % e de 5 % sem fonte, ou com a fonte no limite e sem carga; falhas; NTC; regulação térmica.
 
-Escalas e PN tirados do datasheet (SLUSC88), **[conferir]** na bancada, assim como a leitura do TS só com a bateria. Teste no PC: `acq_check charger` (BQ25895 simulado). O modo de transporte (botão no IO48 com toque longo: BATFET_DIS) e o uso do INT (IO13) ficam para depois da bancada.
+| `chg_ship` | 1 = desligamento pendente (modo de transporte em até 10 s); ausente sem |
+| `chg_int` | pulsos do INT (IO13) desde a partida; cada um antecipa a leitura (no máximo a cada 100 ms) |
+
+Escalas e PN tirados do datasheet (SLUSC88), **[conferir]** na bancada, assim como a leitura do TS só com a bateria e os bits do REG09. Teste no PC: `acq_check charger` (BQ25895 simulado).
+
+### Botão liga/desliga e tela (firmware 0.20)
+
+O botão da placa (e o do painel, pelo J13) vai ao QON do BQ25895 e, por um BAT54W, ao IO48 (`lib/analyzer_acq/button`, filtro de 30 ms).
+
+- **Ligar:** QON baixo por ~1 s tira o BQ25895 do modo de transporte, sem o S3. Quem segura o botão para ligar ainda o segura quando o S3 parte: esse toque não conta, e o botão só vale depois de visto solto.
+- **Toque longo (3 s): desligar.** Só na bateria: o ESP liga BATFET_DIS com BATFET_DLY no REG09, e o pack desliga 10 s depois. Sai `pq_power` com `"event":"off","in_s":10`, e a HMI fecha o arquivo do SD. Com a fonte USB o aparelho seguiria ligado: sai `"event":"refused"` e nada muda. O comando `{"cmd":"power","off":1}` faz o mesmo.
+- **Cancelar:** toque curto no atraso, `{"cmd":"power","off":0}` ou a fonte plugada. Se ainda houver energia 20 s depois do pedido, o pack não desligou: o ESP religa o BATFET e avisa (`"event":"cancel"`), para o aparelho não apagar depois, ao tirar a fonte.
+- **Toque curto:** com a tela desligada, religa a tela; senão vai à HMI (`"event":"button"`), que apaga ou acende a luz da tela.
+- **Tela:** `{"cmd":"hmi","on":0}` desliga a CrowPanel pelo HMI_EN sem parar a medição, por exemplo para medir o consumo da placa sem a tela. A UART0 para e o TX fica solto, para não alimentar o P4 desligado pelos diodos de proteção. `"on":1` ou o toque curto religam, e a HMI parte do zero.
+- **S3 travado:** QON baixo por ~15 s (tQON_RST) reinicia o sistema pelo BATFET, sem o firmware **[conferir]**.
+- **INT (IO13):** cada pulso (mudança de estado ou falha) faz o ESP ler o chip sem esperar o passo de 2 s: a fonte plugada aparece em ~0,1 s.
 
 ## Linha de estado (a cada 5 s)
 
@@ -363,7 +378,8 @@ Escalas e PN tirados do datasheet (SLUSC88), **[conferir]** na bancada, assim co
    Saem `pq_window` marcadas com flag 1 (sem tensão), com RMS perto de zero, e um evento de interrupção aberto.
 3. Aplique um sinal de **baixa tensão** de gerador (ex.: 0,5 V de pico, 60 Hz) num canal de corrente. Confira RMS, `hz` e as harmônicas em `pq_agg`.
 4. Só depois de revisar a isolação (ver LEIAME da placa principal), teste as tensões, com transformador isolador e fonte limitada.
-5. Rev F (carregador): com fonte USB-C e sem pack, `chg` = 1, `bat` = 0 e `bat_ts` = 5. Com o pack e uma fonte de 3 A, `bat_in` = 1, `in_src_ma` = 3000, `in_ma` = 1500, `bat_chg` = 3 e `bat_ma` perto de 950. Troque por um carregador de 5 V/1,5 A e por um cabo USB-A/C: `in_src_ma` 1500 e 500 (ou 0). Confira com um multímetro a tensão nos CC (0,25 a 2,04 V) e `bat_mv` nos terminais do pack. Tire a fonte: `bat_in` = 0, sem `bat_ma`. Segure o reset do ESP por mais de 40 s e solte: `chg_restore` sobe 1.
+5. Rev F (carregador): com fonte USB-C e sem pack, `chg` = 1, `bat` = 0 e `bat_ts` = 5. Com o pack e uma fonte de 3 A, `bat_in` = 1, `in_src_ma` = 3000, `in_ma` = 1500, `bat_chg` = 3 e `bat_ma` perto de 950. Troque por um carregador de 5 V/1,5 A e por um cabo USB-A/C: `in_src_ma` 1500 e 500 (ou 0). Confira com um multímetro a tensão nos CC (0,25 a 2,04 V) e `bat_mv` nos terminais do pack. Tire a fonte: `bat_in` = 0, sem `bat_ma`. Segure o reset do ESP por mais de 40 s e solte: `chg_restore` sobe 1. Plugue e tire a fonte: `chg_int` sobe.
+6. Rev F (botão): na bateria, segure o botão por 3 s: sai `pq_power` `off` e, 10 s depois, o aparelho apaga. Segure ~1 s: ele liga, sem desligar de novo. Repita e dê um toque curto no atraso: `cancel`. Com a fonte, o toque longo dá `refused`. Mande `{"cmd":"hmi","on":0}` pela USB e meça a corrente do pack sem a tela; um toque curto religa a CrowPanel.
 
 Rev B: o roteiro da bancada (`docs/analyzer/bancada-rev-b.md`) está na tag `antes-reorganizacao`. O `scripts/bancada_analyzer.py` confere sozinho a partida, a aquisição, o autoteste e os sensores.
 
@@ -377,6 +393,7 @@ pio run -e analyzer_psram -t upload                 # grava (escolha o ambiente 
 
 - `test_analyzer_firmware.py` compila no PC `lib/ads131m`, `lib/analyzer_acq`, `lib/pq_core` e `tests/analyzer/acq_check.cpp`. Confere o driver (comandos, registradores, CRC), a fila, a conversão com o PGA e a cadeia completa com quadros de 24 bits: medições, marcas de CRC e de saturação, e as linhas JSON.
 - `test_analyzer_firmware.py` também passa o driver do BQ25895 (`acq_check charger`) por um chip simulado: partida, ICHG, IINLIM pelo CC, watchdog expirado, falhas que zeram na leitura, NTC aberto, leitura e estimativa da carga. `tests/test_battery.py` confere o diagnóstico, o indicador no painel e o desligamento no quiosque.
+- `test_analyzer_firmware.py` também passa o botão (`acq_check button`): toque da partida, repique, curto e longo, o `pq_power` lido pelo app e os comandos `power` e `hmi`. O `acq_check charger` cobre o modo de transporte (recusa com fonte, cancelamento, fonte plugada no atraso, pack que não desligou) e o INT.
 - `test_analyzer_firmware.py` também confere o enlace da HMI (`acq_check hmilink`): CRC-32 contra o `zlib`, enquadramento, linhas sem sufixo ou com CRC errado e o `boot` do `pq_info`. `test_hmi_telemetry.py` compila o decodificador da HMI com o ensaio C.
 - `test_analyzer_mqtt.py` passa as linhas do `acq_check` pelo roteador de `lib/iot` (`tests/analyzer/mqtt_check.cpp`) e confere tópicos, QoS, retenção, o limite do estado e do autoteste e o payload sem CR LF.
 - `test_pq_core.py` mede a exatidão do núcleo com sinais conhecidos que passam pelo modelo do filtro do ADC.

@@ -85,6 +85,10 @@ bool Bq25895::inputLimit(uint16_t &ma) {
 
 bool Bq25895::setInputLimit(uint16_t ma) { return update(kRegInput, 0x3F, iinlimCode(ma)); }
 
+bool Bq25895::setShip(bool off) {
+  return off ? update(kRegCtrl9, kBatfetDis | kBatfetDly, kBatfetDis | kBatfetDly) : update(kRegCtrl9, kBatfetDis, 0);
+}
+
 bool Bq25895::read(Reading &r) {
   uint8_t st[10];  // REG0B..REG14
   if (!readRegs(kRegStatus, st, sizeof st)) return false;
@@ -159,7 +163,8 @@ void Charger::service(uint32_t nowMs) {
     gauge_.reset();
     lastStep_ = nowMs - kStepMs;  // lê já
   }
-  if (nowMs - lastStep_ < kStepMs) return;
+  if (nowMs - lastStep_ < (wake_ ? kWakeMinMs : kStepMs)) return;
+  wake_ = false;
   const float dtS = (nowMs - lastStep_) / 1000.0f;
   lastStep_ = nowMs;
   Reading r;
@@ -192,6 +197,13 @@ void Charger::service(uint32_t nowMs) {
   }
   r.fault = faultHeld_ && nowMs - faultAt_ < kFaultHoldMs ? faultHeld_ : 0;
   reading_ = r;
+  // Desligamento pendente: a fonte plugada religa o BATFET (e o aparelho fica ligado);
+  // se passou do atraso e ainda há energia, o pack não desligou. Nos dois casos o bit
+  // volta a 0, senão o aparelho apagaria ao tirar a fonte depois.
+  if (shipPending_ && (r.input == Input::Usb || nowMs - shipAt_ >= kShipGiveUpMs)) {
+    shipCancel_ = r.input == Input::Usb ? ShipCancel::Input : ShipCancel::Timeout;
+    if (chip_.setShip(false)) shipPending_ = false;
+  }
   if (r.battery) {
     // Sem fonte, a descarga é estimada pela potência típica; com fonte, vale a carga medida
     // (com a fonte no limite e a bateria ajudando, a queda fica sem correção).
@@ -202,6 +214,37 @@ void Charger::service(uint32_t nowMs) {
     gauge_.reset();
     pct_ = -1;
   }
+}
+
+Ship Charger::ship(uint32_t nowMs) {
+  if (!present_) return Ship::NoChip;
+  Reading r;
+  if (!chip_.read(r)) return Ship::Failed;
+  if (r.input == Input::Usb) return Ship::OnInput;
+  if (!chip_.setShip(true)) return Ship::Failed;
+  shipPending_ = true;
+  shipCancel_ = ShipCancel::None;
+  shipAt_ = nowMs;
+  return Ship::Ok;
+}
+
+bool Charger::cancelShip() {
+  if (!shipPending_) return true;
+  if (!chip_.setShip(false)) return false;
+  shipPending_ = false;
+  return true;
+}
+
+uint32_t Charger::shipLeftMs(uint32_t nowMs) const {
+  if (!shipPending_) return 0;
+  const uint32_t gone = nowMs - shipAt_;
+  return gone < kShipDelayMs ? kShipDelayMs - gone : 0;
+}
+
+ShipCancel Charger::takeShipCancel() {
+  const ShipCancel c = shipCancel_;
+  shipCancel_ = ShipCancel::None;
+  return c;
 }
 
 size_t Charger::statusFields(char *out, size_t size) const {
@@ -217,11 +260,11 @@ size_t Charger::statusFields(char *out, size_t size) const {
   const int n = snprintf(out, size,
                          ",\"chg\":1,\"bat\":%d,\"bat_mv\":%u%s%s,\"bat_in\":%u,\"bat_chg\":%u,\"bat_ts\":%u,"
                          "\"bat_fault\":%u,\"sys_mv\":%u,\"vbus_mv\":%u,\"in_ma\":%u,\"in_src_ma\":%u,"
-                         "\"in_dpm\":%d,\"chg_hot\":%d,\"chg_restore\":%lu",
+                         "\"in_dpm\":%d,\"chg_hot\":%d,\"chg_restore\":%lu%s",
                          r.battery ? 1 : 0, (unsigned)r.vbatMv, ma, pct, (unsigned)r.input, (unsigned)r.charge,
                          (unsigned)r.ts, (unsigned)r.fault, (unsigned)r.vsysMv, (unsigned)r.vbusMv,
                          (unsigned)r.inputLimitMa, (unsigned)sourceMa_, r.inputLimited ? 1 : 0,
-                         r.thermal ? 1 : 0, (unsigned long)restores_);
+                         r.thermal ? 1 : 0, (unsigned long)restores_, shipPending_ ? ",\"chg_ship\":1" : "");
   if (n <= 0 || (size_t)n >= size) {
     out[0] = 0;
     return 0;

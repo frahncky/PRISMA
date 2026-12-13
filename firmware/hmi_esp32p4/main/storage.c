@@ -19,7 +19,7 @@ typedef struct {char *line; size_t length;} record_t;
 static QueueHandle_t queue;
 static portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
 static unsigned dropped,written;
-static bool ready,failed;
+static bool ready,failed,pause_wanted;
 
 void hmi_storage_enqueue(const char *line,size_t length,void *context) {
     (void)context;
@@ -37,10 +37,28 @@ void hmi_storage_enqueue(const char *line,size_t length,void *context) {
 void hmi_storage_status(char *out,size_t capacity) {
     taskENTER_CRITICAL(&lock);
     const unsigned d=dropped,w=written;
-    const bool r=ready,f=failed;
+    const bool r=ready,f=failed,p=pause_wanted;
     taskEXIT_CRITICAL(&lock);
     snprintf(out,capacity,"SD: %s | mensagens gravadas: %u | descartadas: %u",
-        f ? "ERRO / GRAVACAO INTERROMPIDA" : r ? "GRAVANDO" : "INDISPONIVEL",w,d);
+        f ? "ERRO / GRAVACAO INTERROMPIDA" : p ? "ARQUIVO FECHADO (desligando)" : r ? "GRAVANDO" : "INDISPONIVEL",w,d);
+}
+void hmi_storage_pause(bool pause) {
+    taskENTER_CRITICAL(&lock); pause_wanted=pause; taskEXIT_CRITICAL(&lock);
+}
+static void count(bool ok) {
+    taskENTER_CRITICAL(&lock);
+    if (ok) written++; else {dropped++; failed=true; ready=false;}
+    taskEXIT_CRITICAL(&lock);
+}
+static bool put(FILE *f,record_t *r) {
+    const bool ok=f && fwrite(r->line,1,r->length,f)==r->length && fputc('\n',f)!=EOF;
+    free(r->line);
+    return ok;
+}
+static bool finish(FILE *f) {
+    bool ok=fflush(f)==0 && fsync(fileno(f))==0;
+    if (fclose(f)!=0) ok=false;
+    return ok;
 }
 static FILE *open_next(unsigned *index) {
     char path[128];
@@ -64,15 +82,37 @@ static void writer(void *arg) {
     taskENTER_CRITICAL(&lock); ready=f!=NULL; failed=!f; taskEXIT_CRITICAL(&lock);
     size_t bytes=0;
     int64_t last_sync=esp_timer_get_time();
+    bool paused=false;
     for (;;) {
+        taskENTER_CRITICAL(&lock);
+        const bool want=pause_wanted,was_failed=failed;
+        if (want) ready=false;  // nada novo entra na fila
+        taskEXIT_CRITICAL(&lock);
         record_t r;
+        if (want && !paused) {
+            // Desligando: o que ja esta na fila vai para o arquivo, que fecha antes de o pack cair.
+            paused=true;
+            while (f && xQueueReceive(queue,&r,0)==pdPASS) {
+                const bool ok=put(f,&r);
+                count(ok);
+                if (!ok) {fclose(f); f=NULL;}
+            }
+            if (f && !finish(f)) count(false);
+            f=NULL;
+        } else if (!want && paused) {
+            paused=false;
+            if (!was_failed) {
+                f=open_next(&index);
+                bytes=0;
+                last_sync=esp_timer_get_time();
+                taskENTER_CRITICAL(&lock); ready=f!=NULL; failed=!f; taskEXIT_CRITICAL(&lock);
+            }
+        }
         if (xQueueReceive(queue,&r,pdMS_TO_TICKS(250))==pdPASS) {
-            bool ok=f && fwrite(r.line,1,r.length,f)==r.length && fputc('\n',f)!=EOF;
+            if (paused) {free(r.line); continue;}
             bytes+=r.length+1;
-            free(r.line);
-            taskENTER_CRITICAL(&lock);
-            if (ok) written++; else {dropped++; failed=true; ready=false;}
-            taskEXIT_CRITICAL(&lock);
+            const bool ok=put(f,&r);
+            count(ok);
             if (!ok && f) {fclose(f); f=NULL;}
         }
         if (f && esp_timer_get_time()-last_sync>=1000000) {
@@ -83,8 +123,7 @@ static void writer(void *arg) {
             last_sync=esp_timer_get_time();
         }
         if (f && bytes>=4*1024*1024) {
-            bool ok=fflush(f)==0 && fsync(fileno(f))==0;
-            if (fclose(f)!=0) ok=false;
+            const bool ok=finish(f);
             f=ok ? open_next(&index) : NULL;
             bytes=0;
             taskENTER_CRITICAL(&lock); ready=f!=NULL; failed=!f; taskEXIT_CRITICAL(&lock);

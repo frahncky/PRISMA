@@ -28,5 +28,5 @@ def test_decodificador_da_hmi(tmp_path):
     assert build.returncode == 0, build.stderr
     run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, run.stderr
-    assert "CRC link, boot: OK" in run.stdout
+    assert "CRC link, boot, power: OK" in run.stdout
 

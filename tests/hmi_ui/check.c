@@ -32,7 +32,7 @@ int main(void) {
     lv_obj_t *content=lv_tabview_get_content(tabs);
     for (unsigned t=0;t<3;++t) {
         lv_tabview_set_active(tabs,t,LV_ANIM_OFF);
-        hmi_ui_update(&state,false,"SD: teste no computador");
+        hmi_ui_update(&state,false,"SD: teste no computador",t==2 ? "DESLIGANDO EM 10 s | toque no botao para cancelar" : "");
         lv_obj_update_layout(lv_screen_active());
         lv_obj_t *page=lv_obj_get_child(content,t);
         for (uint32_t i=0;i<lv_obj_get_child_count(page);++i)

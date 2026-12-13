@@ -221,6 +221,24 @@ int hmi_decode(hmi_state_t *state, const char *line, size_t length) {
         state->ack_ok=ok!=0;
         state->ack_count++;
         result=2;
+    } else if (strcmp(type->valuestring,"pq_power")==0) {
+        char event[12],why[64]="";
+        uint32_t in_s=0,on=2;
+        if (!text(root,"event",event,sizeof event) ||
+            (strcmp(event,"button") && strcmp(event,"off") && strcmp(event,"cancel") &&
+             strcmp(event,"refused") && strcmp(event,"hmi")) ||
+            (cJSON_HasObjectItem(root,"why") && !text(root,"why",why,sizeof why)) ||
+            (cJSON_HasObjectItem(root,"in_s") && (!integer(root,"in_s",&in_s) || in_s>3600)) ||
+            (cJSON_HasObjectItem(root,"on") && (!integer(root,"on",&on) || on>1)) ||
+            (!strcmp(event,"off") && !cJSON_HasObjectItem(root,"in_s"))) goto done;
+        memcpy(state->power_event,event,sizeof event);
+        memcpy(state->power_why,why,sizeof why);
+        state->power_in_s=in_s;
+        state->power_on=on<2 ? (int8_t)on : -1;
+        if (!strcmp(event,"off")) state->power_off=true;
+        else if (!strcmp(event,"cancel")) state->power_off=false;
+        state->power_count++;
+        result=2;
     } else result = 0;
 done:
     cJSON_Delete(root);

@@ -239,7 +239,9 @@ precisam aguentar.
       carga de 960 mA e entrada até 1,5 A pelo CC lido no ADC, DS3231, UART0 até a
       CrowPanel ao lado da USB do PC e falha do isoPower. Compila; carregador testado no PC
       com o chip simulado ([firmware](../../../firmware/analyzer_esp32s3/README.md#rev-f-placa-principal-atrás-da-crowpanel-p4)).
-      Falta: modo de transporte pelo botão (IO48), INT (IO13), HMI_EN e o teste na placa.
+      Firmware 0.20: modo de transporte pelo botão (IO48, toque longo) e pelo comando
+      `power`, INT (IO13) e chave da tela (HMI_EN) pelo comando `hmi`, testados no PC.
+      Falta o teste na placa, com os bits do REG09 e os tempos do QON.
 - [x] Conectores de 90° da borda direita (J11, J13, J14, J15) com a abertura
       para dentro da placa e uma faixa de 10 mm sem peças na frente de cada um,
       para o plugue e a dobra dos fios: a caixa ficou sem folga à direita. O J14

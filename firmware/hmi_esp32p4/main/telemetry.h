@@ -38,6 +38,12 @@ typedef struct {
     uint64_t crc_errors, crc_missing;
     uint32_t boot;
     bool have_boot, have_info;
+    // Liga/desliga (pq_power, rev F): ultimo evento; power_off = o pack desliga em power_in_s
+    // (ate um cancel). power_count muda a cada evento, para quem age so uma vez por evento.
+    uint32_t power_count, power_in_s;
+    char power_event[12], power_why[64];
+    int8_t power_on;  // hmi: 1 ou 0; -1 sem
+    bool power_off;
 } hmi_state_t;
 
 typedef struct {

@@ -25,7 +25,8 @@ from prisma.core.measurement import (summary_measurement, LIMIT_THD_PERCENT, LIM
                                      sequence_components, three_phase, with_wiring, WIRINGS, WIRING_LABELS)
 from prisma.core.protocol import CMD_INFO, Sample
 from prisma.core.analyzer import (GAINS, AnalyzerAck, AnalyzerAggregate, AnalyzerConfig, AnalyzerEvent,
-                                  AnalyzerFrequency, AnalyzerInfo, AnalyzerSelfTest, AnalyzerSensor, AnalyzerWave,
+                                  AnalyzerFrequency, AnalyzerInfo, AnalyzerPower, AnalyzerSelfTest, AnalyzerSensor,
+                                  AnalyzerWave,
                                   AnalyzerWindow, BatteryState, MIN_CAL_WINDOWS,
                                   analyzer_measurement, battery_from_status, command as analyzer_command, flag_text,
                                   sensor_write_commands)
@@ -981,6 +982,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 self._log("Calibração gravada no aparelho.")
             elif item.cmd == "sensor_write":
                 self._log("Registro gravado no sensor e conferido. O aparelho relê o conector em ~4 s.")
+        elif isinstance(item, AnalyzerPower):
+            self._log(item.describe())
         elif isinstance(item, AnalyzerSelfTest):
             self.analyzer_selftest = item
             self.analyzer_diag.update_selftest(item)

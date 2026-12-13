@@ -108,15 +108,18 @@ void hmi_ui_create(hmi_command_fn command) {
     button(page,"Consultar configuracao","{\"cmd\":\"config\"}");
     button(page,"Consultar sensores","{\"cmd\":\"sensors\"}");
     button(page,"Pausar formas de onda","{\"cmd\":\"wave\",\"every\":0}");
+    // Modo de transporte: o S3 recusa com a fonte USB ligada; o botao fisico cancela em 10 s.
+    button(page,"Desligar aparelho","{\"cmd\":\"power\",\"off\":1}");
     label(page,"Calibracao deve ser feita com referencia rastreavel pela ferramenta de bancada.");
 }
 
-void hmi_ui_update(const hmi_state_t *s,bool stale,const char *storage) {
+void hmi_ui_update(const hmi_state_t *s,bool stale,const char *storage,const char *notice) {
     char buf[4096];
 #if CONFIG_PRISMA_HMI_DEMO
     lv_label_set_text(status,"DEMONSTRACAO | DADOS SINTETICOS");
 #else
-    lv_label_set_text(status,stale ? "SEM DADOS ATUAIS | valores retidos" :
+    if (notice && notice[0]) lv_label_set_text(status,notice);
+    else lv_label_set_text(status,stale ? "SEM DADOS ATUAIS | valores retidos" :
         s->flags ? "JANELA COM MARCAS | consultar diagnostico" :
         s->calibrated ? "DADOS RECEBIDOS | calibracao informada pelo S3" : "CALIBRACAO NAO CONFIRMADA");
 #endif

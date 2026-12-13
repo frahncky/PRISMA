@@ -51,6 +51,13 @@ no S3 e nos dois ADS131M08. Não é um firmware completo do Analyzer.
 - Partida do S3 pelo `boot` do `pq_info`: outro valor conta um reinício e
   recomeça a sequência sem acusar perdas. Sem identificação, a HMI pede `info`
   a cada 1 s; depois, a cada 10 s.
+- Liga/desliga pelo `pq_power` (S3 firmware 0.20, rev F;
+  [protocolo](../../docs/analyzer/protocolo.md#pq_power-botão-ligadesliga-e-tela-rev-f-firmware-020)):
+  com `off`, a HMI grava o que está na fila, fecha o arquivo do SD e mostra
+  "DESLIGANDO EM N s" na linha de estado; com `cancel`, volta a gravar num
+  arquivo novo; `refused` mostra o motivo por 5 s. O toque curto no botão
+  (`button`) apaga e acende a luz da tela; a medição e a gravação continuam.
+  A aba Sistema tem "Desligar aparelho" (`{"cmd":"power","off":1}`).
 - Aceita `v` com três valores ou os quatro valores do firmware antigo; exibe os
   primeiros três. `i` continua com quatro posições. O protocolo antigo não foi
   modificado, nem o firmware S3 ou a PCB do usuário.
@@ -96,7 +103,10 @@ O decodificador `telemetry.c` é independente de ESP-IDF/LVGL e usa cJSON.
 O ensaio nativo está em `tests/hmi_telemetry_check.c`. Exercita fragmentação,
 3V/4V legado, quatro correntes, sequência, mensagens inválidas, excesso de
 comprimento, recuperação, o enlace com CRC-32 (certo, errado, ausente, comando
-enquadrado) e a troca de `boot`. Isso não valida UART elétrica nem o display.
+enquadrado), a troca de `boot` e o `pq_power`. Isso não valida UART elétrica,
+o display, o SD nem a luz da tela (`main.c`, `storage.c` e `ui.c` só compilam
+no ESP-IDF; o `main.c` e o `storage.c` passaram por `gcc -fsyntax-only` com
+cabeçalhos falsos).
 `tests/test_hmi_telemetry.py` compila e roda o ensaio na suíte do pytest (pulado
 sem GCC ou sem o cJSON em `.work/hmi_hostcheck/`).
 

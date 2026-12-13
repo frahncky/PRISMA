@@ -157,6 +157,23 @@ Campos da calibração v3 (firmware ≥ 0.7):
 {"type":"pq_ack","cmd":"set","ok":0,"error":"scale fora de 0.001..1e6"}
 ```
 
+### `pq_power`: botão liga/desliga e tela (rev F, firmware 0.20)
+
+```json
+{"type":"pq_power","event":"off","in_s":10}
+{"type":"pq_power","event":"refused","why":"fonte USB ligada"}
+```
+
+| `event` | Quando | Campos |
+|---|---|---|
+| `button` | Toque curto no botão (IO48) com a tela ligada e sem desligamento pendente. A HMI apaga ou acende a luz da tela. | — |
+| `off` | Toque longo (3 s) ou `{"cmd":"power","off":1}` aceito: o BQ25895 desliga o pack em `in_s` segundos (modo de transporte, BATFET_DIS com BATFET_DLY). A HMI fecha o arquivo do SD. | `in_s` |
+| `cancel` | Desligamento desfeito: toque curto, `{"cmd":"power","off":0}`, fonte USB plugada no atraso, ou o pack não desligou em 20 s. O BATFET volta a ligar. | `why` |
+| `refused` | Toque longo recusado: com a fonte USB o aparelho seguiria ligado; ou o carregador não responde. | `why` |
+| `hmi` | A chave da tela (HMI_EN) mudou: `{"cmd":"hmi"}` ou o toque curto com a tela desligada. | `on` (0 ou 1) |
+
+O toque que liga o aparelho (QON por ~1 s tira o BQ25895 do modo de transporte) ainda está apertado quando o S3 parte e não conta: o botão só vale depois de visto solto. Com o S3 travado, segurar o botão por ~15 s reinicia o sistema pelo BATFET (tQON_RST do BQ25895) [conferir].
+
 ### `pq_sensor`: identificação do sensor de corrente (placa rev B)
 
 Sai quando o estado de um conector muda e, para os 4, no comando `sensors`. A varredura lê um conector a cada 500 ms. Um sensor novo só vale depois de aparecer em duas leituras seguidas; a saída do sensor vale na hora. Firmware ≥ 0.6 compilado com `ANALYZER_SENSOR_ID=1`; sem isso, `sensors` responde `pq_ack` com erro.
@@ -198,7 +215,9 @@ A calibração v3 usa `t[0]` como temperatura do divisor (`div_tc`), e o `save` 
 
 ### `status`: diagnóstico (a cada 5 s)
 
-Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s). Com o carregador BQ25895 da placa principal rev F (firmware 0.18, `ANALYZER_CHARGER=1`), o grupo `adc` traz também `chg`, `bat_*`, `in_*` e `chg_*`: tensão, corrente de carga e carga estimada da bateria, fonte, limite de entrada pelo CC da USB-C, estado da carga, NTC e falhas ([tabela](../../firmware/analyzer_esp32s3/README.md#carregador-e-bateria-libanalyzer_acqbq25895-firmware-018)). Os campos do BQ25798 (firmware 0.16 e 0.17) saíram: `bat_in` passou a 0/1, `bat_ma` só vem com fonte e `chg_temp` não existe mais. Na rev F as linhas saem também pela UART0 até a CrowPanel, e `hmi_drop_bytes` conta o que não coube nela.
+Formato aceito pelo app desde a DEMOEM (`type`, `message` e o grupo numérico `adc`). Os campos estão descritos no [README do firmware](../../firmware/analyzer_esp32s3/README.md#linha-de-estado-a-cada-5-s). Com o carregador BQ25895 da placa principal rev F (firmware 0.18, `ANALYZER_CHARGER=1`), o grupo `adc` traz também `chg`, `bat_*`, `in_*` e `chg_*`: tensão, corrente de carga e carga estimada da bateria, fonte, limite de entrada pelo CC da USB-C, estado da carga, NTC e falhas ([tabela](../../firmware/analyzer_esp32s3/README.md#carregador-e-bateria-libanalyzer_acqbq25895-firmware-018)). Os campos do BQ25798 (firmware 0.16 e 0.17) saíram: `bat_in` passou a 0/1, `bat_ma` só vem com fonte e `chg_temp` não existe mais. Na rev F as linhas saem também pela UART0 até a CrowPanel, e `hmi_drop_bytes` conta o que não coube nela. Desde o firmware 0.20: `chg_ship` (1 com desligamento pendente; ausente sem) e `chg_int` (pulsos do INT do BQ25895 desde a partida).
+
+Com a tela desligada pelo `{"cmd":"hmi","on":0}`, a UART0 para e o TX fica solto (entrada), para não alimentar o P4 desligado pelos diodos de proteção; nada sai para a HMI e `hmi_drop_bytes` não conta.
 
 ### Marcas (`flags`)
 
@@ -223,7 +242,7 @@ São linhas JSON terminadas em `\n`, com no máximo 127 caracteres. O aparelho i
 | `{"cmd":"wave","every":N}` | `pq_wave` a cada N janelas (0 desliga; até 1000). O app pede `every: 2` ao conectar. |
 | `{"cmd":"sensors"}` | Manda `pq_sensor` dos 4 conectores (placa rev B) |
 
-Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error":"so pela USB"`):
+Comandos que mudam o aparelho, **só pela USB** ou pela UART da HMI na rev F, os caminhos com acesso físico (pela rede: `pq_ack` com `"error":"so pela USB"`):
 
 | Comando | Efeito |
 |---|---|
@@ -237,6 +256,8 @@ Comandos que mudam o aparelho, **só pela USB** (pela rede: `pq_ack` com `"error
 | `{"cmd":"defaults"}` | Volta aos valores nominais (sem gravar). |
 | `{"cmd":"time","unix_ms":T}` | Acerta o relógio (ms UTC). Recusado quando o relógio vem do NTP. |
 | `{"cmd":"sensor_data","off":O,"hex":"…"}` | 32 bytes do registro do sensor (64 dígitos hex) a partir do byte O (0, 32, 64, 96). `off` 0 recomeça a montagem; repetir um pedaço o substitui. Responde `pq_ack`. Firmware ≥ 0.9 com `ANALYZER_SENSOR_ID=1`. |
+| `{"cmd":"power","off":1}` | Rev F: desliga o aparelho em 10 s (modo de transporte do BQ25895), como o toque longo. Recusado com a fonte USB ligada. `{"cmd":"power","off":0}` cancela. Responde `pq_ack` e, aceito, `pq_power`. Firmware ≥ 0.20. |
+| `{"cmd":"hmi","on":0}` | Rev F: desliga a CrowPanel pelo HMI_EN (boost e chave dos 5 V) sem parar a medição, por exemplo para medir o consumo da placa sem a tela; `"on":1` religa, assim como o toque curto no botão. A HMI desligada não grava no SD. Firmware ≥ 0.20. |
 | `{"cmd":"sensor_write","port":P,"rom":"F20000000010032D"}` | Grava os 128 bytes montados na EEPROM do sensor do conector P (0–3 = I1, I2, I3, IN). `rom` é a do `pq_sensor` do conector: outro sensor no lugar é recusado. O aparelho recusa um registro incompleto ou inválido (CRC, limites), grava de 8 em 8 bytes e relê tudo; `pq_ack` diz o resultado. A gravação para o laço ≈ 1 s (linhas de saída podem se perder, contadas em `out_drop_lines`), e o `pq_sensor` novo sai quando a varredura confirma o conector (≈ 4 s). |
 
 Um `set` vale na hora e não fica gravado até o `save`: se o aparelho reiniciar antes, volta a calibração gravada.
@@ -260,7 +281,7 @@ Com `PRISMA_MQTT_URI` no `secrets.h` ([firmware](../../firmware/analyzer_esp32s3
 | `pq_window` | `window` | 0 | não; só com `PRISMA_MQTT_WINDOWS=1` |
 | `status`, `pq_selftest` | `status`, `selftest` | 0 | não; no máximo 1 por `PRISMA_MQTT_SLOW_S` (60 s) |
 
-`pq_wave` e `pq_ack` não são publicados: são respostas a quem pediu pela USB ou pelo TCP. O aparelho não assina nenhum tópico, então comandos só chegam pela USB e pelo TCP.
+`pq_wave`, `pq_ack` e `pq_power` não são publicados: são respostas a quem pediu pela USB ou pelo TCP. O aparelho não assina nenhum tópico, então comandos só chegam pela USB e pelo TCP.
 
 ## Versões
 

@@ -446,6 +446,25 @@ def test_rtc_ds3231_grava_na_virada_e_le_com_erro_de_1_ms(check):
     assert check("rtc").strip() == "ok rtc"
 
 
+def test_botao_liga_desliga_e_modo_de_transporte(check):
+    """Rev F: botão no IO48 (o toque que ligou não conta; curto e longo), pq_power lido pelo app
+    e os comandos power e hmi que o app manda."""
+    from prisma.core.analyzer import AnalyzerPower, battery_from_status, command, parse_analyzer
+
+    out = [line for line in check("button").splitlines() if line.strip()]
+    assert out[-1] == "ok button"
+    off, refused, hmi = (parse_analyzer(json.loads(line)) for line in out[:-1])
+    assert off == AnalyzerPower("off", in_s=10) and "10 s" in off.describe()
+    assert refused == AnalyzerPower("refused", why="fonte USB ligada")
+    assert hmi == AnalyzerPower("hmi", on=0) and "medição continua" in hmi.describe()
+    with pytest.raises(ValueError):
+        parse_analyzer({"type": "pq_power", "event": "reboot"})
+    parsed = check("cmd", command("power", off=1).decode().strip(), command("hmi", on=0).decode().strip()).split()
+    assert parsed == ["1", "11", "0", "1", "12", "0"]
+    assert battery_from_status({"chg": 1, "bat": 1, "chg_ship": 1}).shutting_down
+    assert not battery_from_status({"chg": 1, "bat": 1}).shutting_down
+
+
 def test_enlace_da_hmi_poe_crc32_em_cada_linha(check):
     """Rev F: cada linha da UART da HMI leva TAB + CRC-32 (o do zlib) do JSON; o pq_info leva boot."""
     import zlib

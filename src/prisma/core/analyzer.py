@@ -210,6 +210,27 @@ class AnalyzerAck:
     error: str = ""
 
 
+@dataclass(frozen=True)
+class AnalyzerPower:
+    """Liga/desliga da rev F (``pq_power``): botão, modo de transporte e chave da tela."""
+    event: str        # button, off, cancel, refused, hmi
+    why: str = ""
+    in_s: int = -1    # off: segundos até o pack desligar
+    on: int = -1      # hmi: 1 tela ligada, 0 desligada
+
+    def describe(self) -> str:
+        if self.event == "off":
+            return f"O aparelho desliga em {self.in_s} s (modo de transporte). Toque no botão para cancelar."
+        if self.event == "cancel":
+            return f"Desligamento cancelado ({self.why})." if self.why else "Desligamento cancelado."
+        if self.event == "refused":
+            return f"O aparelho não desligou: {self.why}."
+        if self.event == "hmi":
+            return "Tela ligada." if self.on == 1 else "Tela desligada; a medição continua."
+        return "Toque curto no botão liga/desliga."
+
+
+POWER_EVENTS = ("button", "off", "cancel", "refused", "hmi")
 SENSOR_STATES = ("empty", "short", "foreign", "invalid", "identified", "bus_error")
 SENSOR_TYPES = ("ct_voltage", "ct_current", "rogowski", "rogowski_integrated")
 
@@ -255,7 +276,7 @@ class AnalyzerSelfTest:
 
 
 ANALYZER_TYPES = (AnalyzerInfo, AnalyzerWindow, AnalyzerAggregate, AnalyzerEvent, AnalyzerFrequency, AnalyzerWave,
-                  AnalyzerConfig, AnalyzerAck, AnalyzerSensor, AnalyzerSelfTest)
+                  AnalyzerConfig, AnalyzerAck, AnalyzerSensor, AnalyzerSelfTest, AnalyzerPower)
 
 
 def _num(payload: dict, key: str) -> float:
@@ -454,6 +475,13 @@ def parse_analyzer(payload: dict):
         return AnalyzerSelfTest(_int(payload, "blocks", 0), _int(payload, "bad", 0), _maybe(payload, "t", 2),
                                 _maybe(payload, "ref", 2), _maybe(payload, "g", 2), _maybe(payload, "offset_uv", 4),
                                 _maybe(payload, "noise_uv", 4))
+    if kind == "pq_power":
+        event = payload.get("event")
+        if event not in POWER_EVENTS:
+            raise ValueError("pq_power: evento desconhecido")
+        return AnalyzerPower(event, _text(payload, "why", 60),
+                             _int(payload, "in_s", 0, 3600) if "in_s" in payload else -1,
+                             _int(payload, "on", 0, 1) if "on" in payload else -1)
     raise ValueError(f"Mensagem do ANALYZER desconhecida: {kind}")
 
 
@@ -656,6 +684,7 @@ class BatteryState:
     input_limited: bool = False   # a fonte chegou ao limite (VDPM/IDPM)
     thermal: bool = False         # carga reduzida pela temperatura do chip
     restores: int = 0             # o carregador voltou aos padrões e foi reprogramado
+    shutting_down: bool = False   # modo de transporte pedido: o pack desliga em 10 s
 
     @property
     def on_battery(self) -> bool:
@@ -715,10 +744,10 @@ def battery_from_status(adc: dict) -> BatteryState | None:
                         system_v=num("sys_mv") / 1000, input_v=num("vbus_mv") / 1000,
                         input_limit_a=num("in_ma") / 1000, source_limit_a=num("in_src_ma") / 1000,
                         input_limited=num("in_dpm") == 1, thermal=num("chg_hot") == 1,
-                        restores=int(num("chg_restore")))
+                        restores=int(num("chg_restore")), shutting_down=num("chg_ship") == 1)
 
 
 __all__ = ["ANALYZER_TYPES", "AnalyzerAck", "AnalyzerAggregate", "AnalyzerConfig", "AnalyzerEvent",
-           "AnalyzerFrequency", "AnalyzerInfo", "AnalyzerSensor", "AnalyzerWave", "AnalyzerWindow", "BatteryState",
+           "AnalyzerFrequency", "AnalyzerInfo", "AnalyzerPower", "AnalyzerSensor", "AnalyzerWave", "AnalyzerWindow", "BatteryState",
            "CHANNELS", "CalibrationProposal", "PROTOCOL", "analyzer_measurement", "battery_from_status", "command",
            "flag_text", "parse_analyzer", "propose_calibration"]

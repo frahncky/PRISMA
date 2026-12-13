@@ -57,6 +57,7 @@
 #include "ads131m.h"
 #include "analyzer_acq.h"
 #include "bq25895.h"
+#include "button.h"
 #include "hmi_link.h"
 #include "analyzer_cal.h"
 #include "pq_core.h"
@@ -129,6 +130,7 @@
 #ifndef ANALYZER_HMI_BAUD
 #define ANALYZER_HMI_BAUD 921600
 #endif
+#define ANALYZER_PIN_HMI_TX 43  // TXD0: solto (entrada) com a tela desligada
 // Ligação com o host. Rev A/B: USB CDC (o baud não conta). Rev C: UART0 do ESP32-S3 (GPIO43/44)
 // até a UART0 do Pi (GPIO14/15, /dev/ttyAMA0). A saída tem ~18 KB/s em média, com pq_wave de
 // ~6 KB, e 115200 baud (11,5 KB/s) não dá conta; 921600 dá 92 KB/s.
@@ -199,7 +201,7 @@
 #endif
 
 #ifndef ANALYZER_FIRMWARE
-#define ANALYZER_FIRMWARE "0.19.0"
+#define ANALYZER_FIRMWARE "0.20.0"
 #endif
 
 // ---------- watchdog ----------
@@ -247,6 +249,22 @@
 #endif
 #ifndef ANALYZER_PIN_CC2
 #define ANALYZER_PIN_CC2 (ANALYZER_REV_F ? 10 : -1)
+#endif
+// INT do BQ25895 (dreno aberto, 10 kΩ na placa): pulso baixo de 256 µs a cada mudança de
+// estado ou falha; o ESP lê o chip sem esperar o passo de 2 s. -1 = só o passo.
+#ifndef ANALYZER_PIN_CHG_INT
+#define ANALYZER_PIN_CHG_INT (ANALYZER_REV_F ? 13 : -1)
+#endif
+// Botão liga/desliga (pelo BAT54W do QON; 10 kΩ ao 3,3 V; baixo = apertado). Toque longo
+// (3 s): modo de transporte, só na bateria. Toque curto: religa a tela, cancela o
+// desligamento ou vai à HMI como evento. -1 = sem botão.
+#ifndef ANALYZER_PIN_BTN
+#define ANALYZER_PIN_BTN (ANALYZER_REV_F ? 48 : -1)
+#endif
+// HMI_EN: boost e chave dos 5 V da CrowPanel. Pull-up de 100 kΩ na placa: a tela liga sem
+// firmware no S3. Baixo desliga a CrowPanel sem parar a medição. -1 = sem chave.
+#ifndef ANALYZER_PIN_HMI_EN
+#define ANALYZER_PIN_HMI_EN (ANALYZER_REV_F ? 14 : -1)
 #endif
 #define ANALYZER_I2C (ANALYZER_SENSOR_ID || ANALYZER_RTC || ANALYZER_CHARGER)
 #if ANALYZER_REV_C && (ANALYZER_RTC || ANALYZER_CHARGER)
@@ -688,7 +706,14 @@ uint32_t usbDropBytes = 0, tcpDropBytes = 0;
 uint32_t hmiDropBytes = 0, hmiCrcErrors = 0;
 
 void hmiWrite(const uint8_t *data, size_t n, void *) { Serial0.write(data, n); }
+
+void beginHmiUart() {
+  Serial0.setTxBufferSize(16384);
+  Serial0.setRxBufferSize(1024);
+  Serial0.begin(ANALYZER_HMI_BAUD);  // UART0, GPIO44 (RX) e GPIO43 (TX), até a CrowPanel
+}
 #endif
+[[maybe_unused]] bool hmiOn = true;  // HMI_EN: com a tela desligada a UART0 para
 
 #if ANALYZER_WIFI
 WiFiServer tcpServer(PRISMA_TCP_PORT);
@@ -796,8 +821,10 @@ void writeOut(const uint8_t *data, size_t len) {
   }
 #if ANALYZER_HMI_UART
   const size_t framed = hmilink::framedSize(data, len);
-  if (Serial0.availableForWrite() >= static_cast<int>(framed)) hmilink::frame(data, len, hmiWrite, nullptr);
-  else hmiDropBytes += framed;  // UART cheia: nada sai, para não cortar uma linha
+  if (hmiOn) {  // tela desligada: a UART está parada
+    if (Serial0.availableForWrite() >= static_cast<int>(framed)) hmilink::frame(data, len, hmiWrite, nullptr);
+    else hmiDropBytes += framed;  // UART cheia: nada sai, para não cortar uma linha
+  }
 #endif
 #if ANALYZER_WIFI
   if (tcpClient && tcpClient.connected()) {
@@ -1056,7 +1083,18 @@ bq::Setup chargerSetup() {
   return s;
 }
 bq::Charger charger(wireBus, chargerSetup());
+#if ANALYZER_PIN_CHG_INT >= 0
+std::atomic<bool> chargerInt{false};
+uint32_t chargerInts = 0;
+void IRAM_ATTR onChargerInt() { chargerInt.store(true, std::memory_order_relaxed); }
+#endif
 void serviceCharger() {
+#if ANALYZER_PIN_CHG_INT >= 0
+  if (chargerInt.exchange(false, std::memory_order_relaxed)) {
+    ++chargerInts;
+    charger.wake();
+  }
+#endif
 #if ANALYZER_PIN_CC1 >= 0 && ANALYZER_PIN_CC2 >= 0
   // CC a cada 500 ms (a fonte só muda o Rp ao plugar); o carregador usa no passo seguinte.
   static uint32_t lastCc = 0;
@@ -1076,11 +1114,114 @@ void serviceCharger() {}
 const char *chargerText() {
   static char text[320];
 #if ANALYZER_CHARGER
-  charger.statusFields(text, sizeof text);
+  size_t n = charger.statusFields(text, sizeof text);
+#if ANALYZER_PIN_CHG_INT >= 0
+  if (n) snprintf(text + n, sizeof text - n, ",\"chg_int\":%lu", static_cast<unsigned long>(chargerInts));
+#endif
+  (void)n;
 #else
   text[0] = 0;
 #endif
   return text;
+}
+
+// ---------- liga/desliga e tela (rev F) ----------
+[[maybe_unused]] void sendPower(const char *event, const char *why, int inS = -1, int on = -1) {
+  char line[160];
+  const size_t n = pqjson::power(event, why, inS, on, line, sizeof line);
+  if (n) writeOut(reinterpret_cast<uint8_t *>(line), n);
+}
+
+// Modo de transporte: o pack desliga em 10 s (a HMI fecha os arquivos). nullptr = aceito.
+const char *requestOff() {
+#if ANALYZER_CHARGER
+  switch (charger.ship(millis())) {
+    case bq::Ship::Ok:
+      sendPower("off", nullptr, static_cast<int>(bq::kShipDelayMs / 1000));
+      return nullptr;
+    case bq::Ship::OnInput: return "fonte USB ligada";
+    case bq::Ship::NoChip: return "carregador nao responde";
+    default: return "falha no I2C do carregador";
+  }
+#else
+  return "sem carregador nesta placa";
+#endif
+}
+
+const char *cancelOff(const char *why) {
+#if ANALYZER_CHARGER
+  if (!charger.shipPending()) return nullptr;
+  if (!charger.cancelShip()) return "falha no I2C do carregador";
+  sendPower("cancel", why);
+#else
+  (void)why;
+#endif
+  return nullptr;
+}
+
+// Liga e desliga a CrowPanel (HMI_EN). Desligada, o TX fica solto: a UART não alimenta o
+// P4 pelos diodos de proteção. Ligada de novo, o P4 parte do zero e pede o info.
+const char *setHmi(bool on) {
+#if ANALYZER_PIN_HMI_EN >= 0
+  if (on == hmiOn) return nullptr;
+  hmiOn = on;
+  if (on) {
+    pinMode(ANALYZER_PIN_HMI_EN, INPUT);  // o pull-up da placa liga, como sem firmware
+#if ANALYZER_HMI_UART
+    beginHmiUart();
+#endif
+  } else {
+#if ANALYZER_HMI_UART
+    Serial0.end();
+    pinMode(ANALYZER_PIN_HMI_TX, INPUT);
+#endif
+    pinMode(ANALYZER_PIN_HMI_EN, OUTPUT);
+    digitalWrite(ANALYZER_PIN_HMI_EN, LOW);
+  }
+  sendPower("hmi", nullptr, -1, on ? 1 : 0);
+  return nullptr;
+#else
+  return on ? nullptr : "sem chave da tela nesta placa";
+#endif
+}
+
+#if ANALYZER_PIN_BTN >= 0
+btn::Button powerButton;
+
+bool offPending() {
+#if ANALYZER_CHARGER
+  return charger.shipPending();
+#else
+  return false;
+#endif
+}
+#endif
+
+void servicePower() {
+#if ANALYZER_PIN_BTN >= 0
+  switch (powerButton.feed(digitalRead(ANALYZER_PIN_BTN) == LOW, millis())) {
+    case btn::Press::Long:
+      if (const char *why = requestOff()) sendPower("refused", why);
+      break;
+    case btn::Press::Short:
+      if (offPending()) {
+        if (const char *why = cancelOff("botao")) sendPower("refused", why);
+      } else if (!hmiOn) {
+        setHmi(true);
+      } else {
+        sendPower("button", nullptr);
+      }
+      break;
+    default: break;
+  }
+#endif
+#if ANALYZER_CHARGER
+  switch (charger.takeShipCancel()) {
+    case bq::ShipCancel::Input: sendPower("cancel", "fonte USB ligada"); break;
+    case bq::ShipCancel::Timeout: sendPower("cancel", "o pack nao desligou"); break;
+    default: break;
+  }
+#endif
 }
 
 bool saveSettings(const char *id) {
@@ -1176,6 +1317,14 @@ void handle(const pqjson::Command &cmd, bool usb) {
     case Cmd::SensorData:
     case Cmd::SensorWrite:
       handleSensorUpload(cmd);
+      return;
+    case Cmd::Power: {
+      const char *why = cmd.flag ? requestOff() : cancelOff("comando");
+      sendAck(cmd.cmd, why);
+      return;
+    }
+    case Cmd::Hmi:
+      sendAck(cmd.cmd, setHmi(cmd.flag == 1));
       return;
     case Cmd::Time:
       if (clockSource.load() == kClockNtp) {
@@ -1381,9 +1530,13 @@ void setup() {
   Serial.setRxBufferSize(1024);
   Serial.begin(ANALYZER_HOST_BAUD);  // rev C: UART0 nos GPIO43/44 (usb_drop_bytes conta os dela)
 #if ANALYZER_HMI_UART
-  Serial0.setTxBufferSize(16384);
-  Serial0.setRxBufferSize(1024);
-  Serial0.begin(ANALYZER_HMI_BAUD);  // UART0, GPIO44 (RX) e GPIO43 (TX), até a CrowPanel
+  beginHmiUart();
+#endif
+#if ANALYZER_PIN_HMI_EN >= 0
+  pinMode(ANALYZER_PIN_HMI_EN, INPUT);  // tela ligada pelo pull-up da placa
+#endif
+#if ANALYZER_PIN_BTN >= 0
+  pinMode(ANALYZER_PIN_BTN, INPUT);  // o pull-up é o da placa
 #endif
 #if ANALYZER_PIN_CC1 >= 0 && ANALYZER_PIN_CC2 >= 0
   analogSetPinAttenuation(ANALYZER_PIN_CC1, ADC_11db);  // até ~3,1 V; o CC vai até 2,04 V
@@ -1429,6 +1582,10 @@ void setup() {
     xTaskCreatePinnedToCore(acquisition, "aquisicao", 4096, nullptr, configMAX_PRIORITIES - 1, &acqTask, 1);
     attachInterrupt(digitalPinToInterrupt(ANALYZER_PIN_DRDY_I), onDrdy, FALLING);
   }
+#if ANALYZER_CHARGER && ANALYZER_PIN_CHG_INT >= 0
+  pinMode(ANALYZER_PIN_CHG_INT, INPUT);  // o pull-up é o da placa
+  attachInterrupt(digitalPinToInterrupt(ANALYZER_PIN_CHG_INT), onChargerInt, FALLING);
+#endif
 
 #if ANALYZER_WIFI
   WiFi.mode(WIFI_STA);  // sem AP aberto
@@ -1456,6 +1613,7 @@ void loop() {
   serviceSensors();
   serviceSelfTest();
   serviceRtc();
+  servicePower();
   serviceCharger();
   serviceIso();
 #if ANALYZER_MQTT

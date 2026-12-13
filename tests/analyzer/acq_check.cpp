@@ -47,6 +47,7 @@
 #include "analyzer_acq.h"
 #include "analyzer_cal.h"
 #include "bq25895.h"
+#include "button.h"
 #include "hmi_link.h"
 #include "pq_core.h"
 #include "pq_json.h"
@@ -1235,7 +1236,10 @@ class SimBq25895 : public i2c::Bus {
   uint8_t pointer = 0;
   uint8_t faultNow = 0, faultLatched = 0, ntc = 0;  // REG0C: falhas (zeram na leitura) e NTC (ao vivo)
   int kicks = 0, iinlimWrites = 0;
-  SimBq25895() { defaults(); }
+  SimBq25895() {
+    defaults();
+    reg[0x09] = 0x44;  // TMR2X_EN, BATFET_RST_EN
+  }
   void defaults() {  // padrões do chip
     reg[0x00] = 0x48;  // EN_ILIM, IINLIM 500 mA
     reg[0x02] = 0x3D;  // ICO, HVDCP, MAXC e AUTO_DPDM ligados; ADC parado
@@ -1445,8 +1449,137 @@ int chargerMode() {
 
   char tiny[8];
   expect(c.statusFields(tiny, sizeof tiny) == 0 && tiny[0] == 0, "buffer pequeno: nada");
+
+  // INT: lê antes do passo, no máximo a cada kWakeMinMs.
+  c.service(now += bq::kStepMs);
+  int kicks = sim.kicks;
+  c.service(now += 50);
+  expect(sim.kicks == kicks, "sem INT: espera o passo");
+  c.wake();
+  c.service(now += 20);
+  expect(sim.kicks == kicks, "INT logo depois da leitura: espera kWakeMinMs");
+  c.service(now += bq::kWakeMinMs);
+  expect(sim.kicks == kicks + 1, "INT: lê já");
+  c.service(now += bq::kWakeMinMs);
+  expect(sim.kicks == kicks + 1, "um INT, uma leitura");
+
+  // Modo de transporte: com fonte, recusado (o aparelho seguiria ligado pela USB).
+  sim.adc(3904, 3924, 5000, 500);
+  sim.input(true, 2);
+  expect(c.ship(now) == bq::Ship::OnInput && !(sim.reg[0x09] & 0x20) && !c.shipPending(), "com fonte: recusa");
+  // Na bateria: BATFET_DIS com o atraso; o resto do REG09 fica.
+  sim.input(false, 0);
+  sim.adc(3704, 3684, 0, 0);
+  expect(c.ship(now) == bq::Ship::Ok && sim.reg[0x09] == 0x6C && c.shipPending(), "na bateria: BATFET_DIS e BATFET_DLY");
+  expect(c.shipLeftMs(now + 3000) == 7000 && c.shipLeftMs(now + bq::kShipDelayMs + 1) == 0, "tempo até desligar");
+  {
+    char f[320];
+    expect(c.statusFields(f, sizeof f) && strstr(f, ",\"chg_ship\":1"), "chg_ship na linha de estado");
+  }
+  expect(c.cancelShip() && !(sim.reg[0x09] & 0x20) && !c.shipPending() && c.cancelShip(), "toque curto: religa");
+  // Fonte plugada no atraso: o chip religa o BATFET; o bit volta a 0 e o service avisa uma vez.
+  expect(c.ship(now) == bq::Ship::Ok, "de novo");
+  sim.input(true, 2);
+  sim.adc(3904, 3924, 5000, 500);
+  c.service(now += bq::kStepMs);
+  expect(!c.shipPending() && !(sim.reg[0x09] & 0x20) && c.takeShipCancel() == bq::ShipCancel::Input &&
+             c.takeShipCancel() == bq::ShipCancel::None,
+         "fonte plugada: desfeito");
+  // Na bateria e ainda ligado depois de kShipGiveUpMs: o pack não desligou.
+  sim.input(false, 0);
+  sim.adc(3704, 3684, 0, 0);
+  expect(c.ship(now) == bq::Ship::Ok, "na bateria outra vez");
+  for (uint32_t t = 0; t + bq::kStepMs < bq::kShipGiveUpMs; t += bq::kStepMs) c.service(now += bq::kStepMs);
+  expect(c.shipPending() && c.takeShipCancel() == bq::ShipCancel::None, "ainda no atraso");
+  c.service(now += 2 * bq::kStepMs);
+  expect(!c.shipPending() && !(sim.reg[0x09] & 0x20) && c.takeShipCancel() == bq::ShipCancel::Timeout,
+         "não desligou: religa e avisa");
+  {
+    SimBq25895 off;
+    off.present = false;
+    bq::Charger o(off, setup);
+    o.service(0);
+    expect(o.ship(0) == bq::Ship::NoChip, "sem chip: recusa");
+  }
   if (failures) return 1;
   printf("ok charger\n");
+  return 0;
+}
+
+// acq_check button: botão liga/desliga da rev F (lib/analyzer_acq/button), filtro de
+// repique, toque curto e longo, e o toque que ligou o aparelho (apertado na partida).
+// Imprime as linhas pq_power e "ok button".
+int buttonMode() {
+  using btn::Press;
+  {
+    btn::Button b;  // apertado na partida: é o toque que tirou o BQ25895 do modo de transporte
+    uint32_t t = 500;
+    bool any = false;
+    any |= b.feed(true, t) != Press::None;
+    for (; t < 500 + 2 * btn::kLongMs; t += 10) any |= b.feed(true, t) != Press::None;
+    for (int k = 0; k < 10; ++k, t += 10) any |= b.feed(false, t) != Press::None;
+    expect(!any && !b.down(), "o toque da partida não conta");
+    Press p = Press::None;
+    for (int k = 0; k < 10; ++k, t += 10)
+      if (const Press q = b.feed(true, t); q != Press::None) p = q;
+    expect(p == Press::None && b.down(), "apertado depois da partida");
+    for (int k = 0; k < 10; ++k, t += 10)
+      if (const Press q = b.feed(false, t); q != Press::None) p = q;
+    expect(p == Press::Short, "depois de solto, o toque curto conta");
+  }
+  {
+    btn::Button b;
+    uint32_t t = 0;
+    b.feed(false, t);
+    int shorts = 0, longs = 0;
+    auto run = [&](bool down, uint32_t ms) {
+      for (uint32_t e = t + ms; t < e; ++t) {
+        const Press q = b.feed(down, t);
+        shorts += q == Press::Short;
+        longs += q == Press::Long;
+      }
+    };
+    run(true, btn::kDebounceMs - 10);  // repique
+    run(false, 100);
+    expect(!shorts && !longs && !b.down(), "repique curto não conta");
+    run(true, 200);
+    run(false, 100);
+    expect(shorts == 1 && !longs, "toque curto ao soltar");
+    run(true, btn::kLongMs);  // contado desde o começo do toque, não do fim do filtro
+    expect(shorts == 1 && longs == 0, "ainda não é longo");
+    run(true, 5);
+    expect(longs == 1, "longo sem esperar soltar");
+    run(true, 5000);
+    run(false, 100);
+    expect(shorts == 1 && longs == 1, "um longo por toque, sem curto ao soltar");
+    // Repique ao soltar: um toque só.
+    run(true, 200);
+    run(false, 5);
+    run(true, 5);
+    run(false, 100);
+    expect(shorts == 2 && longs == 1, "repique ao soltar: um toque");
+  }
+
+  char line[160];
+  expect(pqjson::power("off", nullptr, 10, -1, line, sizeof line) > 0, "pq_power off");
+  printf("%s", line);
+  expect(pqjson::power("refused", "fonte USB ligada", -1, -1, line, sizeof line) > 0, "pq_power refused");
+  printf("%s", line);
+  expect(pqjson::power("hmi", nullptr, -1, 0, line, sizeof line) > 0, "pq_power hmi");
+  printf("%s", line);
+  expect(pqjson::power("off", nullptr, 10, -1, line, 20) == 0, "buffer pequeno");
+
+  pqjson::Command c;
+  expect(pqjson::parseCommand("{\"cmd\":\"power\",\"off\":1}", c) && c.cmd == pqjson::Cmd::Power && c.flag == 1,
+         "power off 1");
+  expect(pqjson::parseCommand("{\"cmd\":\"power\",\"off\":0}", c) && c.flag == 0, "power off 0");
+  expect(pqjson::parseCommand("{\"cmd\":\"hmi\",\"on\":0}", c) && c.cmd == pqjson::Cmd::Hmi && c.flag == 0, "hmi on 0");
+  expect(!pqjson::parseCommand("{\"cmd\":\"power\"}", c) && !pqjson::parseCommand("{\"cmd\":\"power\",\"off\":2}", c) &&
+             !pqjson::parseCommand("{\"cmd\":\"hmi\",\"on\":\"1\"}", c) &&
+             !pqjson::parseCommand("{\"cmd\":\"hmi\",\"off\":1}", c),
+         "power e hmi malformados");
+  if (failures) return 1;
+  printf("ok button\n");
   return 0;
 }
 
@@ -1507,6 +1640,7 @@ int hmiLinkMode() {
 
 int main(int argc, char **argv) {
   if (argc >= 2 && strcmp(argv[1], "hmilink") == 0) return hmiLinkMode();
+  if (argc >= 2 && strcmp(argv[1], "button") == 0) return buttonMode();
   if (argc >= 2 && strcmp(argv[1], "charger") == 0) return chargerMode();
   if (argc >= 2 && strcmp(argv[1], "rtc") == 0) return rtcMode();
   if (argc >= 2 && strcmp(argv[1], "selftest") == 0) return selfTestMode(argc, argv);

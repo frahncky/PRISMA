@@ -11,7 +11,11 @@
 //     WATCHDOG_FAULT), reprograma e conta;
 //   - ajusta IINLIM pela corrente que a fonte anuncia no CC da USB-C (lida no ADC do ESP,
 //     typecSourceMa), limitada a kIinlimMax (1,5 A até as áreas de cobre);
-//   - lê VBAT, VSYS, VBUS, a corrente de carga e o TS, e estima a carga.
+//   - lê VBAT, VSYS, VBUS, a corrente de carga e o TS, e estima a carga;
+//   - lê antes do passo quando o INT (IO13) avisa de mudança de estado ou falha (wake);
+//   - desliga o pack no modo de transporte (BATFET_DIS, com o atraso de 10 s do BATFET_DLY
+//     para a HMI fechar os arquivos), só na bateria: com a fonte o aparelho seguiria ligado.
+//     O botão no QON (≥ tSHIPMODE, ~1 s) ou plugar a fonte religam [conferir na bancada].
 //
 // O BQ25895 não mede a corrente de descarga, não tem sensor de temperatura no chip nem
 // bit de bateria presente. O pack é dado como ligado pelo NTC (TS aberto = sem pack) ou,
@@ -45,14 +49,23 @@ enum Reg : uint8_t {
   kRegCtrl3 = 0x03,   // WD_RST (6), CHG_CONFIG (4)
   kRegIchg = 0x04,    // ICHG[6:0] × 64 mA
   kRegTimer = 0x07,   // WATCHDOG[5:4]: 01 = 40 s
+  kRegCtrl9 = 0x09,   // BATFET_DIS (5), BATFET_DLY (3), BATFET_RST_EN (2)
   kRegStatus = 0x0B,  // 0x0B..0x14: estado, falhas, VINDPM, BATV, SYSV, TS, VBUS, ICHGR, IDPM, PN
   kRegFault = 0x0C,
   kRegPart = 0x14,
 };
 constexpr uint8_t kWdRst = 0x40, kConvRate = 0x40, kAutoDetect = 0x0D;  // HVDCP, MAXC, AUTO_DPDM
 constexpr uint8_t kWatchdogMask = 0x30, kWatchdog40s = 0x10;
+constexpr uint8_t kBatfetDis = 0x20, kBatfetDly = 0x08;
+constexpr uint32_t kShipDelayMs = 10000;   // tSM_DLY com BATFET_DLY = 1 [conferir]
+constexpr uint32_t kShipGiveUpMs = 20000;  // ainda ligado depois disso: religa o BATFET e avisa
+constexpr uint32_t kWakeMinMs = 100;       // INT: leitura antecipada no máximo a cada 100 ms
 
 enum class Input : uint8_t { None = 0, Usb = 1 };
+// Pedido de desligamento (modo de transporte).
+enum class Ship : uint8_t { Ok, NoChip, OnInput, Failed };
+// Desligamento desfeito pelo service: fonte plugada no atraso, ou o pack não desligou.
+enum class ShipCancel : uint8_t { None, Input, Timeout };
 // NTC do pack (JEITA do BQ25895). Só vale com fonte: sem ela o chip não mede o TS.
 enum class Ts : uint8_t { Normal = 0, Cold = 1, Cool = 2, Warm = 3, Hot = 4, Open = 5 };
 
@@ -94,6 +107,7 @@ class Bq25895 {
   bool read(Reading &r);
   bool inputLimit(uint16_t &ma);
   bool setInputLimit(uint16_t ma);
+  bool setShip(bool off);             // BATFET_DIS com BATFET_DLY; false religa o BATFET
 
  private:
   bool readRegs(uint8_t first, uint8_t *out, uint8_t n);
@@ -126,6 +140,14 @@ class Charger {
   // Corrente anunciada no CC (typecSourceMa); vale no próximo passo.
   void setSourceMa(uint16_t ma) { sourceMa_ = ma; }
   uint16_t sourceMa() const { return sourceMa_; }
+  // INT do chip: lê no próximo service (no máximo a cada kWakeMinMs).
+  void wake() { wake_ = true; }
+  // Desliga o pack em kShipDelayMs. Só na bateria (lê o chip agora).
+  Ship ship(uint32_t nowMs);
+  bool cancelShip();                  // religa o BATFET (toque curto ou comando)
+  bool shipPending() const { return shipPending_; }
+  uint32_t shipLeftMs(uint32_t nowMs) const;
+  ShipCancel takeShipCancel();        // o service desfez o desligamento (uma vez)
   bool present() const { return present_; }
   const Reading &reading() const { return reading_; }
   float percent() const { return pct_; }   // < 0 sem bateria
@@ -139,8 +161,9 @@ class Charger {
   Setup setup_;
   Gauge gauge_;
   Reading reading_;
-  bool present_ = false, tried_ = false;
-  uint32_t lastTry_ = 0, lastStep_ = 0, restores_ = 0, faultAt_ = 0;
+  bool present_ = false, tried_ = false, wake_ = false, shipPending_ = false;
+  ShipCancel shipCancel_ = ShipCancel::None;
+  uint32_t lastTry_ = 0, lastStep_ = 0, restores_ = 0, faultAt_ = 0, shipAt_ = 0;
   uint16_t sourceMa_ = 0;
   uint8_t faultHeld_ = 0;
   float pct_ = -1;

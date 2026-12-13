@@ -21,6 +21,39 @@ static hmi_stream_t stream;
 static SemaphoreHandle_t state_lock;
 static int64_t last_window_us;
 
+// Liga/desliga (pq_power do S3): "off" fecha o arquivo do SD antes de o pack desligar e mostra
+// a contagem; "cancel" volta a gravar; "refused" mostra o motivo; o toque curto no botao
+// apaga e acende a luz da tela (a medicao e a gravacao continuam).
+static void power_notice(const hmi_state_t *s,int64_t now,char *out,size_t capacity) {
+    static uint32_t seen;
+    static int64_t off_at,until;
+    static char text[96];
+    static bool dark;
+    if (s->power_count!=seen) {
+        seen=s->power_count;
+        if (!strcmp(s->power_event,"off")) {
+            off_at=now+(int64_t)s->power_in_s*1000000;
+            hmi_storage_pause(true);
+        } else if (!strcmp(s->power_event,"cancel")) {
+            hmi_storage_pause(false);
+            snprintf(text,sizeof text,"DESLIGAMENTO CANCELADO%s%s%s",s->power_why[0] ? " (" : "",s->power_why,
+                s->power_why[0] ? ")" : "");
+            until=now+5000000;
+        } else if (!strcmp(s->power_event,"refused")) {
+            snprintf(text,sizeof text,"NAO DESLIGOU: %s",s->power_why);
+            until=now+5000000;
+        } else if (!strcmp(s->power_event,"button") && !s->power_off) {
+            dark=!dark;
+            if (dark) bsp_display_backlight_off(); else bsp_display_backlight_on();
+        }
+        if (dark && s->power_off) {dark=false; bsp_display_backlight_on();}
+    }
+    if (s->power_off) {
+        int64_t left=(off_at-now+999999)/1000000;
+        snprintf(out,capacity,"DESLIGANDO EM %d s | toque no botao para cancelar",(int)(left>0 ? left : 0));
+    } else snprintf(out,capacity,"%s",now<until ? text : "");
+}
+
 static bool command(const char *json) {
 #if CONFIG_PRISMA_HMI_DEMO
     (void)json;
@@ -131,6 +164,8 @@ void app_main(void) {
             command("{\"cmd\":\"wave\",\"every\":10}");
             last_query=now;
         }
+        char notice[96];
+        power_notice(&snapshot,now,notice,sizeof notice);
         char storage[160];
 #if CONFIG_PRISMA_HMI_DEMO
         snprintf(storage,sizeof storage,"DEMONSTRACAO: nenhuma gravacao de dados sinteticos");
@@ -138,7 +173,7 @@ void app_main(void) {
         hmi_storage_status(storage,sizeof storage);
 #endif
         if (bsp_display_lock(100)) {
-            hmi_ui_update(&snapshot,stale,storage);
+            hmi_ui_update(&snapshot,stale,storage,notice);
             bsp_display_unlock();
         }
         vTaskDelay(pdMS_TO_TICKS(200));

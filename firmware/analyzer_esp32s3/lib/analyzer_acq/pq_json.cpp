@@ -234,6 +234,8 @@ const char *cmdName(Cmd c) {
     case Cmd::Sensors: return "sensors";
     case Cmd::SensorData: return "sensor_data";
     case Cmd::SensorWrite: return "sensor_write";
+    case Cmd::Power: return "power";
+    case Cmd::Hmi: return "hmi";
     default: return "";
   }
 }
@@ -271,7 +273,7 @@ bool parseCommand(const char *line, Command &out) {
   if (!text(line, "cmd", name, sizeof name, present) || !present) return false;
   static const Cmd all[] = {Cmd::Info, Cmd::Wave,     Cmd::Config, Cmd::Set,
                             Cmd::Save, Cmd::Defaults, Cmd::Time,   Cmd::Sensors,
-                            Cmd::SensorData, Cmd::SensorWrite};
+                            Cmd::SensorData, Cmd::SensorWrite, Cmd::Power, Cmd::Hmi};
   for (Cmd c : all)
     if (strcmp(name, cmdName(c)) == 0) out.cmd = c;
   double v;
@@ -291,6 +293,11 @@ bool parseCommand(const char *line, Command &out) {
       return true;
     case Cmd::Save:
       if (!text(line, "id", out.id, sizeof out.id, present)) break;
+      return true;
+    case Cmd::Power:
+    case Cmd::Hmi:
+      if (!number(line, out.cmd == Cmd::Power ? "off" : "on", v) || !(v == 0 || v == 1)) break;
+      out.flag = (int8_t)v;
       return true;
     case Cmd::SensorData: {
       char hex[2 * Command::kChunk + 1];
@@ -488,6 +495,15 @@ size_t ack(const char *cmd, const char *error, char *out, size_t capacity) {
   Out o{out, capacity, 0, capacity > 0};
   o.f("{\"type\":\"pq_ack\",\"cmd\":\"%s\",\"ok\":%d", cmd, error ? 0 : 1);
   if (error) o.f(",\"error\":\"%s\"", error);
+  return o.end();
+}
+
+size_t power(const char *event, const char *why, int inS, int on, char *out, size_t capacity) {
+  Out o{out, capacity, 0, capacity > 0};
+  o.f("{\"type\":\"pq_power\",\"event\":\"%s\"", event);
+  if (inS >= 0) o.f(",\"in_s\":%d", inS);
+  if (on >= 0) o.f(",\"on\":%d", on);
+  if (why) o.f(",\"why\":\"%s\"", why);
   return o.end();
 }
 

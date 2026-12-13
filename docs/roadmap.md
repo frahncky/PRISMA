@@ -14,6 +14,7 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [ ] Medir aquisição/DSP completos no S3 e cumprir os orçamentos da decisão.
 - [x] Firmware do S3 para a rev F (`analyzer_revf`, 0.18): BQ25895 (960 mA, entrada até 1,5 A pelo CC da USB-C), DS3231, UART0 até a CrowPanel ao lado da USB do PC. Compila; carregador testado no PC com o chip simulado. Falta a placa.
 - [x] Enlace UART S3 ↔ HMI com CRC-32 nos dois sentidos, `boot` no `pq_info` (reinício do S3 distinguido de perda) e pedido de `info` a cada 1 s até a HMI se identificar (firmware 0.19). Testado no PC dos dois lados; falta na placa.
+- [x] Botão liga/desliga (IO48): toque longo desliga pelo modo de transporte do BQ25895 (só na bateria, 10 s para a HMI fechar o SD), toque curto cancela ou apaga a luz da tela; INT do BQ25895 (IO13) e chave da tela (HMI_EN) pelo comando `hmi` (firmware 0.20). Testado no PC (S3, app e decodificador da HMI); falta na placa.
 - [ ] Comandos e eventos pela tela da HMI (calibração, faixa, exportação) e limites de fila da UART medidos na placa.
 - [ ] Revisar a autoverificação sem LT5400, com novo orçamento de incerteza e faixas no firmware.
 - [ ] Cotar as pinças OEM ([RFQ](../hardware/analyzer/sensores/RFQ_clamp_OEM.md)), conectores e bateria para pequena série.
