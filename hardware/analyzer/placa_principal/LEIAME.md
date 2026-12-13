@@ -8,6 +8,8 @@ isolada** cercada por um fosso de 7,2 mm sem cobre, sem ranhura. Veja o
 pasta são os da rev F, gerados por `ferramentas/gerar_pcb.py --instalar`.
 O DRC final está sem erros, sem itens desconectados e com o esquema em paridade.
 
+**Rev G (plano, 2026-12-13):** bornes de tensão Cliff FCR7370 soldados na borda da ilha, no lugar dos fios dos bornes de painel. Veja o [plano](REV_G.md); esquema e PCB continuam na rev F até a execução.
+
 Arquivos: [placa_principal.kicad_sch](placa_principal.kicad_sch), [placa_principal.pdf](placa_principal.pdf), [placa_principal.kicad_pcb](placa_principal.kicad_pcb) e a [vista 3D](3d.png). Não edite no KiCad: o esquema sai de [ferramentas/esquema_principal.py](../ferramentas/esquema_principal.py) e a placa de [ferramentas/placa_principal.py](../ferramentas/placa_principal.py), e os dois são gerados e instalados aqui por:
 
 ```powershell
