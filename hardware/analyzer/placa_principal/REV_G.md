@@ -163,6 +163,14 @@ O que a execução mudou em relação ao plano:
 
 Falta: a caixa (vão de 25 mm, furos de 11,5 mm, berço só do pack) e os documentos da placa e da caixa.
 
+**Caixa, onde parou (2026-12-13):** o `caixa.scad` já tem os parâmetros da rev G (vão 25, bornes FCR7370 com a
+gola de Ø 11 pelos furos de 11,5 mm, berço só do pack com orelhas nos 2 furos da direita, fosso em y 65,6, sem
+espaçador no furo da ilha); o berço renderiza como peça única. O `volumes.py` ganhou `--so-placa`, que refaz só
+os volumes da placa e mantém os da CrowPanel; roda com
+`uv run --no-project --python 3.12 --with cadquery-ocp python volumes.py --so-placa`. Próximos passos: gerar os
+volumes, rodar `conferencia`, `conferencia_pecas` e `conferencia_v0` (têm de sair vazias), refazer imagens e
+STLs, e atualizar o LEIAME da caixa. O apoio atrás do flange de cada borne fica para depois da amostra.
+
 ## Ordem de execução
 
 1. **Amostras e desenho em escala** da Cliff: pinos elétricos, posição do pino central, altura real
