@@ -167,8 +167,8 @@ Ambiente `analyzer_revf` (firmware 0.18; enlace com CRC desde o 0.19; botão, IN
 | `ANALYZER_SENSOR_ID` | = `ANALYZER_REV_B` | 1 = varre a identificação dos sensores de corrente pelo I2C |
 | `ANALYZER_RTC` | = `ANALYZER_REV_F` | 1 = lê e acerta o RTC DS3231 (I2C 0x68, pilha CR1220 na rev F) |
 | `ANALYZER_CHARGER` | = `ANALYZER_REV_F` | 1 = carregador BQ25895 (I2C 0x6A): ICHG, IINLIM pelo CC da USB-C, watchdog do chip e bateria na linha de estado (firmware 0.18) |
-| `ANALYZER_ICHG_MA` | 960 | corrente de carga com `ANALYZER_CHARGER=1` (múltiplos de 64 mA; trilhas de 0,3 mm da rev F) |
-| `ANALYZER_IINLIM_MAX_MA` | 1500 | teto do limite de entrada, seja qual for a fonte (idem, até as áreas de cobre de potência) |
+| `ANALYZER_ICHG_MA` | 960 | corrente de carga com `ANALYZER_CHARGER=1` (múltiplos de 64 mA; conservador até medir o aquecimento na bancada) |
+| `ANALYZER_IINLIM_MAX_MA` | 1500 | teto do limite de entrada, seja qual for a fonte (idem) |
 | `ANALYZER_PIN_CC1` / `_CC2` | −1 (9 / 10 na rev F) | CC da USB-C no ADC1; −1 = sem leitura, entrada de 500 mA |
 | `ANALYZER_PIN_SDA` / `_SCL` | 1 / 2 | I2C das revs B, C e F |
 | `ANALYZER_REV_C` | 0 | 1 = placa 02 rev C (pede `ANALYZER_REV_B=1`): host pela UART0, falha do isoPower no IO21, sem RTC nem carregador ([Rev C](#rev-c-esp32-s3-soldado-na-placa-02-encaixada-no-pi-5)) |

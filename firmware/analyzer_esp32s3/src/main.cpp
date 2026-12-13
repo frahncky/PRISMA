@@ -237,10 +237,10 @@
 #define ANALYZER_CHARGER ANALYZER_REV_F
 #endif
 #ifndef ANALYZER_ICHG_MA
-#define ANALYZER_ICHG_MA 960  // trilhas de 0,3 mm da rev F; 1S2P de 18650 aguentaria mais
+#define ANALYZER_ICHG_MA 960  // até medir o aquecimento na bancada; 1S2P de 18650 aguentaria mais
 #endif
 #ifndef ANALYZER_IINLIM_MAX_MA
-#define ANALYZER_IINLIM_MAX_MA 1500  // idem, até a placa ganhar áreas de cobre de potência
+#define ANALYZER_IINLIM_MAX_MA 1500  // idem (REV_F.md, pendências)
 #endif
 // CC1 e CC2 da USB-C (ADC1, 10 kΩ em série, Rd de 5,1 kΩ na placa): a fonte anuncia a
 // corrente pelo Rp. -1 = sem leitura: IINLIM de 500 mA.

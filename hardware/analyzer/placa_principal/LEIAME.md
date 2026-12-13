@@ -188,13 +188,12 @@ O ESP32-S3-WROOM-1-N8R8, o USB-C, o BQ25895 com o pack 1S2P, o boost da tela, o 
    - a ROM de cada sensor usado na calibração (calibrar com um sensor e medir com outro vira diagnóstico).
 4. ~~Integrador do Rogowski (tipo 3).~~ Feito no firmware 0.5 (seleção manual por canal; com a rev B, pela EEPROM).
 5. Temperaturas, `g` das referências e ruído dos canais em curto: na linha `pq_selftest` (firmware 0.10), com os achados no diagnóstico do app; os sensores identificados, no `pq_sensor`.
-6. **Rev F (a fazer):**
-   - ligação com a CrowPanel pela UART0 (GPIO43/44). O ROM do ESP32-S3 escreve na mesma UART na partida, e a HMI precisa ignorar o que não for linha `pq_*`;
-   - BQ25895 (I2C 0x6A): limite de entrada pelo CC do USB-C (IO9/IO10), carga limitada a 1 A até a placa ganhar áreas de cobre de potência, INT no IO13;
+6. **Rev F (firmware 0.18 a 0.20, ambiente `analyzer_revf`; testado no PC, falta a placa):**
+   - ligação com a CrowPanel pela UART0 (GPIO43/44), com CRC-32 em cada linha: a HMI descarta o que o ROM do ESP32-S3 escreve na partida;
+   - BQ25895 (I2C 0x6A): limite de entrada pelo CC do USB-C (IO9/IO10), carga de 960 mA e entrada até 1,5 A até medir o aquecimento na bancada, INT no IO13;
    - DS3231 (0x68) com SQW de 1 Hz no IO47 (`ANALYZER_RTC`);
-   - chave da tela (HMI_EN, IO14) e botão liga/desliga (IO48);
-   - leitura da falha do isoPower no IO21;
-   - um ambiente da rev F no `platformio.ini`.
+   - chave da tela (HMI_EN, IO14) e botão liga/desliga (IO48), com o modo de transporte;
+   - leitura da falha do isoPower no IO21.
 
 Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a identificação pode ser simulada no app.
 
@@ -277,7 +276,7 @@ Caminhos:
 
 ## Pendências
 
-- [ ] Itens da rev F: ver [REV_F.md](REV_F.md#pendências) (consumo da CrowPanel, pinos dos cabos, espaçadores, áreas de cobre de potência, firmware).
+- [ ] Itens da rev F: ver [REV_F.md](REV_F.md#pendências) (consumo da CrowPanel, pinos dos cabos, espaçadores, aquecimento do caminho de potência, autonomia).
 - [ ] Ainda **[conferir]**:
   - distância de escoamento e isolação da placa pela IEC 61010-1 / 61010-2-030 para CAT III 300 V: de 5,5 a 6,5 mm nas fontes secundárias, contra 7,2 mm na placa; falta só o texto da norma;
   - deriva da impedância de entrada do ADC (bancada).

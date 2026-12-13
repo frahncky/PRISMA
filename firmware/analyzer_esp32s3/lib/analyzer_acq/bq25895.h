@@ -4,13 +4,13 @@
 //
 // Sem host o chip carrega com os padrões (ICHG 2 A, limite de entrada de 500 mA sem a
 // detecção BC1.2, cujas linhas D+/D- ficam sem ligação na rev F). O ESP32-S3:
-//   - programa ICHG (960 mA: a placa tem trilhas de 0,3 mm até ganhar áreas de cobre de
-//     potência), liga o ADC contínuo e desliga a detecção BC1.2, HVDCP e MaxCharge;
+//   - programa ICHG (960 mA até medir o aquecimento do caminho de potência na bancada),
+//     liga o ADC contínuo e desliga a detecção BC1.2, HVDCP e MaxCharge;
 //   - renova o watchdog do BQ25895 (40 s) a cada passo. Se o ESP travar, o watchdog
 //     expira e o chip volta aos padrões; o Charger percebe (registradores no padrão ou
 //     WATCHDOG_FAULT), reprograma e conta;
 //   - ajusta IINLIM pela corrente que a fonte anuncia no CC da USB-C (lida no ADC do ESP,
-//     typecSourceMa), limitada a kIinlimMax (1,5 A até as áreas de cobre);
+//     typecSourceMa), limitada a kIinlimMax (1,5 A, idem);
 //   - lê VBAT, VSYS, VBUS, a corrente de carga e o TS, e estima a carga;
 //   - lê antes do passo quando o INT (IO13) avisa de mudança de estado ou falha (wake);
 //   - desliga o pack no modo de transporte (BATFET_DIS, com o atraso de 10 s do BATFET_DLY
@@ -38,7 +38,7 @@ constexpr uint32_t kRetryMs = 60000;     // sem resposta: tenta de novo
 constexpr uint32_t kFaultHoldMs = 10000; // falha lida (o REG0C zera na leitura) fica visível
 constexpr float kPackOhm = 0.06f;        // 1S2P + BMS + J14: queda por ampere [estimado]
 constexpr float kGaugeTauS = 30.0f;      // filtro da carga: picos da tela não fazem pular
-constexpr uint16_t kIinlimMax = 1500;    // trilhas de 0,3 mm da rev F (REV_F.md, pendências)
+constexpr uint16_t kIinlimMax = 1500;    // até medir o aquecimento na bancada (REV_F.md, pendências)
 constexpr uint16_t kNoCcMa = 500;        // fonte sem Rp no CC (cabo antigo): USB padrão
 constexpr uint8_t kTsOpenCode = 126;     // TSPCT saturado (~80 % do REGN): NTC aberto
 

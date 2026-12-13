@@ -8,7 +8,8 @@ com o ESP32-S3 de medição e dois ADS131M08, presa atrás da CrowPanel Advance 
 Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na tag `antes-reorganizacao`.
 
 - [x] Esquema e PCB da rev F gerados (ERC e DRC limpos): 176,9 × 104 mm, ilha isolada da rede, 1S2P.
-- [ ] Revisão manual da PCB e áreas de cobre de potência da bateria.
+- [x] Áreas de cobre de potência da bateria e dos conversores, com vias em paralelo (`potencia.py`, DRC limpo).
+- [ ] Revisão manual da PCB e aquecimento do caminho de potência na bancada (antes de subir a carga de 960 mA).
 - [ ] Validar na CrowPanel o alvo [HMI P4](../firmware/hmi_esp32p4/README.md):
       legibilidade, latência, SD e rede pelo C6.
 - [ ] Medir aquisição/DSP completos no S3 e cumprir os orçamentos da decisão.
@@ -110,11 +111,11 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [x] Protocolo `pq_*` e app: o app exibe o que o aparelho mede, com marcas, perdas e eventos
 - [x] Calibração guardada no aparelho (flash com CRC, só pela USB) e assistente no app; relógio UTC pelo NTP ou pelo PC
 - [ ] RTC com bateria: na rev F é o DS3231 da placa principal, com CR1220, ligado por padrão no `analyzer_revf`; o relógio vai ao P4 pela UART. Falta o teste na placa
-- [x] Carregador e bateria: firmware 0.16 escrito para o BQ25798 da placa 01; desde o 0.18, BQ25895 da placa principal rev F (`analyzer_revf`): ICHG de 960 mA, IINLIM pelo CC da USB-C limitado a 1,5 A até a placa ganhar áreas de cobre de potência, watchdog do chip; bateria na linha de estado; no app, indicador no painel e avisos. Testado no PC com o chip simulado. Falta a bancada e o modo de transporte pelo botão
+- [x] Carregador e bateria: firmware 0.16 escrito para o BQ25798 da placa 01; desde o 0.18, BQ25895 da placa principal rev F (`analyzer_revf`): ICHG de 960 mA, IINLIM pelo CC da USB-C limitado a 1,5 A até medir o aquecimento na bancada, watchdog do chip; bateria na linha de estado; no app, indicador no painel e avisos. Testado no PC com o chip simulado. Modo de transporte pelo botão desde o 0.20. Falta a bancada
 - [x] Autodiagnóstico: calibração (validade, ganho), relógio, aquisição e ligação (fase ausente, sequência, TC invertido ou em outra fase, neutro, PE–N)
 - [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
 - [x] Rev B a E da placa de medição (2026-12-08 a 12-11): ADS131M08, isolação reforçada, sensores TC e Rogowski identificados por EEPROM; depois ESP32-S3 soldado, HAT do Raspberry Pi 5 e estudo CM5. Substituídas pela rev F; histórico nas tags `placas-rev-b` e `antes-reorganizacao`
-- [ ] Rev F (2026-12-12): placa principal atrás da CrowPanel P4, com ilha isolada da rede, bateria 1S2P e carregador ([LEIAME](../hardware/analyzer/placa_principal/LEIAME.md), [REV_F](../hardware/analyzer/placa_principal/REV_F.md)). Esquema e PCB gerados (ERC e DRC limpos). Falta: revisão manual da PCB, cobre de potência, caixa nova, protótipo e bancada
+- [ ] Rev F (2026-12-12): placa principal atrás da CrowPanel P4, com ilha isolada da rede, bateria 1S2P e carregador ([LEIAME](../hardware/analyzer/placa_principal/LEIAME.md), [REV_F](../hardware/analyzer/placa_principal/REV_F.md)). Esquema e PCB gerados (ERC e DRC limpos). Cobre de potência feito. Falta: revisão manual da PCB, caixa impressa, protótipo e bancada
 - [x] Publicação MQTT/TLS (firmware 0.14): só publica, tópicos por série, QoS e retenção por mensagem, presença por LWT; roteamento testado no PC, cliente compila. Falta testar com broker real
 - [ ] Áudio e voz: a placa 04 (Raspberry Pi 5) saiu com a arquitetura HAT; na CrowPanel o áudio fica no P4. Falta escolher alto-falante e microfone e testar a gravação
 - [ ] Rotas de calibração comparadas ([calibracao.md](analyzer/calibracao.md)); falta escolher o padrão

@@ -12,7 +12,8 @@ Etapas (cada uma imprime um resumo):
      .kicad_pro com as net classes e regras da placa (ver CLASSES / REGRAS);
   2. netlist (kicad-cli) -> placa_<placa>.py: footprints, posições, contorno, planos, DSN;
   3. Freerouting (FREEROUTING_JAR) -> rota.py: importa a rota e enche o GND externo;
-  4. potencia.py: vias de costura;
+  4. potencia.py: cobre de potência (zonas ao longo das rotas da bateria e dos conversores, vias em
+     paralelo) e vias de costura;
   5. serigrafia.py: referências fora de pads e de outra serigrafia (as sem lugar vão para a F.Fab);
   6. preencher.py (zonas de novo, numa sessão nova: tira o cobre isolado) e DRC final
      com paridade do esquema.
@@ -86,8 +87,8 @@ PADROES = {
     "principal": [("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3")]
     + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO", "/GNDP_ISO")]
     # rev F: caminho da bateria e dos conversores. Todas essas redes chegam a pinos de 0,5 mm de
-    # passo (BQ25895, TPS61022, TPS63001), onde só entra 0,3 mm; o firmware limita a carga
-    # (REV_F.md) até a placa ganhar áreas de cobre de potência.
+    # passo (BQ25895, TPS61022, TPS63001), onde só entra 0,3 mm; o potencia.py põe por cima
+    # áreas de cobre ao longo da rota e vias em paralelo (REV_F.md).
     + [("Power", f"/{n}") for n in ("VBUS", "PMID", "SYS", "VBAT", "CHG_SW", "BST_SW", "+5V_BST", "BB_L1", "BB_L2")]
     # +5V_HMI: da chave Q1 ao conector da tela, ~1,2 A; 0,6 mm na face aguenta ~1,7 A (IPC-2221, +10 °C)
     + [("Power5V", "/+5V_HMI")],

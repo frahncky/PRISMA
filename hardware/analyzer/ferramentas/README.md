@@ -33,7 +33,11 @@ python esquema_principal.py saida/teste.kicad_sch   # só o esquema, onde você 
 1. **Projeto de trabalho:** o esquema, gerado por `esquema_principal.py`, e uma cópia do `.kicad_pro` com as net classes e as regras de `CLASSES`, `PADROES` e `REGRAS`. O `.kicad_dru` leva a folga de 3 mm da alta tensão e a exceção dos furos de encaixe do USB-C.
 2. **Montagem (`placa_principal.py`):** a netlist sai do `kicad-cli`. O script carrega os footprints e liga os pads às redes. Também posiciona cada peça pela tabela `P` (mm a partir do canto superior esquerdo). Desenha o contorno e os furos da CrowPanel, a ilha isolada, os planos internos e as áreas sem cobre, e exporta o DSN. Se o posicionamento tiver erro de DRC (sobreposição, curto), o processo para aqui.
 3. **Roteamento:** Freerouting, sem interface. Depois `rota.py` importa o SES e enche as faces externas com os mesmos contornos de GND e GND_ISO da In1.
-4. **`potencia.py`:** vias de costura de GND e GND_ISO ao lado dos capacitores e CIs. Cada via é testada contra colisão, e as que o DRC recusar são removidas.
+4. **`potencia.py`:** cobre de potência e vias de costura.
+   - As rotas de VBAT, SYS, VBUS, PMID, CHG_SW, BST_SW, +5V_BST e +5V_HMI ganham zonas nas duas faces (as trilhas e os pads da rede, inflados), com prioridade acima do GND. O preenchimento deixa cada trecho tão largo quanto a folga dos vizinhos permite.
+   - Cada via dessas redes ganha até mais 3 ao lado, com trilha curta nas duas faces. Num canto sem lugar, as vias vão onde o cobre já preenchido da rede cobre a via inteira nas duas faces, a até 4 mm.
+   - Vias de costura de GND e GND_ISO ao lado dos capacitores e CIs.
+   - Cada via é testada contra colisão, e as que o DRC recusar são removidas (a via de potência sai com as trilhas dela).
 5. **`serigrafia.py`:** cada referência vai para perto da peça, sem cobrir pad, outra serigrafia nem a borda. Sem lugar livre, ela vai para a F.Fab e continua no desenho de montagem.
 6. **DRC final**, com paridade do esquema. Com `--instalar`, também a vista 3D (`3d.png`).
 
@@ -63,7 +67,7 @@ Em qualquer recusa, o caminho é `gerar_pcb.py --instalar`. Enquanto houver iten
 | `placa_principal.py` | Python do KiCad | posições, contorno, ilha isolada, planos e áreas de regra |
 | `gerar_pcb.py` | Python | orquestra as etapas acima |
 | `rota.py` | Python do KiCad | importa a rota e enche o cobre das faces externas |
-| `potencia.py` | Python do KiCad | vias de costura |
+| `potencia.py` | Python do KiCad | cobre de potência, vias em paralelo e vias de costura |
 | `serigrafia.py` | Python do KiCad | posição das referências na serigrafia |
 | `preencher.py` | Python do KiCad | preenche as zonas de novo numa sessão nova, antes do DRC final (tira o cobre isolado) |
 | `fabricar.py` | Python | Gerber, furação, BOM, posição e PDF de montagem da placa instalada |
@@ -78,4 +82,4 @@ Em qualquer recusa, o caminho é `gerar_pcb.py --instalar`. Enquanto houver iten
 
   O `rota.py` copia para as faces de fora os contornos de GND e GND_ISO da In1. Ele também confere que todo pad de GND_ISO cai na ilha.
 - **Alta tensão.** A classe HV roteia a 2,75 mm, e o `.kicad_dru` exige 3,0 mm entre a alta tensão e o resto. As áreas "alta tensão L1…PE" tiram os planos a 3 mm dos pads de fase. A justificativa está em [REVISAO_PCB.md](../REVISAO_PCB.md).
-- **Potência.** As redes da bateria e dos conversores ficam em 0,3 mm, porque chegam a pinos de 0,5 mm de passo. O firmware limita a carga até a placa ganhar áreas de cobre de potência ([REV_F.md](../placa_principal/REV_F.md)).
+- **Potência.** As redes da bateria e dos conversores são roteadas em 0,3 mm, porque chegam a pinos de 0,5 mm de passo. O `potencia.py` põe por cima zonas ao longo da rota e vias em paralelo (`POUR`, `VIAS_EXTRA`). Uma zona por pedaço: no KiCad 10, uma zona com vários contornos fica só com o primeiro. O firmware segue com a carga em 960 mA até a bancada medir o aquecimento ([REV_F.md](../placa_principal/REV_F.md)).

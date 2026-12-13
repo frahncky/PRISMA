@@ -231,9 +231,17 @@ precisam aguentar.
 - [ ] Conferir na placa comprada a furação M3 tirada do `.brd` e a altura das
       peças nas costas da tela, para escolher os espaçadores (10–12 mm
       previstos).
-- [ ] Áreas de cobre de potência (VBUS, SYS, VBAT) no lugar das trilhas de
-      0,3 mm. Até lá, o firmware limita a carga a 1 A e a entrada (IINLIM) a
-      1,5 A.
+- [x] Áreas de cobre de potência (2026-12-12): o `potencia.py` cobre as rotas de
+      VBAT, SYS, VBUS, PMID, CHG_SW, BST_SW, +5V_BST e +5V_HMI com zonas nas duas
+      faces (as trilhas infladas 1 a 2 mm de cada lado, até onde a folga deixa) e põe
+      vias em paralelo onde essas redes trocam de face. Resultado: o VBAT vai largo do
+      BQ25895 ao J14 pela face F; o SYS desce largo pela face B até o boost e troca de
+      face em grupos de 3 a 5 vias; o +5V_HMI tem 4 a 5 vias em cada ponta. Só os
+      tocos junto aos pinos de 0,5 mm (BQ25895, TPS61022, TPS63001) ficam estreitos.
+      DRC limpo.
+- [ ] Medir na bancada o aquecimento do caminho de potência (pack no pico de ~4 A,
+      boost em 2 A, carga) antes de subir os limites do firmware, que seguem em
+      960 mA de carga e 1,5 A de entrada (IINLIM).
 - [ ] Atualizar a especificação de autonomia. A caixa já foi refeita ([caixa](../caixa/LEIAME.md)).
 - [x] Firmware do S3 para a rev F (ambiente `analyzer_revf`, firmware 0.18): BQ25895 com
       carga de 960 mA e entrada até 1,5 A pelo CC lido no ADC, DS3231, UART0 até a
