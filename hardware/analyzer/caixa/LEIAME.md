@@ -209,10 +209,11 @@ Detalhes da fixação:
 
 **Acessórios de medição (vão com o aparelho):**
 
-- **5 cabos de tensão** (L1, L2, L3, N e PE), de 1,5 a 2 m, de categoria **CAT III 600 V ou mais** (o mínimo é CAT III 300 V, a categoria do aparelho):
+- **5 cabos de tensão** (L1, L2, L3, N e PE), de 1,5 a 2 m, com o conjunto montado de categoria **CAT III 600 V ou mais** (o mínimo é CAT III 300 V, a categoria do aparelho):
   - de um lado, plugue banana de 4 mm com proteção (luva retrátil ou fixa), para os bornes FCR7370;
   - do outro, garra jacaré isolada; para barramento, garra tipo "dolphin" (ou ponta de prova com a garra encaixável);
-  - cores como as dos bornes: 3 pretos (L1, L2, L3), 1 azul (N) e 1 verde ou verde-amarelo (PE), com anilhas L1/L2/L3 nos pretos. Kits prontos de 5 cabos para analisadores de energia servem, se a categoria bater [conferir a categoria do conjunto cabo + garra, que vale a menor das duas];
+  - cores como as dos bornes: 3 pretos (L1, L2, L3), 1 azul (N) e 1 verde ou verde-amarelo (PE), com anilhas L1/L2/L3 nos pretos. Kits prontos de 5 cabos para analisadores de energia servem;
+  - **a categoria exigida é a do conjunto montado** (cabo com a garra ou a ponta, do jeito que vai ser usado), declarada pelo fabricante para essa combinação (IEC 61010-031). Não se deduz das peças: a menor categoria entre elas é só um teto, e a montagem pode limitar mais (uma ponta, por exemplo, pode ser CAT III só com a capa). Prefira kits vendidos como conjunto, com a categoria marcada [conferir a marcação de cada peça e a do conjunto];
 - **4 pinças de corrente** com conector M8 e memória DS28E07 (IA, IB, IC e IN): ver o [RFQ das pinças OEM](../sensores/RFQ_clamp_OEM.md).
 
 ## Separação da rede (CAT III 300 V)
