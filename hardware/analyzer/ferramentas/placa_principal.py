@@ -176,32 +176,40 @@ assert P["U3"][0] == XB and P["U4"][0] == XB
 # Pinos 11 (GND2) e 12 (VISOOUT) do U3: em cima, do lado da ilha.
 ISOW_ZONA = (XI - 9.5, P["U3"][1] - 9.0, XI, P["U3"][1] - 1.7)
 
-# --- bornes (rev H): Cliff FCR7370 na face de baixo, na borda esquerda da ilha, com o flange 0,6 mm além
-# da borda (encosta na parede de dentro da caixa); passo de 16 mm: 3,8 mm entre pads de bornes vizinhos.
-# De cima para baixo na vista de frente (y do KiCad decrescente): L1, L2, L3, N. O N fica junto do fosso:
-# os pads dele (GND_ISO) começam em y 42,9, dentro da ilha. Os pads do L1 vão até y 103,1 (borda: 104).
-BORNE_X = -0.6                                     # nível X do datasheet (face da frente do flange)
+# --- bornes (rev H): Cliff FCR7370 na face de baixo, junto da borda esquerda da ilha; passo de 16 mm:
+# 3,8 mm entre pads de bornes vizinhos. De cima para baixo na vista de frente (y do KiCad decrescente):
+# L1, L2, L3, N. O N fica junto do fosso: os pads dele (GND_ISO) começam em y 42,9, dentro da ilha. Os pads
+# do L1 vão até y 103,1 (borda: 104).
+# Embutidos: o flange fica 12,5 mm para dentro da borda da placa (BORNE_DENTRO), e a ponta da gola (14 mm à
+# frente do flange) fica 1 mm para dentro da face de fora da caixa: o plugue entra na caixa, nada fica saltado.
+BORNE_DENTRO = 12.5
+BORNE_X = -0.6 + BORNE_DENTRO                      # nível X do datasheet (face da frente do flange)
 BORNES = {"J2": 97, "J3": 81, "J4": 65, "J1": 49}  # L1, L2, L3, N
 for ref, yb in BORNES.items():
     P[ref] = (BORNE_X, yb, 90)                     # 90° e o espelho da face de baixo: a gola aponta para −x
 FACE_B = set(BORNES) | {"J6"}                      # peças na face de baixo, viradas para a CrowPanel
 
 # --- divisores: uma fileira por fase, à direita do borne; o MELF 1 (fase) junto do borne ---
-# Na fileira, da esquerda para a direita: MELF 1 (IN–H1), 2, 3, 4 (H3–DIV) a 7,6 mm (os pads vizinhos são
-# da mesma rede) e, em linha, a perna baixa (2,10 kΩ). As fileiras ficam a 16 mm: entre elas cabem as
-# áreas sem plano de 3 mm de cada lado.
-for k, yr in enumerate((97, 81, 65)):              # L1, L2, L3
+# Com os bornes embutidos, a fileira em linha (34,5 mm) entraria nos filtros do ADC (x 54,5). A fileira fica
+# em U: MELF 1 (IN–H1) e 4 (H3–DIV) deitados numa linha a yr ∓ 2,45 (s = −1: em cima; s = +1: embaixo), e
+# MELF 2 (H1–H2) e 3 (H2–H3) em pé, com o H2 do outro lado. Pads de redes diferentes ficam a ≥ 2,75 mm (a
+# folga da classe HV), e a perna baixa (2,10 kΩ) fica em pé junto do DIV, longe da linha. No L2 a linha fica
+# embaixo, para a perna não cair nos filtros do ADC (x 54,5, y 76,7–80). As fileiras ficam a 16 mm.
+for k, (yr, s) in enumerate(((97, -1), (81, 1), (65, -1))):  # L1, L2, L3
     b = 1 + 7 * k                                  # R1–R7 (L1), R8–R14 (L2), R15–R21 (L3)
-    for i in range(4):
-        P[f"R{b + i}"] = (23.5 + 7.6 * i, yr, 0)   # 499 kΩ MELF: pino 1 (lado da fase) à esquerda
-    P[f"R{b + 4}"] = (52.5, yr, 0)                 # 2,10 kΩ: pino 1 (DIV) junto do MELF 4
+    yl = yr + 2.45 * s                             # a linha dos MELF deitados
+    P[f"R{b}"] = (35.8, yl, 0)                     # MELF 1: pino 1 (IN) à esquerda, junto do pad grande do borne
+    P[f"R{b + 1}"] = (41.8, yr, 270 if s < 0 else 90)  # MELF 2: pino 1 (H1) do lado da linha
+    P[f"R{b + 2}"] = (47.3, yr, 90 if s < 0 else 270)  # MELF 3: pino 2 (H3) do lado da linha
+    P[f"R{b + 3}"] = (53.3, yl, 0)                 # MELF 4: pino 1 (H3) à esquerda
+    P[f"R{b + 4}"] = (55.75, yl + 3.7 * s, 90 if s < 0 else 270)  # perna: pino 1 (DIV) junto do pad DIV
 # Referência (ADR4525 e LT5400) e NTC no alto da ilha, à direita do borne do N e abaixo da fileira do L3.
-P["U2"] = (30, 47, 0)
-P["C10"] = (24.5, 48, 90)
-P["C11"] = (36, 47, 90)
-P["RN1"] = (33.4, 52.4, 0)
-P["R34"] = (35, 55.6, 0)                           # 47 kΩ do NTC
-P["TH1"] = (41, 55.6, 0)                           # NTC da tensão, junto da referência
+P["U2"] = (42.5, 47, 0)
+P["C10"] = (37, 48, 90)
+P["C11"] = (48.5, 47, 90)
+P["RN1"] = (45.9, 52.4, 0)
+P["R34"] = (47.5, 55.6, 0)                         # 47 kΩ do NTC
+P["TH1"] = (53.5, 55.6, 0)                         # NTC da tensão, junto da referência
 
 # --- oscilador: embaixo do ISO7762, junto do pino 2 (CLK) dele ---
 P["X1"] = (92, 92.5, 0)
@@ -395,6 +403,34 @@ for fp in board.GetFootprints():
         dentro.append(b)
         fora.remove(b)
 
+# Rev H: os divisores em U ligados já aqui, na face de cima: os pads vizinhos da mesma rede (fase,
+# H1–H3, DIV) dos MELF, da perna baixa e do borne, por trilhas curtas (até 8 mm), sem passar por outros pads.
+fps = {fp.GetReference(): fp for fp in board.GetFootprints()}
+for k, fase in enumerate(("L1", "L2", "L3")):
+    b = 1 + 7 * k
+    pads = [pd for i in range(5) for pd in fps[f"R{b + i}"].Pads()]
+    borne = [pd for pd in fps[{"L1": "J2", "L2": "J3", "L3": "J4"}[fase]].Pads()]
+    for rede in ("IN", "H1", "H2", "H3", "DIV"):
+        nome = f"/{fase}_{rede}"
+        grupo = [pd for pd in pads if pd.GetNetname() == nome]
+        if rede == "IN":                           # só o pad do borne mais perto do MELF 1
+            alvo = grupo[0].GetPosition()
+            grupo.append(min(borne, key=lambda pd: (pd.GetPosition() - alvo).EuclideanNorm()))
+        dentro, fora = [grupo[0]], grupo[1:]
+        while fora:
+            a, c = min(((a, c) for a in dentro for c in fora),
+                       key=lambda ac: (ac[0].GetPosition() - ac[1].GetPosition()).EuclideanNorm())
+            assert (a.GetPosition() - c.GetPosition()).EuclideanNorm() < pcbnew.FromMM(8), (nome, a, c)
+            tr = pcbnew.PCB_TRACK(board)
+            tr.SetStart(a.GetPosition())
+            tr.SetEnd(c.GetPosition())
+            tr.SetWidth(pcbnew.FromMM(0.5))
+            tr.SetLayer(pcbnew.F_Cu)
+            tr.SetNet(a.GetNet())
+            board.Add(tr)
+            dentro.append(c)
+            fora.remove(c)
+
 
 def furo(ref, nome, x, y):
     fp = pcbnew.FootprintLoad(f"{KI}/MountingHole.pretty", nome)
@@ -548,7 +584,8 @@ for fase in ("L1", "L2", "L3"):
 
 txt = pcbnew.PCB_TEXT(board)
 txt.SetText("PERIGO: LADO DA REDE — não tocar com a placa energizada")
-txt.SetPosition(mm(42, 43.2))                      # na ilha, entre o fosso e a referência (U2), à direita do borne do N
+txt.SetPosition(mm(5, 73))                         # na ilha, em pé, sobre as golas dos bornes (sem pads na face de cima)
+txt.SetTextAngleDegrees(90)
 txt.SetLayer(pcbnew.F_SilkS)
 txt.SetTextSize(pcbnew.VECTOR2I_MM(1.0, 1.0))
 board.Add(txt)

@@ -172,7 +172,7 @@ flowchart LR
 
 <p align="center">
   <img src="hardware/analyzer/placa_principal/3d.png" alt="Placa principal rev H em 3D: ilha isolada da rede no canto de baixo à esquerda, com os quatro bornes na borda esquerda, ESP32-S3 em cima, alimentação à direita e o conector do cabo da placa de sensores" width="80%"><br>
-  <sub>Placa principal rev H (176,9 × 104 mm), vista pela face dos componentes. Fica atrás da tela, com o mesmo contorno dela; os bornes de tensão vão soldados na borda esquerda da ilha e saem pela lateral da caixa.</sub>
+  <sub>Placa principal rev H (176,9 × 104 mm), vista pela face dos componentes. Fica atrás da tela, com o mesmo contorno dela; os bornes de tensão vão soldados na borda esquerda da ilha e ficam embutidos na lateral da caixa.</sub>
 </p>
 
 | PRISMA ANALYZER | |
@@ -197,7 +197,7 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Histórico CSV / SQLite e relatórios | ✅ Pronto |
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
 | Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP; falta a parte da rev F (bateria, relógio, tela) |
-| Placa principal rev H, placa de sensores e caixa impressa | 🧪 Esquemas e PCBs gerados (ERC e DRC limpos), ilha isolada sem ranhura, bornes soldados na lateral esquerda e M8 na direita; caixa de 47,6 mm conferida contra as placas; falta a revisão manual, a amostra dos bornes e imprimir |
+| Placa principal rev H, placa de sensores e caixa impressa | 🧪 Esquemas e PCBs gerados (ERC e DRC limpos), ilha isolada sem ranhura, bornes soldados na lateral esquerda e M8 na direita, embutidos; caixa de 184 × 115,6 × 47,6 mm conferida contra as placas; falta a revisão manual, a amostra dos bornes e imprimir |
 | Firmware da HMI (CrowPanel P4) e da rede (C6) | 🧪 Interface no P4 em andamento; firmware do C6 por fazer |
 | Calibração rastreável e homologação física | ⏳ Pendente |
 | DEMOEM / ColdFire e gateway antigo | 📦 Saíram para um repositório próprio |

@@ -3,8 +3,8 @@
     python esquema_sensores.py saida/placa_sensores/placa_sensores.kicad_sch      # gerar_pcb.py faz isso
 
 Placa passiva de 2 camadas, de pé no vão entre a CrowPanel e a placa principal, com os M8 virados para
-a parede direita. Os M8 são os mesmos da rev G (Phoenix SACC-DSI-M8FS-4CON-L180, de montagem por trás com
-porca): a porca de cada um prende a placa na parede. O J5 (2 × 8, 1,27 mm, no verso, entre os pinos dos
+a parede direita. Os M8 são os mesmos da rev G (Phoenix SACC-DSI-M8FS-4CON-L180, de montagem por trás),
+embutidos num rebaixo da caixa e sem a porca: a placa fica presa em duas guias da caixa. O J5 (2 × 8, 1,27 mm, no verso, entre os pinos dos
 M8) leva os 16 sinais ao J6 da placa principal por um cabo plano de 1,27 mm com IDC nas duas pontas
 (Samtec FFSD-08-D), pino a pino. Proteção (ESD), polarização e filtros continuam na placa principal
 (placa_principal/REV_H.md).

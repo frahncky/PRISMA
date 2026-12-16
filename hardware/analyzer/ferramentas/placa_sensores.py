@@ -10,7 +10,8 @@ A placa fica de pé no vão entre a CrowPanel e a placa principal, paralela à p
     frente da caixa (y da vista F = 27,5 + x), e y na profundidade (z da caixa = 16,5 + y);
   * M8 a cada 16 mm, IA em cima e IN embaixo; os pinos ficam a menos de 3 mm do eixo de cada um, e o J5
     (1,27 mm) cabe entre os pinos do IB e do IC, na face B;
-  * GND nas duas faces; sem furos: as porcas dos M8 prendem a placa na parede.
+  * GND nas duas faces; sem furos: os M8 ficam embutidos, sem porca, e a placa desce reta em duas guias
+    da caixa, com as roscas em rasgos abertos para trás (caixa/LEIAME.md, "Face direita").
 """
 import re, sys
 import pcbnew

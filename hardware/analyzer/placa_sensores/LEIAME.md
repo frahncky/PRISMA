@@ -22,8 +22,10 @@ python fabricar.py sensores
   23,5, 39,5 e 55,5), com IA em x 7,5. Na caixa, IA fica em cima.
 - **Face B:** o J5, conector de 2 × 8 pinos de 1,27 mm (padrão do Samtec FTSH-108-01-L-DV-K, com chave), entre
   os pinos do IB e do IC.
-- **Montagem:** a face F fica 8 mm atrás da parede direita. Os M8 passam pelos furos de 12,4 mm, e a porca chata
-  M12 × 1 de cada um, por fora, prende a placa na parede.
+- **Montagem:** os M8 ficam embutidos, no fundo de um rebaixo da face direita da caixa, e a face F fica 8 mm
+  atrás da parede do rebaixo. Sem porca, que não giraria no rebaixo: a placa desce reta por trás em duas guias
+  da caixa (entra 1,2 mm em cada uma), com as roscas em rasgos em U de 12,4 mm; o flange de cada M8 encosta na
+  parede por dentro. As guias seguram a placa em x, contra o puxão e o empurrão dos plugues.
 
 ## Ligação com a placa principal
 
@@ -52,5 +54,5 @@ Gerada e instalada em 2026-12-16 por `ferramentas/gerar_pcb.py sensores --instal
 ## Pendências [conferir]
 
 - Samtec FTSH-108-01-L-DV-K: pinagem e land pattern contra o footprint `PinHeader_2x08_P1.27mm_Vertical_SMD`.
-- Corpo do M8 entre a placa e a parede (8 mm) e o aperto da porca na parede de 2,5 mm.
+- Corpo do M8 entre a placa e a parede (8 mm) e o encaixe da placa nas guias (folga de 0,15 mm).
 - Comprimento do cabo na montagem e o raio de dobra até o J6.

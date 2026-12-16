@@ -9,6 +9,7 @@
 //   openscad -D 'peca="conferencia"' -o x.stl caixa.scad       interseção das peças com as placas: tem de sair vazia
 //   openscad -D 'peca="conferencia_pecas"' -o x.stl caixa.scad berço e tampa contra a frente: tem de sair vazia
 //   openscad -D 'peca="conferencia_v0"' -o x.stl caixa.scad    chapa V-0 contra as peças da placa: tem de sair vazia
+//   openscad -D 'peca="conferencia_compras"' -o x.stl caixa.scad  bornes, M8 e placa de sensores contra o resto: vazia
 //   (vazia: o OpenSCAD diz "Current top level object is empty", não grava o STL e sai com código 1)
 //   openscad -D 'vista="frente"' -D alfa_frente=1 --camera=88.4,-50,-24,0,0,0,560
 //            --projection=o --imgsize=1400,1000 --colorscheme=Tomorrow -o img/frente.png caixa.scad
@@ -28,9 +29,10 @@
 // Rev G da placa (2026-12-13, placa_principal/REV_G.md): os bornes Cliff FCR7370 vão soldados na face de baixo
 // da placa, na borda da ilha, e a gola passa pela parede de cima. Saíram os fios e o compartimento da rede do
 // berço, que ficou só com o pack; o vão caiu de 32 para 25 mm.
-// Rev H (2026-12-16, placa_principal/REV_H.md): os bornes (L1, L2, L3, N; sem o PE) saem pela face ESQUERDA, com
-// abas de proteção nas duas pontas da fileira; os M8 das pinças saem pela face DIREITA, numa placa de sensores
-// de pé no vão, ligada à principal por um cabo plano; o botão liga/desliga foi para a face de cima.
+// Rev H (2026-12-16, placa_principal/REV_H.md): os bornes (L1, L2, L3, N; sem o PE) ficam na face ESQUERDA e os M8
+// das pinças na face DIREITA, numa placa de sensores de pé no vão, ligada à principal por um cabo plano; o botão
+// liga/desliga foi para a face de cima. Bornes e M8 ficam EMBUTIDOS (pedido do usuário): nada sai do contorno, e o
+// plugue de cada cabo entra na caixa.
 
 include <volumes.scad>   // caixas envolventes das peças das duas placas (gerado por volumes.py)
 
@@ -114,30 +116,44 @@ bornes = [["L1", 7], ["L2", 23], ["L3", 39], ["N", 55]];
 borne_gola = [11, 14];                                       // Ø e comprimento à frente do flange ("nível X")
 borne_corpo = [12, 12.3, 19];                                // flange (y, z) e corpo atrás dele (x), datasheet S16N-2PC
 z_borne = z_placa - 6.3;                                     // eixo, 6,3 mm abaixo da placa
-x_flange = IX0;                                              // o flange passa 0,6 mm da borda da placa e encosta na parede
+// Embutidos (rev H): o flange fica 12,5 mm para dentro da parede de dentro (BORNE_DENTRO do placa_principal.py), e a
+// ponta da gola, 1 mm para dentro da face de fora: o plugue entra na caixa e nada fica saltado. Entre a parede e o
+// flange fica o BLOCO DOS BORNES (ver bloco_bornes()), em que o flange encosta, como antes encostava na parede.
+borne_dentro = 12.5;
+x_flange = IX0 + borne_dentro;
+bb_y1 = bornes[3][1] + 7.5;                                  // bloco dos bornes: até 7,5 mm abaixo do eixo do N
+bb_z0 = z_borne - borne_gola[0] / 2 - 1.5;                   // fundo: 1,5 mm abaixo das golas
+bb_z1 = z_placa - 0.5;                                       // topo: 0,5 mm abaixo da placa principal
+bb_chanfro = z_crow_costas + 2.5;                            // chanfro de 45° por baixo, a partir da parede: passa
+                                                             // 0,6 mm acima das peças da borda esquerda da CrowPanel
 // Montagem: a gola tem 14 mm e a placa só tem ≈ 2 mm de folga para o lado, então o furo da parede é um RASGO aberto
 // para trás (a placa desce com as golas nos rasgos); a tampa fecha cada rasgo com uma lingueta, que encosta na gola.
 lingueta_folga = 0.2;                                        // de cada lado, entre a lingueta e o rasgo
-// Abas de proteção nas pontas da fileira: paredes de pé na face esquerda, da frente à tampa, 1,4 mm além da ponta
-// das golas. A de cima continua a face de cima; a de baixo fica 2 mm abaixo da gola do N.
-abas_y = [[Y0, IY0], [62.5, 65]];
-aba_sai = 13;                                                // além da face esquerda (gola: 11,5 mm além dela)
-aba_r = 3;                                                   // cantos de fora arredondados
 // Botão liga/desliga de 8 mm na face de CIMA, perto do canto direito, no vão entre as placas: fora do pack e do
 // plugue do cabo dos sensores, acima do braço do berço e a 0,3 mm do espaçador do furo de cima à direita.
 botao = [164, z_crow_costas + 17, 8.2, 13, 20];              // x, z, furo, porca, corpo [conferir]
-// M8 das pinças (J1–J4 da placa de sensores) na face DIREITA, no meio do vão: IA em cima, IN embaixo. A porca de
-// cada um prende a placa de sensores na parede; o flange sextavado fica do lado de dentro.
+// M8 das pinças (J1–J4 da placa de sensores) na face DIREITA, no meio do vão: IA em cima, IN embaixo. Embutidos: a
+// parede em que eles se fixam fica m8_rebaixo para dentro, no fundo de um rebaixo aberto para fora, e a ponta da rosca
+// fica 3 mm para dentro da face de fora (e 0,5 mm para dentro da parede de dentro). Sem porca, que não teria como
+// girar no rebaixo: a placa de sensores desce reta nas duas guias, que a seguram em x (puxão e empurrão do plugue),
+// com as roscas em RASGOS em U abertos para trás, na parede dos M8 e no teto do rebaixo. O flange sextavado encosta
+// na parede dos M8 por dentro e também segura o puxão do cabo.
 m8_y = [35, 51, 67, 83];  m8_z = z_crow_costas + 14;
-m8_d = 12.4;                                                 // rosca M12 × 1; furo redondo
+m8_d = 12.4;                                                 // rosca M12 × 1: largura do rasgo
 m8_alt = 8;                                                  // face da placa até a face de dentro da parede
+m8_rebaixo = 10.5;                                           // da face de dentro da parede direita até a parede dos M8
+xm = IX1 - m8_rebaixo;                                       // face de dentro da parede dos M8
+bolso = [m8_y[0] - 7, m8_y[3] + 7, m8_z - 7, m8_z + 7];      // rebaixo (y0, y1, z0, z1): dedos na porca do cabo; a casca
+                                                             // fica 0,5 mm abaixo do plugue do J10 da CrowPanel
+bolso_esp = 1.5;                                             // paredes do rebaixo dentro da caixa
 // placa de sensores (64 × 16 × 1,6 mm): x da face de trás, y de cima, z de baixo, comprimento (y), altura (z)
-sens = [IX1 - m8_alt - 1.6, m8_y[0] - 7.5, m8_z - 8, 64, 16];
-braco_y = sens[1] + sens[3] + 1;                             // o braço de baixo do berço passa abaixo dela
+sens = [xm - m8_alt - 1.6, m8_y[0] - 7.5, m8_z - 8, 64, 16];
+guia = [2, 1.2, 0.15];                                       // guias da placa: parede, quanto a placa entra, folga
+braco_y = sens[1] + sens[3] + 2.5;                           // o braço de baixo do berço passa abaixo da guia
 usb = [134, 13, 8, z_topo + 1.24];                            // USB-C J12 na parede de baixo: x, largura, altura, z do centro
 
 // --- pack 1S2P (2 × 18650 com BMS), deitado no berço, na parte lisa das costas da CrowPanel [conferir] ---
-pack = [112, 12, 37, 70, 18.5];                              // x, y, largura (x), comprimento (y), espessura (z)
+pack = [104, 12, 37, 70, 18.5];                              // x, y, largura (x), comprimento (y), espessura (z)
 z_pack = b_z0 + b_piso + 1;                                  // apoiado em 3 trilhos de 1 mm
 pack_x1 = pack[0] + pack[2];  pack_y1 = pack[1] + pack[3];
 
@@ -165,7 +181,6 @@ module texto_cima(s, tam, x, z, prof = 0.6)   // gravado na face de cima, legív
 module furo_cima(x, z, d) translate([x, Y0 - 1, z]) rotate([-90, 0, 0]) cylinder(d = d, h = t + 2);
 // furos passantes nas paredes da esquerda e da direita (eixo x)
 module furo_esq(y, z, d) translate([X0 - 1, y, z]) rotate([0, 90, 0]) cylinder(d = d, h = t + 2);
-module furo_dir(y, z, d) translate([IX1 - 1, y, z]) rotate([0, 90, 0]) cylinder(d = d, h = t + 2);
 // gravado na face esquerda, legível de quem olha o lado esquerdo com o aparelho de pé (lê da tampa para a frente)
 module texto_esq(s, tam, y, z, prof = 0.6)
     multmatrix([[0, 0, -1, X0 + prof], [0, -1, 0, y], [-1, 0, 0, z], [0, 0, 0, 1]]) linear_extrude(prof + 0.01)
@@ -174,13 +189,43 @@ module texto_esq(s, tam, y, z, prof = 0.6)
 module texto_dir(s, tam, y, z, prof = 0.6)
     multmatrix([[0, 0, 1, X1 - prof], [0, -1, 0, y], [1, 0, 0, z], [0, 0, 0, 1]]) linear_extrude(prof + 0.01)
         text(s, size = tam, halign = "center", valign = "center", font = "Liberation Sans:style=Bold");
-// aba de proteção dos bornes (de y0 a y1), de pé na face esquerda; xi: até onde entra na parede
-module aba_borne(y0, y1, xi) translate([0, y1, 0]) rotate([90, 0, 0]) linear_extrude(y1 - y0)
-    hull() {
-        translate([X0 - aba_sai + aba_r, aba_r]) circle(r = aba_r);
-        translate([X0 - aba_sai + aba_r, D - aba_r]) circle(r = aba_r);
-        translate([X0 - 1, 0]) square([xi - X0 + 1, D]);
+// rebaixo dos M8 na face direita: o oco (aberto para fora) e a casca dentro da caixa, com a parede dos M8 no fundo
+module bolso_oco() bloco(xm + t, bolso[0], bolso[2], X1 + 1, bolso[1], bolso[3]);
+module bolso_casca() bloco(xm, bolso[0] - bolso_esp, bolso[2] - bolso_esp, IX1 + 0.01, bolso[1] + bolso_esp, bolso[3] + bolso_esp);
+// guias da placa de sensores, nas duas pontas dela: um canal aberto para trás (a placa desce nele) com fundo
+// embaixo, ligado à parede direita por uma chapa fora dos flanges dos M8
+module guias() {
+    g = guia[0]; e = guia[1]; f = guia[2];
+    z0 = sens[2] - 1;  z1 = sens[2] + sens[4];
+    for (ponta = [[sens[1] - g, sens[1] + e, sens[1] - g, sens[1] - 0.6],
+                  [sens[1] + sens[3] - e, sens[1] + sens[3] + g, sens[1] + sens[3] + 0.6, sens[1] + sens[3] + g]])
+        difference() {
+            union() {
+                bloco(sens[0] - g, ponta[0], z0, sens[0] + 1.6 + g, ponta[1], z1);
+                bloco(sens[0] - g, ponta[2], z_crow_costas + 11.8, IX1 + 0.01, ponta[3], z1);   // acima do plugue do J10 da CrowPanel
+            }
+            bloco(sens[0] - f, sens[1] - f, sens[2] - f, sens[0] + 1.6 + f, sens[1] + sens[3] + f, z1 + 1);
+            for (y = m8_y) hull() {                                                          // corpo dos M8, na descida
+                eixo_x(sens[0] + 1.6, y, m8_z) cylinder(d = 14.6, h = m8_alt);
+                eixo_x(sens[0] + 1.6, y, z1 + 1) cylinder(d = 14.6, h = m8_alt);
+            }
+        }
+}
+
+// Bloco dos bornes: da parede esquerda até o flange, com um canal em U para cada gola, aberto para trás (a placa
+// desce reta com as golas nos canais e fecha o topo deles). O flange encosta na face do bloco: ela segura o puxão do
+// plugue. Por baixo, chanfro de 45° e um beiral de ≈ 3 mm junto do flange, para imprimir sem suporte. O furo
+// vertical deixa passar a chave do parafuso do canto da ilha, que fica sob o bloco.
+module bloco_bornes() difference() {
+    translate([0, bb_y1, 0]) rotate([90, 0, 0]) linear_extrude(bb_y1 - IY0 + 0.01)
+        polygon([[IX0 - 0.01, bb_chanfro], [IX0 - 0.01, bb_z1], [x_flange, bb_z1], [x_flange, bb_z0],
+                 [IX0 - 0.01 + bb_z0 - bb_chanfro, bb_z0]]);
+    for (b = bornes) hull() {
+        eixo_x(IX0 - 1, b[1], z_borne) cylinder(d = borne_d, h = borne_dentro + 2);
+        eixo_x(IX0 - 1, b[1], D) cylinder(d = borne_d, h = borne_dentro + 2);
     }
+    translate([furos[FURO_ILHA][0], furos[FURO_ILHA][1], z_crow_costas]) cylinder(d = 6.5, h = vao + 1);
+}
 
 // linha de centro do fosso, com largura 2, a partir de y_ini
 module fosso_2d(y_ini) {
@@ -196,10 +241,9 @@ module nervura_fosso(z0, z1) translate([0, 0, z0]) linear_extrude(z1 - z0) fosso
 // ----------------------------------------- volumes de fora (compra) ----------------------------------------
 module eixo_x(x, y, z) translate([x, y, z]) rotate([0, 90, 0]) children();
 module vol_m8(y) {
-    eixo_x(IX1 - m8_alt, y, m8_z) cylinder(d = 14, h = m8_alt - 4.5);              // corpo [conferir]
-    eixo_x(IX1 - 4.5, y, m8_z) cylinder(d = 16.2, h = 4.5, $fn = 6);              // flange sextavada de 14 mm
-    eixo_x(IX1, y, m8_z) cylinder(d = 12, h = 10);                                // rosca M12 × 1
-    eixo_x(X1, y, m8_z) cylinder(d = 17, h = 2.5, $fn = 6);                       // porca chata [conferir]
+    eixo_x(xm - m8_alt, y, m8_z) cylinder(d = 14, h = m8_alt - 4.5);               // corpo [conferir]
+    eixo_x(xm - 4.5, y, m8_z) cylinder(d = 16.2, h = 4.5, $fn = 6);               // flange sextavada de 14 mm
+    eixo_x(xm, y, m8_z) cylinder(d = 12, h = 10);                                 // rosca M12 × 1, sem porca
 }
 module vol_sensores() {   // placa de sensores, com o J5 e o plugue do cabo (Samtec FTSH + FFSD) no verso [conferir]
     bloco(sens[0], sens[1], sens[2], sens[0] + 1.6, sens[1] + sens[3], sens[2] + sens[4]);
@@ -260,8 +304,9 @@ module frente() {
                 translate([0, 0, tf]) linear_extrude(D) ret(IX0, IY0, IX1 - IX0, IY1 - IY0, r_int);
             }
             for (f = furos) ressalto(f);
-            aba_borne(abas_y[0][0], abas_y[0][1], X0 + r_ext);   // a de cima fecha o canto arredondado
-            aba_borne(abas_y[1][0], abas_y[1][1], X0 + 1);
+            bolso_casca();
+            guias();
+            bloco_bornes();
         }
         // janela do vidro, com chanfro por fora
         hull() {
@@ -270,7 +315,11 @@ module frente() {
                 cube([jan[0] + 2 * chanfro_jan, jan[1] + 2 * chanfro_jan, 1 + 0.01]);
         }
         for (b = bornes) hull() { furo_esq(b[1], z_borne, borne_d); furo_esq(b[1], D + 1, borne_d); }
-        for (y = m8_y) furo_dir(y, m8_z, m8_d);
+        bolso_oco();
+        for (y = m8_y) hull() {     // rasgos dos M8, abertos para trás, até acima do teto do rebaixo
+            eixo_x(xm - 1, y, m8_z) cylinder(d = m8_d, h = IX1 - xm + 0.99);
+            eixo_x(xm - 1, y, bolso[3] + bolso_esp + 1) cylinder(d = m8_d, h = IX1 - xm + 0.99);
+        }
         furo_cima(botao[0], botao[1], botao[2]);
         // USB-C do aparelho (J12): abertura para a capa do plugue entrar [conferir com o cabo]
         translate([usb[0] - usb[1] / 2, IY1 - 0.1, usb[3] - usb[2] / 2])
@@ -386,9 +435,11 @@ module teste() {
             translate([0, 30, 0]) cube([90, 2, 20]);                    // pé
             translate([82, 8, 0]) cylinder(d = 7, h = z_crow - tf + t);
         }
-        translate([15, 15, -1]) cylinder(d = borne_d, h = 10);
+        for (f = [[15, borne_d], [63, m8_d]]) hull() {                 // rasgos do borne e do M8, como na caixa
+            translate([f[0], 15, -1]) cylinder(d = f[1], h = 10);
+            translate([f[0] - f[1] / 2, -1, -1]) cube([f[1], 1, 10]);
+        }
         translate([40, 15, -1]) cylinder(d = botao[2], h = 10);
-        translate([63, 15, -1]) cylinder(d = m8_d, h = 10);
         translate([82, 8, z_crow - tf + t - 5.5]) cylinder(d = piloto, h = 6);
     }
     // pedaço da parede de baixo com a abertura do USB-C, em pé ao lado
@@ -431,12 +482,13 @@ else if (peca == "conferencia") intersection() {
         // o que é de compra, menos as faces de apoio de propósito (porcas, flanges, roscas nos furos)
         for (p = plugues) bloco(p[0] + 0.05, p[1] + 0.05, p[2] + 0.05, p[3] - 0.05, p[4] - 0.05, p[5] - 0.05);
         bloco(pack[0] + 0.05, pack[1] + 0.05, z_pack + 0.05, pack_x1 - 0.05, pack_y1 - 0.05, z_pack + pack[4] - 0.05);
-        for (y = m8_y) {   // o flange encosta na parede de dentro de propósito
-            eixo_x(IX1 - 4.45, y, m8_z) cylinder(d = 16.1, h = 4.4, $fn = 6);
-            eixo_x(IX1 - m8_alt, y, m8_z) cylinder(d = 14, h = m8_alt - 4.5);
+        for (y = m8_y) {   // o flange encosta na parede dos M8 de propósito
+            eixo_x(xm - 4.45, y, m8_z) cylinder(d = 16.1, h = 4.4, $fn = 6);
+            eixo_x(xm - m8_alt, y, m8_z) cylinder(d = 14, h = m8_alt - 4.5);
+            eixo_x(xm + t + 0.05, y, m8_z) cylinder(d = 11.9, h = 10 - t - 0.1);   // rosca no rebaixo
         }
         vol_sensores();
-        for (b = bornes) {   // o flange encosta na parede de dentro de propósito
+        for (b = bornes) {
             bloco(x_flange + 0.05, b[1] - borne_corpo[0] / 2 + 0.05, z_placa - borne_corpo[1] + 0.05,
                   x_flange + borne_corpo[2], b[1] + borne_corpo[0] / 2 - 0.05, z_placa - 0.05);
             eixo_x(x_flange - borne_gola[1], b[1], z_borne) cylinder(d = borne_gola[0] - 0.1, h = borne_gola[1] - 0.05);
@@ -452,6 +504,27 @@ else if (peca == "conferencia") intersection() {
             if (o) translate([f[0], f[1], z_orelha + orelha + 0.05]) cylinder(d = 6.4, h = z_placa - z_orelha - orelha - 0.1);
         }
         translate([furos[FURO_ILHA][0], furos[FURO_ILHA][1], z_crow_costas + 0.05]) cylinder(d = 5.5, h = 1.9);
+    }
+}
+else if (peca == "conferencia_compras") intersection() {   // bornes, M8 e placa de sensores (no vão) contra o resto
+    union() {
+        for (b = bornes) {
+            bloco(x_flange + 0.05, b[1] - borne_corpo[0] / 2 + 0.05, z_placa - borne_corpo[1] + 0.05,
+                  x_flange + borne_corpo[2], b[1] + borne_corpo[0] / 2 - 0.05, z_placa - 0.05);
+            eixo_x(x_flange - borne_gola[1], b[1], z_borne) cylinder(d = borne_gola[0] - 0.1, h = borne_gola[1] - 0.05);
+        }
+        for (y = m8_y) {
+            eixo_x(xm - 4.45, y, m8_z) cylinder(d = 16.1, h = 4.4, $fn = 6);
+            eixo_x(xm - m8_alt + 0.05, y, m8_z) cylinder(d = 13.9, h = m8_alt - 4.5);
+        }
+        vol_sensores();
+    }
+    union() {
+        for (v = concat(VC, VP)) bloco(v[0], v[1], v[2], v[3], v[4], v[5]);
+        for (p = plugues) bloco(p[0], p[1], p[2], p[3], p[4], p[5]);
+        vol_pack();
+        for (i = [0 : 3]) if (i != FURO_ILHA) translate([furos[i][0], furos[i][1], z_crow_costas]) cylinder(d = 6.4, h = vao);
+        translate([furos[FURO_ILHA][0], furos[FURO_ILHA][1], z_crow_costas]) cylinder(d = 5.5, h = 2);
     }
 }
 else if (peca == "conferencia_pecas") {   // berço e tampa (com as linguetas) contra a frente: tem de sair vazia
