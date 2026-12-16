@@ -19,7 +19,7 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [ ] Comandos e eventos pela tela da HMI (calibração, faixa, exportação) e limites de fila da UART medidos na placa.
 - [ ] Revisar a autoverificação sem LT5400, com novo orçamento de incerteza e faixas no firmware.
 - [ ] Cotar as pinças OEM ([RFQ](../hardware/analyzer/sensores/RFQ_clamp_OEM.md)), conectores e bateria para pequena série.
-- [ ] Caixa para a CrowPanel com a placa atrás (184 × 115,6 × 54,6 mm, bordas rentes à tela; bornes e pack num berço entre as placas): modelo e STL feitos ([caixa](../hardware/analyzer/caixa/LEIAME.md)); falta imprimir a faixa de teste, conferir as medidas marcadas e a imagem girada em 180° (já no firmware da HMI) na CrowPanel.
+- [ ] Caixa para a CrowPanel com a placa atrás (184 × 115,6 × 47,6 mm na rev G, bordas rentes à tela; bornes soldados na placa e pack num berço entre as placas): modelo e STL feitos ([caixa](../hardware/analyzer/caixa/LEIAME.md)); falta imprimir a faixa de teste, conferir as medidas marcadas e a imagem girada em 180° (já no firmware da HMI) na CrowPanel.
 - [ ] Rever a especificação contra IEC 61000-4-30:2025 e seu corrigendum, sem declarar conformidade antes dos ensaios.
 
 ## Critério de conclusão
@@ -116,7 +116,7 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [x] Faixa das correntes (ganho do PGA) na calibração, trocada sem parar a leitura; troca automática descartada (ver a especificação)
 - [x] Rev B a E da placa de medição (2026-12-08 a 12-11): ADS131M08, isolação reforçada, sensores TC e Rogowski identificados por EEPROM; depois ESP32-S3 soldado, HAT do Raspberry Pi 5 e estudo CM5. Substituídas pela rev F; histórico nas tags `placas-rev-b` e `antes-reorganizacao`
 - [ ] Rev F (2026-12-12): placa principal atrás da CrowPanel P4, com ilha isolada da rede, bateria 1S2P e carregador ([LEIAME](../hardware/analyzer/placa_principal/LEIAME.md), [REV_F](../hardware/analyzer/placa_principal/REV_F.md)). Esquema e PCB gerados (ERC e DRC limpos). Cobre de potência feito. Falta: revisão manual da PCB, caixa impressa, protótipo e bancada
-- [ ] Rev G (planejada em 2026-12-13): bornes de tensão Cliff FCR7370 soldados na borda da ilha, no lugar dos fios dos SEB 2610; caixa de 54,6 para 47,6 mm de profundidade ([plano](../hardware/analyzer/placa_principal/REV_G.md)). Falta: desenho em escala ou amostra do borne, depois esquema, PCB e caixa
+- [ ] Rev G (2026-12-13): bornes de tensão Cliff FCR7370 soldados na borda da ilha, no lugar dos fios dos SEB 2610; caixa de 54,6 para 47,6 mm de profundidade ([REV_G](../hardware/analyzer/placa_principal/REV_G.md)). Esquema e PCB gerados e instalados (DRC limpo, ordem L1 L2 L3 PE N, ilha 10 mm maior). Caixa da rev G feita em 2026-12-15 (47,6 mm, berço só do pack, conferências vazias, STLs e imagens), com os LEIAMEs da placa e da caixa. Falta: conferir o borne numa amostra, o apoio atrás dos flanges e imprimir
 - [x] Publicação MQTT/TLS (firmware 0.14): só publica, tópicos por série, QoS e retenção por mensagem, presença por LWT; roteamento testado no PC, cliente compila. Falta testar com broker real
 - [ ] Áudio e voz: a placa 04 (Raspberry Pi 5) saiu com a arquitetura HAT; na CrowPanel o áudio fica no P4. Falta escolher alto-falante e microfone e testar a gravação
 - [ ] Rotas de calibração comparadas ([calibracao.md](analyzer/calibracao.md)); falta escolher o padrão

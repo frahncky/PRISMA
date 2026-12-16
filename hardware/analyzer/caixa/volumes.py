@@ -2,6 +2,8 @@
 já nas coordenadas da caixa, para a conferência de interferências do caixa.scad.
 
     python volumes.py CAMINHO_DO_STEP_DA_CROWPANEL
+    python volumes.py --so-placa      refaz só a placa principal; a CrowPanel fica como está
+
 
 O STEP da CrowPanel é o do GitHub da Elecrow (repositório
 CrowPanel-Advanced-7inch-ESP32-P4-HMI-AI-Display-1024x600-IPS-Touch-Screen, pasta
@@ -108,10 +110,20 @@ def escrever(nome, lista, f):
     f.write("];\n\n")
 
 
+def crowpanel_atual():
+    """vol_crowpanel do volumes.scad que já existe (a CrowPanel não muda com a placa principal)."""
+    s = open(os.path.join(AQUI, "volumes.scad"), encoding="utf-8").read()
+    bloco = re.search(r"vol_crowpanel = \[\n(.*?)\n\];", s, re.S).group(1)
+    out = []
+    for m in re.finditer(r'\[([^\]"]+), "([^"]*)"\]', bloco):
+        out.append(tuple(float(v) for v in m.group(1).split(",")) + (m.group(2),))
+    return out
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    crow = crowpanel(sys.argv[1])
+    crow = crowpanel_atual() if sys.argv[1] == "--so-placa" else crowpanel(sys.argv[1])
     pl = placa()
     with open(os.path.join(AQUI, "volumes.scad"), "w", encoding="utf-8") as f:
         f.write("// Gerado por volumes.py: não editar à mão. Caixas envolventes [x0, y0, z0, x1, y1, z1, nome]\n")

@@ -1,8 +1,8 @@
 # Revisão G — bornes de tensão soldados na borda da ilha
 
 **Pedido do usuário (2026-12-13):** planejar a rev G com o borne **Cliff FCR7370** soldado na borda da
-ilha, no lugar dos fios dos bornes de painel (Hirschmann SEB 2610). Execução: esquema e PCB em
-andamento (ver [Estado](#estado)); a caixa continua na rev F até a placa fechar.
+ilha, no lugar dos fios dos bornes de painel (Hirschmann SEB 2610). Execução: esquema, PCB e caixa
+feitos (ver [Estado](#estado)); falta conferir o borne numa amostra.
 
 **Por quê:** a caixa com as bordas rentes à tela ([caixa](../caixa/LEIAME.md)) pôs os bornes SEB 2610
 no vão entre as placas. Eles têm um corpo de 34 mm, e para fechar a rede em volta deles o vão foi de
@@ -161,7 +161,15 @@ O que a execução mudou em relação ao plano:
   espaçadores; a CrowPanel, nesse canto, vai presa por um parafuso curto.
 - **Texto de perigo:** em (38; 43,2), entre o fosso e a referência.
 
-Falta: a caixa (vão de 25 mm, furos de 11,5 mm, berço só do pack) e os documentos da placa e da caixa.
+**2026-12-15: caixa da rev G feita.** O [caixa.scad](../caixa/caixa.scad) tem o vão de 25 mm, os bornes FCR7370
+com a gola de Ø 11 pelos furos de 11,5 mm, o berço só do pack (orelhas nos 2 furos da direita) e nada no furo da
+ilha. Profundidade: **47,6 mm**. Os volumes da placa foram refeitos (`volumes.py --so-placa`, 287 volumes), e a
+`conferencia`, a `conferencia_pecas` e a `conferencia_v0` saíram vazias. Para isso, o berço ganhou rebaixos sobre
+duas peças da CrowPanel (x 141–149, até 5,5 mm) e voltou a ser cortado pelo contorno de dentro da caixa. STLs,
+imagens e os LEIAMEs da caixa e da placa foram refeitos.
+
+Ficam para depois da amostra: o apoio atrás do flange de cada borne e as pendências [conferir] abaixo. Na
+impressão, o berço pede suporte sob os braços das orelhas, que ficam 3,5 mm acima do piso.
 
 ## Ordem de execução
 

@@ -8,7 +8,14 @@ isolada** cercada por um fosso de 7,2 mm sem cobre, sem ranhura. Veja o
 pasta são os da rev F, gerados por `ferramentas/gerar_pcb.py --instalar`.
 O DRC final está sem erros, sem itens desconectados e com o esquema em paridade.
 
-**Rev G (plano, 2026-12-13):** bornes de tensão Cliff FCR7370 soldados na borda da ilha, no lugar dos fios dos bornes de painel. Veja o [plano](REV_G.md); esquema e PCB continuam na rev F até a execução.
+**Rev G (2026-12-13):** bornes de tensão Cliff FCR7370 soldados na face de baixo, na borda da ilha, no lugar dos fios dos bornes de painel (SEB 2610). **O esquema, o PDF e a PCB desta pasta já são os da rev G** (DRC sem erros, sem itens desconectados e com paridade). Mudou em relação à rev F:
+
+- J1–J5 são os bornes FCR7370, em x 8, 24, 40, 56 e 72 mm, na ordem L1, L2, L3, PE e N; os 6 pads de cada um estão na rede da fase e contam como alta tensão;
+- a ilha cresceu 10 mm (fica em y > 42 no KiCad), e as colunas dos divisores subiram para y 57,7–80,5, em cima de cada borne;
+- a referência (U2, RN1, R34, C10, C11) foi para a faixa nova da ilha; U4, C20 e C21 subiram 6 mm;
+- saiu o furo da ilha (H3): a placa fica em 3 espaçadores e nos 5 bornes.
+
+O plano, o que mudou na execução e os itens [conferir] do borne estão em [REV_G.md](REV_G.md). O texto abaixo ainda descreve a rev F onde a rev G não muda nada (medição, barreira, ESP, bateria, firmware).
 
 Arquivos: [placa_principal.kicad_sch](placa_principal.kicad_sch), [placa_principal.pdf](placa_principal.pdf), [placa_principal.kicad_pcb](placa_principal.kicad_pcb) e a [vista 3D](3d.png). Não edite no KiCad: o esquema sai de [ferramentas/esquema_principal.py](../ferramentas/esquema_principal.py) e a placa de [ferramentas/placa_principal.py](../ferramentas/placa_principal.py), e os dois são gerados e instalados aqui por:
 
@@ -211,7 +218,7 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 - **Placa:** 176,9 × 104 mm (o contorno da CrowPanel), 4 camadas, 214 peças. A rota tem cerca de 1520 trilhas e 330 vias, contando as de costura. As referências que não acham lugar livre ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
 - **DRC:** sem erros, tudo conectado, paridade com o esquema. Sobram 2 avisos de serigrafia do ESP32-S3, que encosta na borda de cima, com a antena para fora do cobre.
-- **Isolação e alta tensão:** fosso de 7,2 mm em volta da ilha; as distâncias da alta tensão são as da rev B, conferidas pelo DRC (classe HV, `.kicad_dru` de 3 mm, áreas de regra "alta tensão L1…PE" e "furo da ilha").
+- **Isolação e alta tensão:** fosso de 7,2 mm em volta da ilha; as distâncias da alta tensão são as da rev B, conferidas pelo DRC (classe HV, `.kicad_dru` de 3 mm, áreas de regra "alta tensão L1…PE" e "furo da ilha"). Na rev G a área do furo da ilha saiu com o furo, e as de alta tensão passaram a ser duas por fase: uma no borne e outra no divisor.
 - **Isoladores:** o bloco do U1, do ADR4525 e dos isoladores tem as mesmas posições da rev B, 23 mm mais abaixo. Valem as conferências do laço do isoPower abaixo.
 
 Para revisar à mão no KiCad antes de fabricar (itens da rev B; a disposição do isoPower é a mesma):

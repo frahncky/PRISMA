@@ -171,16 +171,16 @@ flowchart LR
 ## 🔌 Hardware
 
 <p align="center">
-  <img src="hardware/analyzer/placa_principal/3d.png" alt="Placa principal rev F em 3D: ilha isolada da rede no canto de baixo à esquerda, ESP32-S3 em cima, alimentação à direita e quatro conectores M8 embaixo" width="80%"><br>
-  <sub>Placa principal rev F (176,9 × 104 mm), vista pela face dos componentes. Fica atrás da tela, com o mesmo contorno dela.</sub>
+  <img src="hardware/analyzer/placa_principal/3d.png" alt="Placa principal rev G em 3D: ilha isolada da rede no canto de baixo à esquerda, com os pads dos cinco bornes na borda, ESP32-S3 em cima, alimentação à direita e quatro conectores M8 embaixo" width="80%"><br>
+  <sub>Placa principal rev G (176,9 × 104 mm), vista pela face dos componentes. Fica atrás da tela, com o mesmo contorno dela; os bornes de tensão vão soldados na borda de baixo da ilha.</sub>
 </p>
 
 | PRISMA ANALYZER | |
 | --- | --- |
-| **Medição** | [Placa principal](hardware/analyzer/placa_principal/LEIAME.md) rev F: 2× ADS131M08 (24 bits, 16 kSPS), lado de tensão numa ilha isolada (CAT III 300 V), V1 V2 V3 VPE e I1 I2 I3 IN por pinças com M8 (TC ou Rogowski, identificadas) |
+| **Medição** | [Placa principal](hardware/analyzer/placa_principal/LEIAME.md) rev G: 2× ADS131M08 (24 bits, 16 kSPS), lado de tensão numa ilha isolada (CAT III 300 V) com bornes Cliff FCR7370 soldados ([REV_G](hardware/analyzer/placa_principal/REV_G.md)), V1 V2 V3 VPE e I1 I2 I3 IN por pinças com M8 (TC ou Rogowski, identificadas) |
 | **Processamento** | ESP32-S3 soldado na placa: janelas de 10/12 ciclos, agregações, eventos e frequência de 10 s ([firmware](firmware/analyzer_esp32s3/README.md)) |
 | **Tela** | Elecrow CrowPanel Advance 7" ESP32-P4 V2.0, 1024 × 600, touch ([firmware da HMI](firmware/hmi_esp32p4/README.md)); o ESP32-C6 dela cuida do Wi-Fi, do MQTT e das atualizações |
-| **Alimentação** | Na placa: USB-C, carregador BQ25895 e pack 1S2P 18650 (≈ 2 h), boost de 5 V para a tela, relógio DS3231 ([REV_F](hardware/analyzer/placa_principal/REV_F.md)) |
+| **Alimentação** | Na placa: USB-C, carregador BQ25895 e pack 1S2P 18650 (≈ 2 h), boost de 5 V para a tela, relógio DS3231 ([REV_F](hardware/analyzer/placa_principal/REV_F.md); sem mudança na rev G) |
 | **Saída** | Linhas JSON `pq_*` pela UART da tela, pela USB-C no PC ou pela rede ([protocolo](docs/analyzer/protocolo.md)) |
 
 > [!WARNING]
@@ -197,7 +197,7 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Histórico CSV / SQLite e relatórios | ✅ Pronto |
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
 | Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP; falta a parte da rev F (bateria, relógio, tela) |
-| Placa principal rev F, atrás da CrowPanel | 🧪 Esquema e PCB gerados (ERC e DRC limpos), ilha isolada sem ranhura; falta a revisão manual |
+| Placa principal rev G, atrás da CrowPanel, e caixa impressa | 🧪 Esquema e PCB gerados (ERC e DRC limpos), ilha isolada sem ranhura, bornes soldados na placa; caixa de 47,6 mm conferida contra as placas; falta a revisão manual, a amostra dos bornes e imprimir |
 | Firmware da HMI (CrowPanel P4) e da rede (C6) | 🧪 Interface no P4 em andamento; firmware do C6 por fazer |
 | Calibração rastreável e homologação física | ⏳ Pendente |
 | DEMOEM / ColdFire e gateway antigo | 📦 Saíram para um repositório próprio |
