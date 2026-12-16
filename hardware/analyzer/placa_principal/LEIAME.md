@@ -4,9 +4,8 @@
 7" P4, com o contorno e os furos dela (176,9 × 104 mm), e reúne medição,
 ESP32-S3, bateria 1S2P, alimentação da tela e relógio. A rede fica numa **ilha
 isolada** cercada por um fosso de 7,2 mm sem cobre, sem ranhura. Veja o
-[escopo, as peças e a disposição](REV_F.md). O esquema, o PDF e a PCB desta
-pasta são os da rev F, gerados por `ferramentas/gerar_pcb.py --instalar`.
-O DRC final está sem erros, sem itens desconectados e com o esquema em paridade.
+[escopo, as peças e a disposição](REV_F.md). As revs G e H partem desta
+disposição; os arquivos desta pasta são os da rev H (abaixo).
 
 **Rev G (2026-12-13):** bornes de tensão Cliff FCR7370 soldados na face de baixo, na borda da ilha, no lugar dos fios dos bornes de painel (SEB 2610). Mudou em relação à rev F:
 

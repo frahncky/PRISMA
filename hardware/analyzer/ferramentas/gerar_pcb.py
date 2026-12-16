@@ -239,6 +239,11 @@ def main():
     print(f"1. pasta de trabalho: {work}")
     registrar(os.path.join(HERE, f"esquema_{placa}.py"))
     run([sys.executable, os.path.join(HERE, f"esquema_{placa}.py"), sch], cwd=HERE)
+    # os footprints próprios (bornes, M8) são copiados pelo esquema: entram no registro, para que mudar um
+    # deles torne a placa instalada desatualizada para o fabricar.py
+    pretty = os.path.join(HERE, "PRISMA.pretty")
+    for arq in sorted(os.listdir(pretty)):
+        registrar(os.path.join(pretty, arq))
     registrar(os.path.join(proj, f"{nome}.kicad_pro"))
     shutil.copy(os.path.join(proj, f"{nome}.kicad_pro"), pro)
     configurar(pro, placa)
