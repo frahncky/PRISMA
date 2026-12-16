@@ -7,9 +7,12 @@
 //   openscad -D 'peca="teste"'  -o stl/teste.stl  caixa.scad   faixa de teste dos furos (imprimir antes)
 //   openscad -D 'peca="montagem"' caixa.scad                   conjunto com as placas, só para ver
 //   openscad -D 'peca="conferencia"' -o x.stl caixa.scad       interseção das peças com as placas: tem de sair vazia
-//   openscad -D 'vista="frente"' -D alfa_frente=1 --camera=0,0,0,0,0,0,0 --autocenter --viewall
-//            --projection=o --imgsize=1400,1250 --colorscheme=Tomorrow -o img/frente.png caixa.scad
-//            (frente opaca; depois recortar a borda vazia)
+//   openscad -D 'peca="conferencia_pecas"' -o x.stl caixa.scad berço contra a frente e a tampa: tem de sair vazia
+//   openscad -D 'peca="conferencia_v0"' -o x.stl caixa.scad    chapa V-0 contra as peças da placa: tem de sair vazia
+//   (vazia: o OpenSCAD diz "Current top level object is empty", não grava o STL e sai com código 1)
+//   openscad -D 'vista="frente"' -D alfa_frente=1 --camera=88.4,-50,-24,0,0,0,560
+//            --projection=o --imgsize=1400,1000 --colorscheme=Tomorrow -o img/frente.png caixa.scad
+//            (frente opaca; as outras vistas estão no LEIAME)
 //
 // Coordenadas ("vista F"): olhando o aparelho de frente, x da esquerda para a direita e y de CIMA para BAIXO,
 // em mm, a partir do canto de cima à esquerda da placa da CrowPanel; z é a profundidade, a partir da face de
@@ -248,7 +251,15 @@ module marcacoes_cima() {     // na face de cima, entre os bornes e a frente
 // Piso 1 mm acima das costas da CrowPanel, 3 trilhos de 1 mm e paredes de 10 mm em volta do pack, com
 // passagem para 2 abraçadeiras. Os braços até as orelhas passam por cima das peças da borda da CrowPanel
 // (até 5,5 mm). Imprimir com o piso na mesa.
-module berco() {
+// As pontas do piso e das paredes passam sobre peças da CrowPanel fora da faixa lisa (x 141–149, até 5,5 mm):
+// as peças das costas dela viram rebaixos com 0,5 mm de folga. O berço é cortado pelo contorno de dentro da
+// caixa, para as orelhas não entrarem nos cantos arredondados.
+module berco() intersection() {
+    berco_bruto();
+    translate([0, 0, b_z0 - 1]) linear_extrude(z_placa - b_z0 + 2)
+        ret(IX0 + b_folga, IY0 + b_folga, IX1 - IX0 - 2 * b_folga, IY1 - IY0 - 2 * b_folga, max(r_int - b_folga, 0.5));
+}
+module berco_bruto() {
     x0 = pack[0] - 0.5 - b_parede;  y0 = pack[1] - 0.5 - b_parede;
     x1 = pack_x1 + 0.5 + b_parede;  y1 = pack_y1 + 0.5 + b_parede;
     zp = b_z0 + b_piso;                                                       // face de cima do piso
@@ -270,6 +281,7 @@ module berco() {
             bloco(x1 - b_parede, y0, zp, x1, y1, z_orelha + orelha);          // a parede da direita sobe até os braços
         }
         for (i = orelhas) translate([furos[i][0], furos[i][1], z_orelha - 1]) cylinder(d = 3.3, h = orelha + 2);
+        for (v = VC) bloco(v[0] - 0.5, v[1] - 0.5, v[2] - 0.5, v[3] + 0.5, v[4] + 0.5, v[5] + 0.5);
     }
 }
 

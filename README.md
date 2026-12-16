@@ -197,7 +197,7 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Histórico CSV / SQLite e relatórios | ✅ Pronto |
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
 | Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP; falta a parte da rev F (bateria, relógio, tela) |
-| Placa principal rev F, atrás da CrowPanel | 🧪 Esquema e PCB gerados (ERC e DRC limpos), ilha isolada sem ranhura; falta a revisão manual |
+| Placa principal rev G, atrás da CrowPanel, e caixa impressa | 🧪 Esquema e PCB gerados (ERC e DRC limpos), ilha isolada sem ranhura, bornes soldados na placa; caixa de 47,6 mm conferida contra as placas; falta a revisão manual, a amostra dos bornes e imprimir |
 | Firmware da HMI (CrowPanel P4) e da rede (C6) | 🧪 Interface no P4 em andamento; firmware do C6 por fazer |
 | Calibração rastreável e homologação física | ⏳ Pendente |
 | DEMOEM / ColdFire e gateway antigo | 📦 Saíram para um repositório próprio |
