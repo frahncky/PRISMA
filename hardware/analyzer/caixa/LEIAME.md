@@ -15,7 +15,14 @@
 - a rede fica toda na placa;
 - o vão entre as placas caiu de 32 para **25 mm**, e a caixa, de 54,6 para **47,6 mm** de profundidade (1,01 L, contra 1,16 L na rev F).
 
-Uma placa separada para os M8 (o usuário aceita, "se for necessário, e somente se for") **não foi necessária**: a tampa continua a 8 mm da placa principal, e os M8 soldados nela saem pela tampa.
+**Rev H (2026-12-16, [REV_H](../placa_principal/REV_H.md)):** o usuário pediu os bornes na **lateral** e abas de proteção nas pontas da fileira, com a tensão de um lado e a corrente do outro:
+
+- **face esquerda:** 4 bornes (L1, L2, L3 e N; o PE saiu), soldados na borda esquerda da ilha, entre duas **abas de proteção**;
+- **face direita:** os 4 M8 das pinças, numa **placa de sensores** de pé no vão, presa na parede pelas porcas dos M8 e ligada à placa principal por um cabo plano;
+- **face de cima:** o botão liga/desliga;
+- a tampa ficou lisa (sem os M8), e o aparelho pode deitar de costas com os cabos ligados.
+
+A profundidade continua **47,6 mm**: o vão de 25 mm é o dos bornes (7,2 mm de ar até a CrowPanel) e cabe a placa de sensores.
 
 O modelo paramétrico é o [caixa.scad](caixa.scad) (OpenSCAD 2021.01). As peças para fatiar ficam em [stl/](stl/) e as vistas em [img/](img/).
 
@@ -39,6 +46,8 @@ openscad -D alfa_tampa=1          --camera=88,52,24,55,0,20,470 --imgsize=800,57
 openscad -D 'peca="frente"'       --camera=88,52,24,55,0,20,470 --imgsize=800,650 -o img/frente_dentro.png caixa.scad
 openscad -D 'peca="berco"' --camera=143.8,52.3,17,55,0,20,230 --imgsize=1124,642 -o img/berco.png caixa.scad
 openscad -D 'peca="tampa"' --camera=0,0,0,150,0,200,0 --autocenter --viewall --imgsize=1266,872 -o img/tampa_dentro.png caixa.scad
+openscad -D 'vista="frente"' -D alfa_tampa=1 --camera=0,-52,-24,0,-90,0,330 --projection=o --imgsize=600,700 -o img/lado_esquerdo.png caixa.scad
+openscad -D 'vista="frente"' -D alfa_tampa=1 --camera=177,-52,-24,0,90,0,330 --projection=o --imgsize=600,700 -o img/lado_direito.png caixa.scad
 ```
 
 | De frente | Por trás, sem a tampa | Por trás, fechada |
@@ -46,16 +55,18 @@ openscad -D 'peca="tampa"' --camera=0,0,0,150,0,200,0 --autocenter --viewall --i
 | ![frente](img/frente.png) | ![trás, aberta](img/tras_aberta.png) | ![trás, fechada](img/tras_fechada.png) |
 | **Frente por dentro** | **Berço do pack** | **Tampa por dentro** |
 | ![frente por dentro](img/frente_dentro.png) | ![berço](img/berco.png) | ![tampa por dentro](img/tampa_dentro.png) |
+| **Face esquerda: tensão** | **Face direita: corrente** | |
+| ![face esquerda, com os bornes, as abas e as linguetas da tampa](img/lado_esquerdo.png) | ![face direita, com os M8](img/lado_direito.png) | |
 
 ## Medidas
 
 | Peça | Medidas | Como imprimir |
 |---|---|---|
-| **Frente**: janela do vidro, as 4 paredes, os furos dos bornes, do botão e do USB-C | 184 × 115,6 × 47,6 mm | frente na mesa, sem suporte |
+| **Frente**: janela do vidro, as 4 paredes, as abas dos bornes, os furos dos bornes, dos M8, do botão e do USB-C | 197 × 115,6 × 47,6 mm (184 sem as abas) | frente na mesa, sem suporte |
 | **Berço**: berço do pack, com 2 braços até as orelhas, entre as placas | 68,6 × 105,3 × 11,5 mm | piso na mesa, **com suporte só sob os braços das orelhas** (ficam 3,5 mm acima do piso, em balanço) |
-| **Tampa**: entra por dentro das paredes; nervura sobre o fosso da ilha e furos dos M8 | 178,4 × 110 × 12,3 mm (placa de 2,5 mm) | face de fora na mesa, sem suporte |
+| **Tampa**: entra por dentro das paredes; nervura sobre o fosso da ilha | 178,4 × 110 × 12,3 mm (placa de 2,5 mm) | face de fora na mesa, sem suporte |
 
-Na caixa fechada, o aparelho mede **184 × 115,6 × 47,6 mm**. As paredes têm 2,5 mm, e os cantos têm raio de 4 mm por fora.
+Na caixa fechada, o aparelho mede **184 × 115,6 × 47,6 mm**; com as abas dos bornes, 197 mm de largura. As paredes têm 2,5 mm, e os cantos têm raio de 4 mm por fora. Do lado direito, as roscas dos M8 saem 10 mm da parede, com as porcas.
 
 **Bordas da frente**, da beira da caixa até a borda do vidro (a janela é o vidro menos uma aba de 1,5 mm):
 
@@ -77,6 +88,7 @@ A CrowPanel é 6 mm mais larga que o vidro de cada lado, e ela fica dentro da ca
 | 8,8–10,5 | placa da CrowPanel (176,9 × 104 mm), apoiada em 4 ressaltos da frente, nos furos M3 dela |
 | 10,5–35,5 | vão de 25 mm |
 | 11,5–23 | berço: piso de 11,5 a 13, pack de 14 a 32,5, orelhas de 16,5 a 20,5 |
+| 16,5–32,5 | placa de sensores, de pé junto da parede direita; eixo dos M8 em z = 24,5 |
 | 23,2–35,5 | corpo dos bornes, sob a placa principal; eixo em z = 29,2 |
 | 35,5–37,1 | placa principal, com os componentes virados para trás |
 | 37,1–45,1 | componentes da placa principal (os mais altos são o J11 e o J14, XH de 90° com 6,2 mm) e espaçadores M-F M3 × 8 |
@@ -94,46 +106,55 @@ Medidas tiradas dos modelos 3D:
 **Por que o vão tem 25 mm.** Duas contas dão quase o mesmo número:
 
 - **Bornes:** o corpo tem 12,3 mm sob a placa. Na faixa dos bornes, a peça mais alta das costas da CrowPanel chega a 5,5 mm. Com 25 mm, sobram **7,2 mm de ar** entre as duas, acima dos 6,5 mm da isolação reforçada.
-- **Pack:** 1 mm de ar sobre as costas da CrowPanel, piso de 1,5 mm, trilhos de 1 mm, pack de 18,5 mm e 3 mm até a placa principal, por onde passam os pinos dos M8 cortados a 2 mm: 25 mm. Se o pack comprado for mais grosso, o vão vai para 27 mm (M-F 12 + 15 nos furos da direita).
+- **Pack:** 1 mm de ar sobre as costas da CrowPanel, piso de 1,5 mm, trilhos de 1 mm, pack de 18,5 mm e 3 mm até a placa principal: 25 mm. Se o pack comprado for mais grosso, o vão vai para 27 mm (M-F 12 + 15 nos furos da direita).
+- **Placa de sensores:** o flange sextavado dos M8 (16,2 mm nos cantos) fica entre as peças da borda direita da CrowPanel (até 5,2 mm, z 15,7) e os pinos dos conectores da borda direita da placa principal (z 33,6).
 
 ## Disposição (vista de frente)
 
 O aparelho fica **girado 180°** em relação à vista do KiCad:
 
-- a ilha da rede, que no KiCad fica embaixo à esquerda, vai para cima à esquerda, junto dos bornes;
+- a ilha da rede, que no KiCad fica embaixo à esquerda, vai para cima à esquerda, e os bornes saem pela face esquerda;
 - a USB-C vai para baixo;
 - **a imagem da tela gira por software:** 180° no LVGL, com o toque junto (opção `PRISMA HMI → Tela girada 180 graus` do [firmware da HMI](../../../firmware/hmi_esp32p4/README.md), ligada por padrão) [conferir na placa].
 
 ```text
-     L1   L2   L3   PE   N                  ║║║║║║║  ventilação (saída)
-  ┌───○────○────○────○────○─────────────────────────────┐
-  │ ┌──────────────────────────────────────────────────┐ │
-  │ │   atrás da tela, no vão entre as placas:          │ │
-  │ │   bornes soldados na placa   │ pack │             │ │
-  │ │   (ilha da rede)             │ 1S2P │             │ I/O  ← botão na face direita
-  │ │                              └──────┘             │ │
-  │ │            vidro 164,9 × 100                      │ │
-  │ └──────────────────────────────────────────────────┘ │
-  │                  PRISMA ANALYZER                     │
-  └──────────────────────────────◻───║║║║────║║║║────────┘
-                               USB-C  ventilação (entrada)
-                  (M8 IA IB IC IN saem pela tampa, em cima à direita)
+                                         ║║║║║║║  ventilação (saída)   I/O (botão, face de cima)
+ ═══╗┌──────────────────────────────────────────────────────┐
+  L1 ○ ┌──────────────────────────────────────────────────┐ │
+  L2 ○ │   atrás da tela, no vão entre as placas:          │ ◉ IA
+  L3 ○ │   bornes soldados       │ pack │  placa de        │ ◉ IB
+  N  ○ │   na placa (ilha)       │ 1S2P │  sensores ──────►│ ◉ IC
+ ═══╝│ │                         └──────┘                  │ ◉ IN
+ abas│ │            vidro 164,9 × 100                      │ │
+     │ └──────────────────────────────────────────────────┘ │
+     │                  PRISMA ANALYZER                     │
+     └──────────────────────────────◻───║║║║────║║║║────────┘
+                                  USB-C  ventilação (entrada)
 ```
 
-### Face de cima
+### Face esquerda
 
-- **5 bornes** Cliff FCR7370 (furo de 11,5 mm para a gola de Ø 11), na ordem L1, L2, L3, PE e N, em x = 8, 24, 40, 56 e 72 mm, com passo de 16 mm.
+- **4 bornes** Cliff FCR7370 (rasgo de 11,5 mm para a gola de Ø 11), de cima para baixo L1, L2, L3 e N, em y = 7, 23, 39 e 55 mm, com passo de 16 mm.
   - O borne é soldado na placa principal, que o segura: não há porca. O flange encosta na parede por dentro.
   - A gola sai ≈ 11,5 mm para fora (14 mm menos a parede de 2,5 mm).
   - O eixo fica a z = 29,2 mm, 6,3 mm abaixo da placa principal.
-  - Cores: L1, L2 e L3 pretos (FCR7370B), PE verde (G), N azul (L), com a gravação na caixa ([REV_G](../placa_principal/REV_G.md), [decidir]).
-- **Gravações:** L1…N na frente de cada borne e "CAT III 300 V" ao lado, todas legíveis de cima.
-- **Ventilação de saída** sobre o pack, só do lado da baixa tensão.
+  - **Rasgos e linguetas:** a gola tem 14 mm e a placa só anda ≈ 2 mm para o lado dentro da caixa, então não daria para enfiar as golas em furos redondos (a rev G tinha o mesmo defeito). Cada furo é um rasgo aberto para trás, do eixo até a borda da parede; a placa desce reta com as golas nos rasgos, e a tampa fecha cada rasgo com uma lingueta, com 0,2 mm de folga de cada lado e a ponta em arco sobre a gola.
+  - Cores: L1, L2 e L3 pretos (FCR7370B), N azul (L), com a gravação na caixa ([REV_G](../placa_principal/REV_G.md), [decidir]).
+- **Abas de proteção** nas duas pontas da fileira: paredes de 2,5 mm, de pé, da frente até a tampa, que saem 13 mm da face (1,4 mm além da ponta das golas), com os cantos de fora arredondados (raio de 3 mm). A de cima continua a face de cima; a de baixo fica em y 62,5–65, 2 mm abaixo da gola do N. Elas protegem os plugues de pancadas de lado e impedem o aparelho de apoiar nas golas.
+- **Gravações:** L1…N ao lado de cada borne, entre a gola e a frente, e "CAT III 300 V" embaixo das abas, legíveis olhando a face esquerda.
 
 ### Face direita
 
-- **Botão liga/desliga de 8 mm** (furo de 8,2 mm), ligado por 2 fios ao J13 (QON) [conferir o botão]. A frente tem "I/O" gravado na mesma altura.
-  - Fica no meio do vão entre as placas (z = 23 mm), entre as duas USB-C da CrowPanel (y = 46–58 mm).
+- **4 M8** das pinças (IA, IB, IC, IN de cima para baixo), em furos redondos de 12,4 mm, em y = 35, 51, 67 e 83 mm e z = 24,5 mm.
+  - Ficam na **placa de sensores** (64 × 16 mm), de pé no vão, 8 mm atrás da parede. O flange sextavado fica por dentro e a porca chata M12 × 1 por fora: as 4 porcas prendem a placa na parede.
+  - A placa de sensores liga no J6 da placa principal por um cabo plano de 16 vias e 1,27 mm (Samtec FFSD-08-D, ≈ 100 mm).
+- **Gravações:** IA…IN ao lado de cada M8, entre o furo e a frente.
+
+### Face de cima
+
+- **Botão liga/desliga de 8 mm** (furo de 8,2 mm) em x = 164 mm, z = 27,5 mm, ligado por 2 fios ao J13 (QON) [conferir o botão], com "I/O" gravado ao lado.
+  - Por dentro, fica fora do plugue do cabo dos sensores, acima do braço do berço (a porca começa em z 21) e a 0,3 mm do espaçador do furo de cima à direita.
+- **Ventilação de saída** sobre o pack, só do lado da baixa tensão.
 
 ### Berço do pack (entre as placas)
 
@@ -143,6 +164,7 @@ O aparelho fica **girado 180°** em relação à vista do KiCad:
 - Apoia em 3 trilhos de 1 mm, entre paredes de 10 mm, e é preso por duas abraçadeiras, que passam pelos vãos das paredes.
 - As pontas do piso e das paredes passam sobre duas peças da CrowPanel (x 141–149, até 5,5 mm). Essas peças viram rebaixos com 0,5 mm de folga, calculados a partir dos volumes da CrowPanel.
 - O berço é cortado pelo contorno de dentro da caixa, para as orelhas não entrarem nos cantos arredondados.
+- Rev H: o braço de baixo desce pela parede direita do berço e só vai até a orelha abaixo da placa de sensores (y ≥ 92,5).
 - Os fios do pack (J14) e do NTC (J15) dão a volta pela borda de baixo da placa principal (ver "Caminho dos fios").
 
 ### Parede de baixo
@@ -155,22 +177,18 @@ O aparelho fica **girado 180°** em relação à vista do KiCad:
 
 ### Tampa
 
-- **Os 4 M8 (J6–J9)** saem por furos redondos de 12,4 mm.
-  - O furo é redondo porque o conector já é soldado na placa, que o segura.
-  - A porca chata M12 × 1 fica por fora.
-  - A tampa tem 2,5 mm; o máximo do conector é 4,0 mm.
 - **3 parafusos M3 escareados**, nos furos da placa principal. No canto da ilha não há furo.
-- É uma placa lisa, com a nervura sobre o fosso da ilha.
+- É uma placa lisa, com a nervura sobre o fosso da ilha. Desde a rev H, sem furos dos M8.
 
 ### Folgas laterais
 
-- **Esquerda e em cima: 0,6 mm.** Os ressaltos dos furos M3 e o flange dos bornes encostam na parede.
-- **Direita: 1,5 mm.** A USB-C da CrowPanel passa 1 mm da borda da placa. Os conectores de 90° da borda direita da placa principal (J11, J13, J14, J15) abrem para dentro, e os plugues ficam sobre a placa.
+- **Esquerda e em cima: 0,6 mm.** Os ressaltos dos furos M3 e o flange dos bornes (na esquerda) encostam na parede.
+- **Direita: 1,5 mm.** A USB-C da CrowPanel passa 1 mm da borda da placa. Os conectores de 90° da borda direita da placa principal (J11, J13, J14, J15) abrem para dentro, e os plugues ficam sobre a placa. No vão, a placa de sensores fica junto dessa parede.
 - **Embaixo: 6 mm.** O plugue do J10 vai até 3 mm da borda e dá a volta até o J2 da CrowPanel [conferir a dobra dos fios]. Essa folga também é a passagem dos fios do pack, do botão e da tela.
 
 ## Fixação
 
-A placa principal da rev G tem **3 furos M3**: o do canto da ilha (em cima à esquerda, na vista de frente) saiu, porque o borne do L1 ocupa o canto. Ali, a placa principal fica presa pelos 5 bornes, que atravessam a parede de cima.
+A placa principal tem **3 furos M3** (desde a rev G): o do canto da ilha (em cima à esquerda, na vista de frente) saiu, porque o borne do L1 ocupa o canto. Ali, a placa principal fica presa pelos 4 bornes, que atravessam a parede esquerda.
 
 | Furos da direita (com orelha do berço) | Furo de baixo à esquerda | Canto da ilha |
 |---|---|---|
@@ -189,12 +207,13 @@ Detalhes da fixação:
 
 - **Ressaltos da frente.** Cada um tem um chato do lado do vidro, porque o furo fica a só 3 mm da borda do vidro. Por isso não há inserto ali: a rosca macho do espaçador (ou o parafuso, no canto da ilha) forma rosca no PLA.
 - **Parafuso do canto da ilha.** Fica a ≈ 10 mm do corpo do borne do L1, do lado da CrowPanel, sem tocar na ilha. Use náilon, para nenhum metal ficar perto da rede.
-- **Ordem de montagem.** CrowPanel na frente, com o parafuso do canto da ilha; espaçadores de 6 mm e de 25 mm; berço com o pack (orelhas nos furos da direita); espaçadores de 15 mm; placa principal, com os bornes entrando pelos furos da parede de cima; espaçadores de 8 mm; tampa.
-- **Porcas dos M8.** As 4 porcas também prendem a tampa.
+- **Ordem de montagem.** CrowPanel na frente, com o parafuso do canto da ilha; espaçadores de 6 mm e de 25 mm; berço com o pack (orelhas nos furos da direita); placa de sensores, com os M8 nos furos da parede direita e as porcas por fora, e o cabo ligado nela; espaçadores de 15 mm; placa principal, que desce reta com as golas dos bornes nos rasgos da parede esquerda, e o cabo ligado no J6 antes de ela descer; espaçadores de 8 mm; tampa, cujas linguetas fecham os rasgos por trás das golas.
+- **Porcas dos M8.** Prendem a placa de sensores na parede direita.
 
 **Lista de compra (além das placas, dos M8 e do pack):**
 
-- 5 bornes Cliff FCR7370: 3 FCR7370B (preto), 1 FCR7370G (verde) e 1 FCR7370L (azul);
+- 4 bornes Cliff FCR7370: 3 FCR7370B (preto) e 1 FCR7370L (azul);
+- 1 cabo plano de 16 vias e 1,27 mm com IDC nas duas pontas, pino a pino, ≈ 100 mm (Samtec FFSD-08-D) [conferir o comprimento na montagem];
 - 2 espaçadores M-F M3 × 6 de latão;
 - 2 espaçadores M-F M3 × 15 de latão;
 - 1 espaçador M-F M3 × 25 de latão;
@@ -209,16 +228,16 @@ Detalhes da fixação:
 
 **Acessórios de medição (vão com o aparelho):**
 
-- **5 cabos de tensão** (L1, L2, L3, N e PE), de 1,5 a 2 m, com o conjunto montado de categoria **CAT III 600 V ou mais** (o mínimo é CAT III 300 V, a categoria do aparelho):
+- **4 cabos de tensão** (L1, L2, L3 e N), de 1,5 a 2 m, com o conjunto montado de categoria **CAT III 600 V ou mais** (o mínimo é CAT III 300 V, a categoria do aparelho):
   - de um lado, plugue banana de 4 mm com proteção (luva retrátil ou fixa), para os bornes FCR7370;
   - do outro, garra jacaré isolada; para barramento, garra tipo "dolphin" (ou ponta de prova com a garra encaixável);
-  - cores como as dos bornes: 3 pretos (L1, L2, L3), 1 azul (N) e 1 verde ou verde-amarelo (PE), com anilhas L1/L2/L3 nos pretos. Kits prontos de 5 cabos para analisadores de energia servem;
+  - cores como as dos bornes: 3 pretos (L1, L2, L3) e 1 azul (N), com anilhas L1/L2/L3 nos pretos. Kits prontos de 4 ou 5 cabos para analisadores de energia servem (o cabo do PE sobra);
   - **a categoria exigida é a do conjunto montado** (cabo com a garra ou a ponta, do jeito que vai ser usado), declarada pelo fabricante para essa combinação (IEC 61010-031). Não se deduz das peças: a menor categoria entre elas é só um teto, e a montagem pode limitar mais (uma ponta, por exemplo, pode ser CAT III só com a capa). Prefira kits vendidos como conjunto, com a categoria marcada [conferir a marcação de cada peça e a do conjunto];
 - **4 pinças de corrente** com conector M8 e memória DS28E07 (IA, IB, IC e IN): ver o [RFQ das pinças OEM](../sensores/RFQ_clamp_OEM.md).
 
 ## Separação da rede (CAT III 300 V)
 
-Para isolação reforçada valem **6,5 mm no ar** (o valor mais conservador das fontes, ver o [LEIAME da placa](../placa_principal/LEIAME.md)). Na rev G, a rede fica toda na placa principal:
+Para isolação reforçada valem **6,5 mm no ar** (o valor mais conservador das fontes, ver o [LEIAME da placa](../placa_principal/LEIAME.md)). Desde a rev G, a rede fica toda na placa principal:
 
 1. **Na frente da placa (lado da CrowPanel).** Só ficam ali os corpos isolantes dos bornes, sem metal exposto: os pinos são soldados na face dos componentes.
    - Do corpo dos bornes até a peça mais alta das costas da CrowPanel na faixa deles: **7,2 mm de ar**.
@@ -229,7 +248,7 @@ Para isolação reforçada valem **6,5 mm no ar** (o valor mais conservador das 
 3. **Chapa V-0 sobre a ilha** (só no protótipo em PLA). É uma chapa de 1,5 mm, de PC V-0 ou FR4 sem cobre, com cerca de 81 × 64 mm.
    - Fica colada na tampa, entre a nervura e as paredes.
    - A `peca="conferencia_v0"` confirma que ela não encosta em nenhuma peça da placa.
-4. **Furos dos bornes.** A gola isolante passa pela parede; o contato fica no fundo dela, como em qualquer borne de segurança de 4 mm.
+4. **Furos dos bornes.** A gola isolante passa pela parede esquerda; o contato fica no fundo dela, como em qualquer borne de segurança de 4 mm. A rede e as entradas de corrente ficam em faces opostas da caixa.
 
 A ventilação fica só do lado da baixa tensão. Nenhum metal acessível por fora fica ligado à rede: os parafusos de aço vão em espaçadores do lado do sistema, e o do canto da ilha é de náilon.
 
@@ -238,7 +257,7 @@ A ventilação fica só do lado da baixa tensão. Nenhum metal acessível por fo
 O [volumes.py](volumes.py) gera o [volumes.scad](volumes.scad), com as caixas envolventes das peças das duas placas:
 
 - **CrowPanel:** 55 volumes, tirados do STEP da Elecrow;
-- **placa principal:** 287 volumes, exportados do KiCad (rev G). Os bornes não têm modelo 3D na placa; o `caixa.scad` os desenha pelo datasheet.
+- **placa principal:** 280 volumes, exportados do KiCad (rev H). Os bornes não têm modelo 3D na placa; o `caixa.scad` os desenha pelo datasheet, como a placa de sensores, os M8 e o plugue do cabo.
 
 O STEP da Elecrow não vai para o repositório; o `volumes.py` diz onde baixá-lo. Ele precisa do `cadquery-ocp`, só para ler os STEP. Rode-o de novo sempre que a placa mudar. Quando só a placa principal mudou, `--so-placa` mantém os volumes da CrowPanel que já estão no `volumes.scad`:
 
@@ -250,15 +269,17 @@ O `peca="conferencia"` cruza a frente, o berço e a tampa com esses volumes. Tam
 
 - os plugues dos conectores;
 - o pack;
-- os M8;
+- a placa de sensores, com os M8 e o plugue do cabo;
 - os bornes, com a gola e o corpo;
-- o botão, na face direita;
+- o botão, na face de cima;
 - os espaçadores e o parafuso do canto da ilha;
 - a própria placa.
 
-O `peca="conferencia_pecas"` cruza o berço com a frente e com a tampa.
+O `peca="conferencia_pecas"` cruza o berço com a frente e com a tampa, e a tampa (com as linguetas dos bornes) com a frente.
 
-**Resultado (2026-12-15, rev G): vazio, sem interferência**; a `conferencia_pecas` e a `conferencia_v0` também. Na primeira rodada:
+**Resultado (2026-12-16, rev H): vazio, sem interferência**, na primeira rodada; a `conferencia_pecas` e a `conferencia_v0` também, com os 280 volumes da placa da rev H.
+
+Na rev G (2026-12-15), a primeira rodada achou:
 
 - a `conferencia` achou as pontas do berço sobre duas peças das costas da CrowPanel (x 141–149, 5,0 e 5,5 mm), fora da faixa lisa; elas viraram rebaixos no berço;
 - a `conferencia_pecas` achou a orelha de cima no canto arredondado da caixa; o berço voltou a ser cortado pelo contorno de dentro dela, como na rev F.
@@ -266,7 +287,7 @@ O `peca="conferencia_pecas"` cruza o berço com a frente e com a tampa.
 Os contatos de projeto ficam fora da conta, porque os volumes são encolhidos 0,05 mm:
 
 - a placa da CrowPanel nos ressaltos;
-- as flanges dos M8 e os espaçadores na tampa e nas orelhas;
+- as flanges dos M8 na parede direita e os espaçadores na tampa e nas orelhas;
 - o flange dos bornes na parede de dentro.
 
 ## O que a caixa pede da montagem e da placa
@@ -274,11 +295,11 @@ Os contatos de projeto ficam fora da conta, porque os volumes são encolhidos 0,
 - **Caminho dos fios.** Os plugues do J11, J13, J14 e J15 entram pela esquerda (vista de frente), sobre a placa principal, e os fios dobram para cima, sobre as peças baixas. Na placa há uma faixa de 10 mm sem peças na frente de cada conector.
   - A passagem entre as costas da placa principal e o vão é a **folga de baixo** (6 mm). Em cima e à direita a folga é de 0,6 e 1,5 mm e não passa fio.
   - J11 → J10 da CrowPanel: pelas costas da placa até a borda de baixo, volta pelo vão, à direita do berço do pack, e sobe até o J10 (y ≈ 14–26 mm) [conferir o comprimento].
-  - J13 → botão: o mesmo caminho até a face direita.
+  - J13 → botão: o mesmo caminho e, pelo vão, até o canto de cima à direita [conferir o comprimento].
   - J14 e J15 → pack: pela borda de baixo e pelo vão até a ponta de baixo do pack.
 - **J14 (pack) XH de 90° com 4 vias**, 2 contatos por polo. O VH de 90° tem 8,7 mm de altura e não cabe sob a tampa, que fica a 8 mm da placa.
-- **Pinos dos M8.** O corpo fica 3,5 mm acima da placa, então os pinos passam ≈ 7 mm por baixo dela. **Corte-os a 2 mm depois de soldar:** embaixo de três deles fica o pack, a 3 mm da placa (1 mm de ar depois do corte).
-- **Bornes.** Solde os bornes antes de montar, com a placa num gabarito que alinhe as golas (passo de 16 mm, flange rente à borda). Na montagem, as golas entram nos furos da parede de cima e a placa desce até os espaçadores.
+- **Pinos dos M8.** Na placa de sensores, corte-os rente à face B depois de soldar, longe do plugue do cabo.
+- **Bornes.** Solde os bornes antes de montar, com a placa num gabarito que alinhe as golas (passo de 16 mm, flange rente à borda). Na montagem, a placa desce reta até os espaçadores, com as golas nos rasgos da parede esquerda; a tampa fecha os rasgos.
 - **microSD da CrowPanel.** Coloque o cartão antes de montar: com a caixa montada, ele fica sem acesso.
 - **USB-C da CrowPanel (gravação do P4).** Fica 0,5 mm da parede direita: só se alcança desmontando a pilha. Grave o P4 antes de montar; em uso, ele se atualiza pelo C6.
 - **Conectores de alto-falante da CrowPanel.** Ficam sob o berço ou ao lado dele, sem lugar para alto-falante. A voz pede outro estudo.
@@ -307,7 +328,7 @@ O PLA comum é HB (UL 94) e amolece por volta de 55–60 °C. A CrowPanel dissip
 
 1. Use a caixa em PLA **só na bancada, sob supervisão**, e nunca ao sol nem dentro de painel fechado.
 2. Para uso em campo, imprima as mesmas peças em material V-0 (ASA ou PC-ABS V-0, PETG FR) e confira se a P2S imprime o material escolhido.
-3. Marque "CAT III 300 V" junto dos bornes. A face de cima já vem gravada com isso.
+3. Marque "CAT III 300 V" junto dos bornes. A face esquerda já vem gravada com isso.
 
 ## Pendências [conferir]
 
@@ -316,8 +337,10 @@ O PLA comum é HB (UL 94) e amolece por volta de 55–60 °C. A CrowPanel dissip
 - **Janela e borda do vidro.** A janela mostra o vidro inteiro; conferir na CrowPanel comprada se a borda preta do vidro é uniforme em volta da área ativa, e a espessura real da pilha vidro + LCD (6,0 mm no STEP).
 - **Pack.** Medidas do pack com o BMS e a saída dos fios. Com mais de 18,5 mm de espessura, o vão passa a 27 mm.
 - **Porcas dos M8.** Medida da porca M12 × 1: com passo de 16 mm, porcas de mais de 16 mm entre faces se tocam. Se for o caso, gire as porcas para que fiquem de face uma para a outra.
+- **Placa de sensores.** Corpo do M8 entre a placa e a parede (8 mm, o mesmo da tampa na rev G), aperto da porca na parede de 2,5 mm e o raio de dobra do cabo plano até o J6.
+- **Linguetas da tampa.** Folga de 0,2 mm de cada lado no rasgo: conferir na impressão se a tampa entra sem forçar e se a lingueta encosta na gola sem empurrar o borne.
 - **Plugues de 90°.** O comprimento real dos plugues do J11, J13, J14, J15 e J10 e a dobra dos fios sob a tampa (8 mm). A folga de baixo (6 mm) depende do J10 e dos fios que passam por ela.
 - **Botão de 8 mm.** Medida da porca e comprimento do corpo (o modelo usa Ø 13 mm de envelope e 20 mm).
 - **Suporte do berço.** Imprimir e ver se os braços das orelhas saem limpos com o suporte; se não, imprimir o berço de cabeça para baixo, com as paredes na mesa e suporte sob o piso.
-- **Pé e apoio.** Os M8 saem por trás, então o aparelho não deita de costas com os cabos ligados. Falta um pé de apoio dobrável ou uma alça.
+- **Pé e apoio.** Desde a rev H a tampa é lisa e o aparelho deita de costas com os cabos ligados; para ficar de pé, falta um pé de apoio dobrável ou uma alça.
 - **Imagem girada.** Conferir na CrowPanel a imagem e o toque girados em 180° pelo firmware da HMI.

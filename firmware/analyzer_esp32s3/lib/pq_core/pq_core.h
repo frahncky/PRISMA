@@ -35,6 +35,8 @@
 namespace pq {
 
 constexpr unsigned kCh = 8;           // V1 V2 V3 VPE (rel. a N) e I1 I2 I3 IN
+                                      // VPE: desde a rev H da placa não há borne do PE e o canal fica em
+                                      // curto (lê só o offset); o nome fica pelo protocolo com a HMI e o app.
 constexpr unsigned kPhases = 3;
 constexpr unsigned kMaxH = 50;        // harmônica máxima
 constexpr unsigned kMaxWindow = 4800; // 12 ciclos a 40 Hz com 16 kSPS

@@ -1,4 +1,4 @@
-"""Placa principal, rev G: monta a PCB (4 camadas) a partir da netlist de esquema_principal.py.
+"""Placa principal, rev H: monta a PCB (4 camadas) a partir da netlist de esquema_principal.py.
 
 Rodar com o Python do KiCad (gerar_pcb.py faz isso):
     python.exe placa_principal.py <netlist> <pcb> [<dsn>]
@@ -23,16 +23,15 @@ Isolação: ilha da rede no canto de baixo à esquerda (decisão de 2026-12-12)
 
 Disposição:
   * ilha (x < 78,4, y > 42): ADC de tensão (U1) e isoladores com o arranjo da rev B (rede à
-    esquerda, sem giro), 23 mm mais abaixo. Rev G (REV_G.md): os 5 bornes Cliff FCR7370 ficam
-    soldados na borda de baixo da ilha, na face de baixo (a da CrowPanel), em x 8, 24, 40, 56 e 72,
-    na ordem L1, L2, L3, PE, N; a ilha cresceu 10 mm para cima, os divisores subiram para as colunas
-    sobre os bornes (o do PE fica à esquerda do borne dele, por causa dos filtros do U1) e a
-    referência (ADR4525, LT5400) foi para o alto da ilha;
+    esquerda, sem giro), 23 mm mais abaixo. Rev H (REV_H.md): 4 bornes Cliff FCR7370 (L1, L2, L3, N;
+    sem o PE) soldados na borda ESQUERDA da ilha, na face de baixo (a da CrowPanel), em y 97, 81, 65 e
+    49: a gola sai pela face esquerda da caixa. Cada divisor é uma fileira à direita do borne da fase;
+    a referência (ADR4525, LT5400) fica no alto da ilha, à direita do borne do N;
   * ESP32-S3-WROOM-1 com a antena na borda de cima (rádio desligado no produto; a área sem
     cobre fica para o desenvolvimento);
-  * medição de corrente no canto de baixo à direita: o bloco da rev C girado 180°, com os M8
-    numa fila perto da borda de baixo (IA, IB, IC, IN da esquerda para a direita, vistos pela
-    tampa traseira) e o ADC de corrente (U5) acima deles;
+  * medição de corrente no canto de baixo à direita: o bloco da rev C girado 180°, com o ADC de
+    corrente (U5) acima das proteções. Rev H: os M8 saíram para a placa de sensores (face direita da
+    caixa); o J6 (IDC 2 × 8, face de baixo, perto da borda direita) recebe o cabo plano dela;
   * alimentação no canto de cima à direita: USB-C na borda de cima, BQ25895, boost da tela,
     buck-boost de 3,3 V, conectores da bateria, do NTC e do botão na borda direita;
   * relógio (DS3231 e pilha) à esquerda do ESP;
@@ -44,7 +43,7 @@ Alta tensão (revisão de 2026-12-09, REVISAO_PCB.md): nenhum plano ou área de 
 HV_FOLGA dos pads de fase e dos nós H1–H3 dos divisores, em camada nenhuma (surto de 4 kV da
 CAT III 300 V: 3,0 mm no ar pela IEC 60664-1, Tabela F.2). O vão dentro de cada MELF (2,8 mm,
 ≈ ¼ do surto) fica como está; a classe HV de gerar_pcb.py afasta as trilhas das outras redes.
-Na rev G a placa não tem o furo da ilha (H3): o borne do L1 ocupa o canto.
+Desde a rev G a placa não tem o furo da ilha (H3): o borne do L1 ocupa o canto.
 """
 import math, re, sys
 import pcbnew
@@ -140,7 +139,7 @@ B["U1"] = (66, 50, 0)
 filtro_h("R6", "R7", "C1", 59, 38, B)              # V0 (pinos 29–30)
 filtro_h("R13", "R14", "C2", 65, 38, B)            # V1 (31–32)
 filtro_h("R20", "R21", "C3", 56, 43, B)            # V2 (1–2)
-filtro_h("R27", "R28", "C4", 56, 46.8, B)          # V3
+# V3 (PE–N até a rev G): sem filtro, as entradas vão ao GND_ISO.
 filtro_h("R32", "R33", "C12", 56, 50.6, B)         # V4 = referência
 filtro_h("R35", "R36", "C13", 56, 54.4, B)         # V5 = NTC
 B["C6"] = (68, 55.6, 0)                            # AVDD 100 nF
@@ -177,29 +176,32 @@ assert P["U3"][0] == XB and P["U4"][0] == XB
 # Pinos 11 (GND2) e 12 (VISOOUT) do U3: em cima, do lado da ilha.
 ISOW_ZONA = (XI - 9.5, P["U3"][1] - 9.0, XI, P["U3"][1] - 1.7)
 
-# --- bornes (rev G): Cliff FCR7370 na face de baixo, com o flange 0,6 mm além da borda (encosta na
-# parede de dentro da caixa); passo de 16 mm: 3,8 mm entre pads de fases vizinhas ---
-BORNE_Y = H + 0.6                                  # nível X do datasheet (face da frente do flange)
-BORNES = {"J2": 8, "J3": 24, "J4": 40, "J5": 56, "J1": 72}   # L1, L2, L3, PE, N
-for ref, xb in BORNES.items():
-    P[ref] = (xb, BORNE_Y, 0)
+# --- bornes (rev H): Cliff FCR7370 na face de baixo, na borda esquerda da ilha, com o flange 0,6 mm além
+# da borda (encosta na parede de dentro da caixa); passo de 16 mm: 3,8 mm entre pads de bornes vizinhos.
+# De cima para baixo na vista de frente (y do KiCad decrescente): L1, L2, L3, N. O N fica junto do fosso:
+# os pads dele (GND_ISO) começam em y 42,9, dentro da ilha. Os pads do L1 vão até y 103,1 (borda: 104).
+BORNE_X = -0.6                                     # nível X do datasheet (face da frente do flange)
+BORNES = {"J2": 97, "J3": 81, "J4": 65, "J1": 49}  # L1, L2, L3, N
+for ref, yb in BORNES.items():
+    P[ref] = (BORNE_X, yb, 90)                     # 90° e o espelho da face de baixo: a gola aponta para −x
+FACE_B = set(BORNES) | {"J6"}                      # peças na face de baixo, viradas para a CrowPanel
 
-# --- divisores: uma coluna por fase sobre o borne; o MELF 1 (fase) embaixo, junto do borne ---
-# Na coluna, de baixo para cima: MELF 1 (IN–H1), 2, 3, 4 (H3–DIV); a perna baixa (2,10 kΩ) fica ao
-# lado do MELF 4. MELF a 7,6 mm (os pads vizinhos são da mesma rede). A coluna do PE fica em x 49,
-# entre a do L3 e os filtros do U1 (a 2,9 mm do borne do L3 e a 5,3 mm dos filtros).
-for k, xc in enumerate((8, 24, 40, 49)):           # L1, L2, L3, PE
-    b = 1 + 7 * k                                  # R1–R7 (L1), R8–R14 (L2), R15–R21 (L3), R22–R28 (PE)
+# --- divisores: uma fileira por fase, à direita do borne; o MELF 1 (fase) junto do borne ---
+# Na fileira, da esquerda para a direita: MELF 1 (IN–H1), 2, 3, 4 (H3–DIV) a 7,6 mm (os pads vizinhos são
+# da mesma rede) e, em linha, a perna baixa (2,10 kΩ). As fileiras ficam a 16 mm: entre elas cabem as
+# áreas sem plano de 3 mm de cada lado.
+for k, yr in enumerate((97, 81, 65)):              # L1, L2, L3
+    b = 1 + 7 * k                                  # R1–R7 (L1), R8–R14 (L2), R15–R21 (L3)
     for i in range(4):
-        P[f"R{b + i}"] = (xc, 80.5 - 7.6 * i, 90)  # 499 kΩ MELF: pino 1 (lado da fase) embaixo
-    P[f"R{b + 4}"] = (xc + 3.6, 55.0, 0)           # 2,10 kΩ: pino 1 (DIV) junto do MELF 4
-# Referência (ADR4525 e LT5400) e NTC no alto da ilha, acima das colunas.
+        P[f"R{b + i}"] = (23.5 + 7.6 * i, yr, 0)   # 499 kΩ MELF: pino 1 (lado da fase) à esquerda
+    P[f"R{b + 4}"] = (52.5, yr, 0)                 # 2,10 kΩ: pino 1 (DIV) junto do MELF 4
+# Referência (ADR4525 e LT5400) e NTC no alto da ilha, à direita do borne do N e abaixo da fileira do L3.
 P["U2"] = (30, 47, 0)
 P["C10"] = (24.5, 48, 90)
 P["C11"] = (36, 47, 90)
 P["RN1"] = (33.4, 52.4, 0)
 P["R34"] = (35, 55.6, 0)                           # 47 kΩ do NTC
-P["TH1"] = (32, 62, 0)                             # NTC da tensão, entre as colunas do L2 e do L3
+P["TH1"] = (41, 55.6, 0)                           # NTC da tensão, junto da referência
 
 # --- oscilador: embaixo do ISO7762, junto do pino 2 (CLK) dele ---
 P["X1"] = (92, 92.5, 0)
@@ -207,10 +209,9 @@ P["C35"] = (92, 96.4, 0)
 P["R62"] = (88.5, 91, 90)
 
 # --- medição de corrente: o bloco da rev C, girado 180° para o canto de baixo à direita ---
-# Na rev C os M8 ficavam na borda de cima (J6 à direita); girado, J6 (IA) fica à esquerda.
+# Rev H: os M8 (J6–J9 até a rev G) foram para a placa de sensores; as proteções ficam onde estavam.
 CI = {}
-for k, xp in enumerate((54, 42, 30, 18)):          # J6 = IA (AIN0), J7 = IB, J8 = IC, J9 = IN (AIN3)
-    CI[f"J{6 + k}"] = (56 - 16 * k, 10, 0)         # M8 direto: passo 16 mm
+for k, xp in enumerate((54, 42, 30, 18)):          # IA (AIN0), IB, IC, IN (AIN3)
     for i in range(3):                             # ESD dos pinos 1 (+), 2 (−) e 3 (ID)
         CI[f"D{1 + 3 * k + i}"] = (xp - 2 * i, 24.5, 90)
     CI[f"R{38 + 4 * k}"] = (xp, 27.6, 90)          # 100 kΩ das duas pernas
@@ -243,7 +244,10 @@ CI["U7"] = (72, 24, 0)                             # DS2484
 CI["C36"] = (72, 20.6, 0)
 CI["U8"] = (72, 33, 0)                             # PCA9536
 CI["C37"] = (72, 37.6, 0)
-girar(CI, 84.0, 52.5)                              # M8 em x 112–160, y 95; U5 em (132, 63)
+girar(CI, 84.0, 52.5)                              # proteções em y 80,5 (x 114–154); U5 em (132, 63)
+# Cabo da placa de sensores: IDC 2 × 8 de pé na face de baixo, fora do pack (x 112–149 na caixa) e do berço.
+# Na caixa, o plugue desce até z ≈ 22, acima do braço do berço (z 16,5–20,5).
+P["J6"] = (154, 88, 0)                             # comprido em y; o plugue fica sobre a parede do berço
 
 # --- ESP32-S3: antena na borda de cima; SPI pela esquerda, UART e I2C pela direita ---
 P["U10"] = (ESP[0], ESP[1], 0)
@@ -368,8 +372,28 @@ for ref, c in sorted(comps.items()):
             pad.SetNet(nets[n])
     fp.Value().SetVisible(False)
     board.Add(fp)
-    if ref in BORNES:                              # bornes na face de baixo, virados para a CrowPanel
+    if ref in FACE_B:                              # bornes e cabo na face de baixo, virados para a CrowPanel
         fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+
+# Rev H: os 6 pads de cada borne (todos na mesma rede) ligados entre si já aqui, por trilhas na face de
+# baixo (árvore geradora mínima entre os centros). Na borda esquerda, o Freerouting deixava sem ligar os
+# pads do canto do L1, junto da borda.
+for fp in board.GetFootprints():
+    if fp.GetReference() not in BORNES:
+        continue
+    pts = [p.GetPosition() for p in fp.Pads()]
+    dentro, fora = [pts[0]], pts[1:]
+    while fora:
+        a, b = min(((a, b) for a in dentro for b in fora), key=lambda ab: (ab[0] - ab[1]).EuclideanNorm())
+        tr = pcbnew.PCB_TRACK(board)
+        tr.SetStart(a)
+        tr.SetEnd(b)
+        tr.SetWidth(pcbnew.FromMM(0.5))
+        tr.SetLayer(pcbnew.B_Cu)
+        tr.SetNet(fp.Pads()[0].GetNet())
+        board.Add(tr)
+        dentro.append(b)
+        fora.remove(b)
 
 
 def furo(ref, nome, x, y):
@@ -491,6 +515,9 @@ regra("ISOW7741 sem trilha interna", ISOW_ZONA, layers=COBRE[1:])
 regra("antena do ESP32-S3", (ESP[0] - 24, 0, ESP[0] + 24, ESP[1] - 6.75))
 # Antena do ESP32-C6 da CrowPanel, 10–12 mm abaixo desta placa: nada de cobre por cima dela.
 regra("antena do C6 da CrowPanel", ANTENA_C6)
+# Rev H: faixa de 0,7 mm junto da borda sem trilha nas faces (o Freerouting não conhece a folga até a borda).
+for faixa in ((0, 0, W, 0.7), (0, H - 0.7, W, H), (0, 0, 0.7, H), (W - 0.7, 0, W, H)):
+    regra("borda", faixa, layers=(pcbnew.F_Cu, pcbnew.B_Cu))
 
 
 def pads_hv(fileira, prefixo):
@@ -512,16 +539,16 @@ def pads_hv(fileira, prefixo):
 
 # Divisores: sem plano nem área de cobre a menos de HV_FOLGA dos pads de alta tensão, em
 # todas as camadas. As trilhas da fase passam (trilhas=False); as vias não. Um retângulo
-# para o borne e outro para o divisor: um só, no PE, cobriria os filtros do U1.
-for fase in ("L1", "L2", "L3", "PE"):
+# para o borne e outro para o divisor.
+for fase in ("L1", "L2", "L3"):
     for parte, prefixo in (("borne", "J"), ("divisor", "R")):
         x1, y1, x2, y2 = pads_hv(fase, prefixo)
         regra(f"alta tensão {fase} {parte}",
-              (x1 - HV_FOLGA, y1 - HV_FOLGA, x2 + HV_FOLGA, min(H, y2 + HV_FOLGA)), trilhas=False)
+              (max(0, x1 - HV_FOLGA), y1 - HV_FOLGA, x2 + HV_FOLGA, min(H, y2 + HV_FOLGA)), trilhas=False)
 
 txt = pcbnew.PCB_TEXT(board)
 txt.SetText("PERIGO: LADO DA REDE — não tocar com a placa energizada")
-txt.SetPosition(mm(38, 43.2))                      # na ilha, entre o fosso e a referência (U2)
+txt.SetPosition(mm(42, 43.2))                      # na ilha, entre o fosso e a referência (U2), à direita do borne do N
 txt.SetLayer(pcbnew.F_SilkS)
 txt.SetTextSize(pcbnew.VECTOR2I_MM(1.0, 1.0))
 board.Add(txt)

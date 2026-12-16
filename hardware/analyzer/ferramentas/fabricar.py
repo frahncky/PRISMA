@@ -1,11 +1,11 @@
-"""Arquivos de fabricação da placa principal, já gerada por gerar_pcb.py.
+"""Arquivos de fabricação de uma placa, já gerada por gerar_pcb.py.
 
-    python fabricar.py [principal]
+    python fabricar.py [principal|sensores]
 
 Lê o esquema e a PCB da pasta da placa (instalados por gerar_pcb.py --instalar) e grava em
 ferramentas/saida/<nome>/fabricacao/:
   - <nome>_gerber.zip: Gerber (cobre, máscara, pasta, serigrafia, contorno) e furação Excellon
-    em mm, PTH e NPTH separados, 4 camadas de cobre;
+    em mm, PTH e NPTH separados (4 camadas de cobre na principal, 2 na de sensores);
   - bom.csv: lista de material agrupada por valor e footprint (do esquema);
   - posicao.csv: posição e rotação de cada peça, em mm (montagem automática);
   - montagem.pdf: contorno, F.Fab e serigrafia, com todas as referências
@@ -26,12 +26,15 @@ sys.path.insert(0, HERE)
 from gerar_pcb import PROJETOS, fontes_mudadas, run  # noqa: E402
 from kicad_env import CLI  # noqa: E402
 
-CAMADAS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts")
+CAMADAS = {"principal": "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts",
+           "sensores": "F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"}
 PEDIDO = {
     "principal": "4 camadas, FR4 1,6 mm, CTI >= 600 se disponivel.\n"
                  "Cobre: 1 oz nas faces, 0,5 ou 1 oz nas internas.\n"
                  "Ordem: F.Cu, In1.Cu, In2.Cu, B.Cu. Mascara nas duas faces; vias tampadas (tented).\n"
                  "Contorno so pelo Edge.Cuts (sem ranhuras internas).\n",
+    "sensores": "2 camadas, FR4 1,6 mm, cobre de 1 oz. Mascara nas duas faces.\n"
+                "Contorno so pelo Edge.Cuts.\n",
 }
 
 
@@ -71,7 +74,7 @@ def main():
             os.remove(os.path.join(gerb, f))
     os.makedirs(gerb, exist_ok=True)
 
-    run([CLI, "pcb", "export", "gerbers", "-o", gerb, "-l", CAMADAS, "--subtract-soldermask", pcb])
+    run([CLI, "pcb", "export", "gerbers", "-o", gerb, "-l", CAMADAS[placa], "--subtract-soldermask", pcb])
     run([CLI, "pcb", "export", "drill", "-o", gerb, "--format", "excellon", "-u", "mm",
          "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2", pcb])
     if placa in PEDIDO:
@@ -91,7 +94,7 @@ def main():
     run([CLI, "pcb", "export", "pos", "-o", os.path.join(out, "posicao.csv"), "--format", "csv",
          "--units", "mm", "--side", "both", pcb])
     run([CLI, "pcb", "export", "pdf", "-o", os.path.join(out, "montagem.pdf"), "--mode-single",
-         "-l", "Edge.Cuts,F.Fab,F.SilkS", "--black-and-white", "--drill-shape-opt", "0", pcb])
+         "-l", "Edge.Cuts,F.Fab,F.SilkS,B.Fab,B.SilkS", "--black-and-white", "--drill-shape-opt", "0", pcb])
 
     with open(os.path.join(out, "bom.csv"), encoding="utf-8") as f:
         linhas = sum(1 for _ in f) - 1

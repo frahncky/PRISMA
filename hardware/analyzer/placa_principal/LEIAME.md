@@ -1,4 +1,4 @@
-# PRISMA ANALYZER · Placa principal (rev F)
+# PRISMA ANALYZER · Placa principal (rev H)
 
 **Revisão F (2026-12-12):** a placa fica atrás da HMI Elecrow CrowPanel Advance
 7" P4, com o contorno e os furos dela (176,9 × 104 mm), e reúne medição,
@@ -8,14 +8,22 @@ isolada** cercada por um fosso de 7,2 mm sem cobre, sem ranhura. Veja o
 pasta são os da rev F, gerados por `ferramentas/gerar_pcb.py --instalar`.
 O DRC final está sem erros, sem itens desconectados e com o esquema em paridade.
 
-**Rev G (2026-12-13):** bornes de tensão Cliff FCR7370 soldados na face de baixo, na borda da ilha, no lugar dos fios dos bornes de painel (SEB 2610). **O esquema, o PDF e a PCB desta pasta já são os da rev G** (DRC sem erros, sem itens desconectados e com paridade). Mudou em relação à rev F:
+**Rev G (2026-12-13):** bornes de tensão Cliff FCR7370 soldados na face de baixo, na borda da ilha, no lugar dos fios dos bornes de painel (SEB 2610). Mudou em relação à rev F:
 
 - J1–J5 são os bornes FCR7370, em x 8, 24, 40, 56 e 72 mm, na ordem L1, L2, L3, PE e N; os 6 pads de cada um estão na rede da fase e contam como alta tensão;
 - a ilha cresceu 10 mm (fica em y > 42 no KiCad), e as colunas dos divisores subiram para y 57,7–80,5, em cima de cada borne;
 - a referência (U2, RN1, R34, C10, C11) foi para a faixa nova da ilha; U4, C20 e C21 subiram 6 mm;
 - saiu o furo da ilha (H3): a placa fica em 3 espaçadores e nos 5 bornes.
 
-O plano, o que mudou na execução e os itens [conferir] do borne estão em [REV_G.md](REV_G.md). O texto abaixo ainda descreve a rev F onde a rev G não muda nada (medição, barreira, ESP, bateria, firmware).
+O plano, o que mudou na execução e os itens [conferir] do borne estão em [REV_G.md](REV_G.md).
+
+**Rev H (2026-12-16):** bornes na lateral esquerda da caixa e M8 na direita. **O esquema, o PDF e a PCB desta pasta são os da rev H** (DRC sem erros, sem itens desconectados e com paridade). Mudou em relação à rev G:
+
+- 4 bornes (J2 L1, J3 L2, J4 L3, J1 N) na **borda esquerda** da ilha, em y 97, 81, 65 e 49 mm; **saiu o PE** (J5 e o divisor e o filtro dele, R22–R28 e C4), e o canal 3 do ADC de tensão fica em curto;
+- os divisores viraram **fileiras** à direita de cada borne (MELF em x 23,5–46,3 e a perna baixa em x 52,5);
+- os M8 (J6–J9) saíram para a [placa de sensores](../placa_sensores/), na face direita da caixa; no lugar deles, o **J6** (2 × 8, 1,27 mm, face de baixo) recebe o cabo plano dela.
+
+Detalhes em [REV_H.md](REV_H.md). O texto abaixo ainda descreve a rev F onde as revs G e H não mudam nada (medição, barreira, ESP, bateria, firmware).
 
 Arquivos: [placa_principal.kicad_sch](placa_principal.kicad_sch), [placa_principal.pdf](placa_principal.pdf), [placa_principal.kicad_pcb](placa_principal.kicad_pcb) e a [vista 3D](3d.png). Não edite no KiCad: o esquema sai de [ferramentas/esquema_principal.py](../ferramentas/esquema_principal.py) e a placa de [ferramentas/placa_principal.py](../ferramentas/placa_principal.py), e os dois são gerados e instalados aqui por:
 
@@ -37,7 +45,7 @@ As decisões de sensor estão em [Decisões do usuário](#decisões-do-usuário)
 
 | Canal | U1 — tensão (isolado, GND_ISO) | U_I — corrente (sistema, GND) |
 |---|---|---|
-| 0–3 | L1–N, L2–N, L3–N, PE–N | IA, IB, IC, IN |
+| 0–3 | L1–N, L2–N, L3–N; o 3 (PE–N até a rev G) em curto desde a rev H | IA, IB, IC, IN |
 | 4 | REF_V: ADR4525 ÷ 3 = 0,833 V | REF_I: ADR4525 ÷ 3 = 0,833 V |
 | 5 | NTC junto ao divisor HV | NTC junto às entradas de corrente |
 | 6, 7 | entradas em curto no AGND | entradas em curto no GND |
@@ -86,7 +94,7 @@ Por que não há carga nem jumper na placa:
 - **Configuração.** O modo de cada canal é escolhido pelo sensor. Não sobra jumper para esquecer.
 
 Cada canal tem:
-- **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. Peça escolhida (2026-12-06): Phoenix SACC-DSI-M8FS-4CON-L-180 (1694376), fêmea, código A, IP67, 30 V / 4 A, rosca M12 × 1, montagem por trás com porca chata por fora, furo em "D" (Ø 12,2 com chato a 10 mm), painel de até 4,0 mm. A saída é por 4 pinos de Ø 0,6 mm para solda em placa, e não por copos para fio (datasheet de 2012). Na rev F ele vai soldado direto na placa (J6–J9), com acesso pela tampa traseira.
+- **Conector M8 de 4 pinos com trava:** 1 = sinal +, 2 = sinal −, 3 = ID (1-Wire), 4 = GND e blindagem. Peça escolhida (2026-12-06): Phoenix SACC-DSI-M8FS-4CON-L-180 (1694376), fêmea, código A, IP67, 30 V / 4 A, rosca M12 × 1, montagem por trás com porca chata por fora, furo em "D" (Ø 12,2 com chato a 10 mm), painel de até 4,0 mm. A saída é por 4 pinos de Ø 0,6 mm para solda em placa, e não por copos para fio (datasheet de 2012). Nas revs F e G ele ia soldado direto na placa (J6–J9), com acesso pela tampa traseira; desde a rev H fica na [placa de sensores](../placa_sensores/), pela face direita da caixa.
 - **Supressores ESD9B5.0ST5G nos três pinos:** bidirecionais, 15 pF típicos (0 V, 1 MHz), V_RWM = 5,0 V e fuga ≤ 100 nA a 5 V (datasheet onsemi). Com sinais ≤ 1,2 V a fuga é bem menor e só gera offset DC, que a medição em CA descarta. TVS grandes (SMAJ) teriam capacitância de nF, que varia com a tensão e distorce o sinal de uma bobina.
 - **Polarização:** 100 kΩ por perna ao GND, que fixa o modo comum de um sensor flutuante. Com a fonte da bobina na faixa de 100–400 Ω, a carga de 200 kΩ diferencial vale 0,2 %, que a calibração absorve.
 - **Filtro:** 470 + 470 Ω 0,1 % / 2,2 nF C0G, com fc ≈ 77 kHz e τ ≈ 2 µs.
@@ -214,11 +222,17 @@ Os itens 2 e 4 não dependem da rev B: o integrador funciona com a rev A, e a id
 
 `python gerar_pcb.py` gera o esquema e a placa em `ferramentas/saida/placa_principal/`; com `--instalar`, copia o esquema, o PDF, a PCB e a vista 3D para esta pasta. As posições estão em [ferramentas/placa_principal.py](../ferramentas/placa_principal.py), e a disposição está explicada em [REV_F.md](REV_F.md#placa-e-isolação-2026-12-12).
 
+**Resultado da rev H (2026-12-16):**
+
+- **Placa:** 202 peças (12 a menos que na rev F: saíram o PE e os M8). A rota tem 1588 trilhas e 303 vias do Freerouting, mais as de potência e de costura.
+- **DRC:** sem erros, tudo conectado, paridade com o esquema; sobram os 2 avisos de serigrafia do ESP32-S3 na borda de cima.
+- **Rota:** com o Freerouting 2.6.0 (o 2.5.0 deixa 107 ligações sem rota nesta placa). Os 6 pads de cada borne já saem do `placa_principal.py` ligados entre si na face de baixo, e uma faixa de 0,7 mm sem trilha corre pela borda nas faces de fora.
+
 **Resultado da rev F (2026-12-12):**
 
 - **Placa:** 176,9 × 104 mm (o contorno da CrowPanel), 4 camadas, 214 peças. A rota tem cerca de 1520 trilhas e 330 vias, contando as de costura. As referências que não acham lugar livre ficam só na F.Fab e aparecem no `montagem.pdf` de `fabricar.py`.
 - **DRC:** sem erros, tudo conectado, paridade com o esquema. Sobram 2 avisos de serigrafia do ESP32-S3, que encosta na borda de cima, com a antena para fora do cobre.
-- **Isolação e alta tensão:** fosso de 7,2 mm em volta da ilha; as distâncias da alta tensão são as da rev B, conferidas pelo DRC (classe HV, `.kicad_dru` de 3 mm, áreas de regra "alta tensão L1…PE" e "furo da ilha"). Na rev G a área do furo da ilha saiu com o furo, e as de alta tensão passaram a ser duas por fase: uma no borne e outra no divisor.
+- **Isolação e alta tensão:** fosso de 7,2 mm em volta da ilha; as distâncias da alta tensão são as da rev B, conferidas pelo DRC (classe HV, `.kicad_dru` de 3 mm, áreas de regra "alta tensão L1…L3" e "furo da ilha"). Na rev G a área do furo da ilha saiu com o furo, e as de alta tensão passaram a ser duas por fase: uma no borne e outra no divisor.
 - **Isoladores:** o bloco do U1, do ADR4525 e dos isoladores tem as mesmas posições da rev B, 23 mm mais abaixo. Valem as conferências do laço do isoPower abaixo.
 
 Para revisar à mão no KiCad antes de fabricar (itens da rev B; a disposição do isoPower é a mesma):

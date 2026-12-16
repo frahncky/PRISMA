@@ -1,10 +1,11 @@
-"""Gera o esquema e a PCB da placa principal do PRISMA ANALYZER.
+"""Gera o esquema e a PCB das placas do PRISMA ANALYZER.
 
-    python gerar_pcb.py [principal] [--passadas N] [--instalar]
+    python gerar_pcb.py [principal|sensores] [--passadas N] [--instalar]
 
-A placa tem uma pasta no projeto (placa_principal/) e dois scripts aqui: esquema_principal.py
-(o esquema) e placa_principal.py (posições, contorno, ilha isolada, planos). Ela está na rev F;
-as revisões anteriores e as placas que saíram do projeto ficam no histórico do Git (tags
+Cada placa tem uma pasta no projeto (placa_principal/, placa_sensores/) e dois scripts aqui:
+esquema_<placa>.py (o esquema) e placa_<placa>.py (posições, contorno, planos; na principal, a ilha
+isolada). As duas estão na rev H; a placa de sensores (2 camadas, só os M8 e o cabo) nasceu nela.
+As revisões anteriores e as placas que saíram do projeto ficam no histórico do Git (tags
 placas-rev-a, placas-rev-b e antes-reorganizacao).
 
 Etapas (cada uma imprime um resumo):
@@ -12,8 +13,8 @@ Etapas (cada uma imprime um resumo):
      .kicad_pro com as net classes e regras da placa (ver CLASSES / REGRAS);
   2. netlist (kicad-cli) -> placa_<placa>.py: footprints, posições, contorno, planos, DSN;
   3. Freerouting (FREEROUTING_JAR) -> rota.py: importa a rota e enche o GND externo;
-  4. potencia.py: cobre de potência (zonas ao longo das rotas da bateria e dos conversores, vias em
-     paralelo) e vias de costura;
+  4. potencia.py (só na principal): cobre de potência (zonas ao longo das rotas da bateria e dos
+     conversores, vias em paralelo) e vias de costura;
   5. serigrafia.py: referências fora de pads e de outra serigrafia (as sem lugar vão para a F.Fab);
   6. preencher.py (zonas de novo, numa sessão nova: tira o cobre isolado) e DRC final
      com paridade do esquema.
@@ -33,7 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from kicad_env import CLI, FREEROUTING_JAR, PYTHON  # noqa: E402
 
-PROJETOS = {"principal": "placa_principal"}
+PROJETOS = {"principal": "placa_principal", "sensores": "placa_sensores"}
+POTENCIA = {"principal"}   # placas com a etapa 4 (potencia.py: planos internos, pack e conversores)
 # bibliotecas que os scripts gravam ao lado do esquema ou da PCB (vão junto com --instalar)
 BIBLIOTECAS = ("sym-lib-table", "PRISMA.kicad_sym", "fp-lib-table", "PRISMA.pretty")
 
@@ -43,6 +45,7 @@ BIBLIOTECAS = ("sym-lib-table", "PRISMA.kicad_sym", "fp-lib-table", "PRISMA.pret
 # tira os planos e as áreas de cobre a 3 mm dos pads de alta tensão.
 CLASSES = {
     "principal": [("HV", 0.3, 2.75, 0.6, 0.3), ("Power", 0.3, 0.15, 0.6, 0.3), ("Power5V", 0.6, 0.15, 0.6, 0.3)],
+    "sensores": [],
 }
 # Regras extras do DRC (arquivo .kicad_dru ao lado da placa). A classe HV roteia a
 # 2,75 mm (o vão do MELF entre nós HV vizinhos é 2,8 mm), mas a CAT III 300 V pede 3,0 mm no
@@ -84,7 +87,7 @@ def regras_dru(placa, netlist):
 
 PADROES = {
     # divisor de 4 MELF (L*_H1–H3); VISO_OUT e GNDP_ISO são a saída do isoPower antes das ferrites
-    "principal": [("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3", "PE") for s in ("IN", "H1", "H2", "H3")]
+    "principal": [("HV", f"/{ph}_{s}") for ph in ("L1", "L2", "L3") for s in ("IN", "H1", "H2", "H3")]
     + [("Power", n) for n in ("/+3V3", "/VISO", "/VISO_OUT", "/AVDD_ISO", "/AVDD_I", "GND", "/GND_ISO", "/GNDP_ISO")]
     # rev F: caminho da bateria e dos conversores. Todas essas redes chegam a pinos de 0,5 mm de
     # passo (BQ25895, TPS61022, TPS63001), onde só entra 0,3 mm; o potencia.py põe por cima
@@ -92,6 +95,7 @@ PADROES = {
     + [("Power", f"/{n}") for n in ("VBUS", "PMID", "SYS", "VBAT", "CHG_SW", "BST_SW", "+5V_BST", "BB_L1", "BB_L2")]
     # +5V_HMI: da chave Q1 ao conector da tela, ~1,2 A; 0,6 mm na face aguenta ~1,7 A (IPC-2221, +10 °C)
     + [("Power5V", "/+5V_HMI")],
+    "sensores": [],
 }
 # Folga mínima global de 0,1 mm (vinha da placa 01, que saiu do projeto: os FETs VSON dela tinham
 # pads a 0,14 mm). As net classes da placa principal pedem 0,15 mm ou mais.
@@ -266,8 +270,9 @@ def main():
         sys.exit("o Freerouting não gerou o SES (ver freerouting.log)")
     kpy("rota.py", pcb, ses, cwd=work)
 
-    print("4. vias de costura")
-    kpy("potencia.py", pcb, cwd=work)
+    if placa in POTENCIA:
+        print("4. vias de costura")
+        kpy("potencia.py", pcb, cwd=work)
 
     print("5. serigrafia")
     kpy("serigrafia.py", pcb, cwd=work)
