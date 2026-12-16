@@ -207,6 +207,14 @@ Detalhes da fixação:
 - 2 abraçadeiras;
 - folha de poliimida.
 
+**Acessórios de medição (vão com o aparelho):**
+
+- **5 cabos de tensão** (L1, L2, L3, N e PE), de 1,5 a 2 m, de categoria **CAT III 600 V ou mais** (o mínimo é CAT III 300 V, a categoria do aparelho):
+  - de um lado, plugue banana de 4 mm com proteção (luva retrátil ou fixa), para os bornes FCR7370;
+  - do outro, garra jacaré isolada; para barramento, garra tipo "dolphin" (ou ponta de prova com a garra encaixável);
+  - cores como as dos bornes: 3 pretos (L1, L2, L3), 1 azul (N) e 1 verde ou verde-amarelo (PE), com anilhas L1/L2/L3 nos pretos. Kits prontos de 5 cabos para analisadores de energia servem, se a categoria bater [conferir a categoria do conjunto cabo + garra, que vale a menor das duas];
+- **4 pinças de corrente** com conector M8 e memória DS28E07 (IA, IB, IC e IN): ver o [RFQ das pinças OEM](../sensores/RFQ_clamp_OEM.md).
+
 ## Separação da rede (CAT III 300 V)
 
 Para isolação reforçada valem **6,5 mm no ar** (o valor mais conservador das fontes, ver o [LEIAME da placa](../placa_principal/LEIAME.md)). Na rev G, a rede fica toda na placa principal:
