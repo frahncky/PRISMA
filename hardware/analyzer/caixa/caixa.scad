@@ -271,7 +271,6 @@ module berco_bruto() {
             difference() {
                 bloco(x0, y0, zp - 0.01, x1, y1, zp + 10);
                 bloco(x0 + b_parede, y0 + b_parede, zp - 1, x1 - b_parede, y1 - b_parede, zp + 11);
-                for (dy = [16, 50]) bloco(x0 - 1, pack[1] + dy, zp + 3, x1 + 1, pack[1] + dy + 5, zp + 7);
             }
             // braços e orelhas: de cima (y 0) até o canto do berço e do canto de baixo até a orelha de baixo
             bloco(x1 - b_parede, IY0 + b_folga, z_orelha, xo, y0 + b_parede, z_orelha + orelha);
@@ -281,6 +280,9 @@ module berco_bruto() {
             bloco(x1 - b_parede, y0, zp, x1, y1, z_orelha + orelha);          // a parede da direita sobe até os braços
         }
         for (i = orelhas) translate([furos[i][0], furos[i][1], z_orelha - 1]) cylinder(d = 3.3, h = orelha + 2);
+        // passagens das 2 abraçadeiras nas paredes da esquerda e da direita; cortadas aqui, depois do
+        // reforço da parede da direita, para ele não fechá-las
+        for (dy = [16, 50]) bloco(x0 - 1, pack[1] + dy, zp + 3, x1 + 1, pack[1] + dy + 5, zp + 7);
         for (v = VC) bloco(v[0] - 0.5, v[1] - 0.5, v[2] - 0.5, v[3] + 0.5, v[4] + 0.5, v[5] + 0.5);
     }
 }
