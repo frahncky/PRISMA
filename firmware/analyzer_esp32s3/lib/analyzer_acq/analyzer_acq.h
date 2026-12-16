@@ -1,7 +1,8 @@
 #pragma once
 // Aquisição do PRISMA ANALYZER, portátil (compila no ESP32-S3 e no PC):
 //   - combine(): junta os quadros de 24 bits dos dois ADS131M04 numa amostra de 8
-//     canais (V1 V2 V3 VPE do ADC de tensão, I1 I2 I3 IN do de corrente) e marca
+//     canais (V1 V2 V3 VPE do ADC de tensão, I1 I2 I3 IN do de corrente; VPE em curto
+//     desde a rev H da placa, sem o borne do PE) e marca
 //     CRC errado, ADC de tensão fora de sincronismo, DRDY perdido e fundo de escala;
 //   - toVolts(): contagens → volts no pino do ADC, pelo ganho do PGA com que a
 //     amostra foi convertida (carimbado nela);

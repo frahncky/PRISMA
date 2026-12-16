@@ -1,4 +1,4 @@
-"""Esquema da placa principal, rev G (a placa única do aparelho, atrás da HMI CrowPanel P4).
+"""Esquema da placa principal, rev H (a placa única do aparelho, atrás da HMI CrowPanel P4).
 
     python esquema_principal.py saida/placa_principal/placa_principal.kicad_sch      # gerar_pcb.py faz isso
 
@@ -19,6 +19,10 @@ Resumo:
     tela e o buck-boost TPS63001 de 3,3 V (bloco 10) e o DS3231SN (bloco 11).
   * Rev G (2026-12-13, placa_principal/REV_G.md): os bornes de tensão (Cliff FCR7370) vão soldados na
     borda da ilha; saem os fios dos bornes de painel SEB 2610.
+  * Rev H (2026-12-16, placa_principal/REV_H.md): 4 bornes (L1, L2, L3, N) na borda esquerda da ilha,
+    para a face esquerda da caixa; sai o borne do PE e o divisor dele (o canal 3 do ADC de tensão fica em
+    curto, como o 6 e o 7). Os M8 saem da placa: vão numa placa de sensores na face direita da caixa
+    (esquema_sensores.py), ligada a esta pelo J6 (cabo plano de 16 vias).
 
 ATENÇÃO: gera o esquema do zero. Grave em ferramentas/saida/, não sobre o esquema do projeto.
 """
@@ -37,13 +41,14 @@ FB0603 = "Inductor_SMD:L_0603_1608Metric"
 FB0402 = "Inductor_SMD:L_0402_1005Metric"
 SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 MSOP8EP = "Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm"  # LT5400 (MS8E): pad exposto 1,88 × 1,68 mm
-# Rev D: M8 de pinos retos soldados na placa; acesso pela tampa traseira.
-CONN_SENSOR = "PRISMA:Phoenix_SACC-DSI-M8FS-4CON-L180"
+# Rev H: os M8 ficam na placa de sensores; aqui, o conector do cabo plano até ela (2 × 8, 1,27 mm, com
+# guia e chave; SMD na face de baixo). A ordem dos pinos é a mesma nas duas pontas: o cabo liga pino a pino.
+CONN_CABO = "Connector_PinHeader_1.27mm:PinHeader_2x08_P1.27mm_Vertical_SMD"  # Samtec FTSH-108-01-L-DV-K [conferir]
 _original_fp_ok = sch_lib.fp_ok
 # Rev G: bornes de 4 mm com gola soldados na borda da ilha (Cliff FCR7370, 1 kV CAT III), na face de baixo.
 # Todos os pads do footprint são o pino 1: as duas meias-luas do contato e as pernas do suporte.
 BORNE = "PRISMA:Cliff_FCR7370_S16N-2PC"
-sch_lib.fp_ok = lambda fp: fp in (CONN_SENSOR, BORNE) or _original_fp_ok(fp)
+sch_lib.fp_ok = lambda fp: fp == BORNE or _original_fp_ok(fp)
 cnt.update({"JP": 0, "X": 0, "FB": 0, "RN": 0, "TP": 0, "BT": 0})
 
 
@@ -104,9 +109,9 @@ def adc(side, gnd, avdd, dvdd, cap, pins, x, y):
     place("Analog_ADC", "ADS131M08xPBS", nref("U"), "ADS131M08IPBSR", x, y, nets)
 
 
-text("PRISMA ANALYZER — Placa principal (rev G)", 15.24, 12.7, 2.54, True)
-text("Dois ADS131M08 com o MESMO clock de 8,192 MHz e o MESMO ~SYNC. Canais 0–3 medem; 4 = referência externa ADR4525 (deriva de ganho em tempo real), "
-     "5 = NTC (temperatura), 6–7 em curto (offset e ruído).\n"
+text("PRISMA ANALYZER — Placa principal (rev H)", 15.24, 12.7, 2.54, True)
+text("Dois ADS131M08 com o MESMO clock de 8,192 MHz e o MESMO ~SYNC. Canais 0–3 medem (na tensão, 0–2: desde a rev H o 3 fica em curto, sem o PE); "
+     "4 = referência externa ADR4525 (deriva de ganho em tempo real), 5 = NTC (temperatura), 6–7 em curto (offset e ruído).\n"
      "Tensões no domínio ISOLADO (GND_ISO = N), correntes no domínio do sistema (GND). Barreira REFORÇADA: ISOW7741 (isoPower + SPI) e ISO7762 (clock, ~SYNC, ~DRDY).\n"
      "Antes de fabricar: conferir os itens [conferir] de placa_principal/LEIAME.md (escoamento da IEC 61010-1, VSEL do ISOW7741, REFIN do ADS131M08).", 15.24, 19.05)
 
@@ -120,7 +125,8 @@ place("Connector_Generic", "Conn_01x01", nref("J"), "N (borne FCR7370L, azul)", 
 # GND_ISO vem do GND2 do ISOW7741 pela ferrite do bloco 8: o PWR_FLAG fica lá
 
 # A Cliff só faz o FCR7370 em preto (B), vermelho (R), verde (G) e azul (L).
-vch = [("L1", "FCR7370B, preto"), ("L2", "FCR7370B, preto"), ("L3", "FCR7370B, preto"), ("PE", "FCR7370G, verde")]
+# Rev H: sem o borne do PE. A numeração pula as peças dele (J5, R22–R28, C4): a placa mantém as referências.
+vch = [("L1", "FCR7370B, preto"), ("L2", "FCR7370B, preto"), ("L3", "FCR7370B, preto")]
 for k, (ph, cor) in enumerate(vch):
     y = 76.2 + k * 33.02
     place("Connector_Generic", "Conn_01x01", nref("J"), f"{ph} (borne {cor})", 22.86, y,
@@ -134,12 +140,17 @@ for k, (ph, cor) in enumerate(vch):
     R("470 0.1%", f"{ph}_DIV", f"V{k}_P", 124.46, y)
     R("470 0.1%", "GND_ISO", f"V{k}_N", 137.16, y)
     C("2.2nF C0G", f"V{k}_P", f"V{k}_N", 149.86, y)
+cnt["J"] += 1
+cnt["R"] += 7
+cnt["C"] += 1
+text("Canal 3 (PE–N até a rev G): entradas em curto no GND_ISO, como as dos canais 6 e 7.", 22.86, 175.26)
 
 # ============ 2. ADC de tensão (isolado) ============
 text("2 · ADC de tensão (isolado) e autoteste", 195.58, 40.64, 1.8, True)
 adc("V", "GND_ISO", "AVDD_ISO", "VISO", "CAP_V", {
     "XTAL1/CLKIN": "CLKIN_ISO", "SCLK": "SCLK_ISO", "DIN": "DIN_ISO", "DOUT": "DOUT_ISO",
-    "~{CS}": "CS_ISO", "~{DRDY}": "DRDY_ISO", "~{SYNC}/~{RESET}": "SYNC_ISO"}, 238.76, 106.68)
+    "~{CS}": "CS_ISO", "~{DRDY}": "DRDY_ISO", "~{SYNC}/~{RESET}": "SYNC_ISO",
+    "AIN3P": "GND_ISO", "AIN3N": "GND_ISO"}, 238.76, 106.68)
 place("Device", "FerriteBead_Small", nref("FB"), "600R@100MHz", 200.66, 162.56, {"1": "VISO", "2": "AVDD_ISO"}, FB0603)
 C("10uF 10V", "AVDD_ISO", "GND_ISO", 210.82, 162.56, C0805)
 C("100nF", "AVDD_ISO", "GND_ISO", 220.98, 162.56)
@@ -185,14 +196,19 @@ text("ISO7762: 4 canais para o lado da rede (CLK, ~SYNC, 2 reservas)\ne 2 de vol
 
 # ============ 4. Entradas de corrente (domínio do sistema) ============
 text("4 · Entradas de corrente — sensores com saída em TENSÃO, domínio do sistema (GND)", 15.24, 254.0, 1.8, True)
-text("Conector M8 4 pinos com trava: 1 = sinal +, 2 = sinal −, 3 = ID (EEPROM 1-Wire DS28E07 no sensor), 4 = GND/blindagem.\n"
+text("Rev H: os M8 (4 pinos com trava: 1 = sinal +, 2 = sinal −, 3 = ID, EEPROM 1-Wire DS28E07 no sensor; 4 = GND/blindagem) ficam\n"
+     "na placa de sensores, na face direita da caixa. J6: cabo plano de 16 vias até ela, 4 por sensor (+, −, ID, GND), o GND entre os sensores.\n"
      "Sem carga nem jumper: TC com saída em corrente usa a carga DENTRO do plugue (nunca abre o secundário). Rogowski passivo: PGA 8–128 e integração digital no ESP.\n"
      "Polarização 100k por perna ao GND; filtro 470 + 470 / 2,2 nF C0G (fc ≈ 77 kHz). O modo (TC, 333 mV, Rogowski), o ganho e os coeficientes vêm da EEPROM do sensor.", 15.24, 259.08)
 ich = ["IA", "IB", "IC", "IN"]
+cabo = {}
+for k, ph in enumerate(ich):
+    cabo.update({str(4 * k + 1): f"{ph}_P", str(4 * k + 2): f"{ph}_M", str(4 * k + 3): f"ID{k+1}", str(4 * k + 4): "GND"})
+place("Connector_Generic", "Conn_02x08_Odd_Even", nref("J"), "FTSH-108-01-L-DV-K (cabo da placa de sensores)", 12.7, 342.9,
+      cabo, CONN_CABO)
+cnt["J"] += 3                                         # J7–J9 eram os outros M8: a placa mantém as referências
 for k, ph in enumerate(ich):
     y = 289.56 + k * 38.1
-    place("Connector_Generic", "Conn_01x04", nref("J"), f"{ph} (M8 direto na placa)", 22.86, y,
-          {"1": f"{ph}_P", "2": f"{ph}_M", "3": f"ID{k+1}", "4": "GND"}, CONN_SENSOR)
     esd(f"{ph}_P", 43.18, y - 7.62)
     esd(f"{ph}_M", 58.42, y - 7.62)
     esd(f"ID{k+1}", 73.66, y - 7.62)
@@ -427,7 +443,7 @@ text("Símbolo do DS3231M: mesma pinagem SOIC-16\n"
      "do DS3231SN (pinos 5–12 ao GND, como pede\n"
      "o datasheet). SQW em 1 Hz no IO47.", 762.0, 457.2)
 
-sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Placa principal (rev G)", "2026-12-13", "G",
+sch_lib.write(sys.argv[1], "A1", "PRISMA ANALYZER — Placa principal (rev H)", "2026-12-16", "H",
               "2x ADS131M08, barreira reforçada, sensores identificados, ESP32-S3, bateria 1S2P, HMI CrowPanel P4")
 
 # Biblioteca do projeto com o LT5400, para o ERC achar o símbolo (o mesmo texto embutido no esquema).
@@ -440,7 +456,7 @@ with open(os.path.join(pasta, "sym-lib-table"), "w", encoding="utf-8") as f:
     f.write('(sym_lib_table\n\t(version 7)\n\t(lib (name "PRISMA")(type "KiCad")(uri "${KIPRJMOD}/PRISMA.kicad_sym")'
             '(options "")(descr "Símbolos do PRISMA ANALYZER (gerados)"))\n)\n')
 
-# Footprints do projeto (o M8 Phoenix SACC-DSI-M8FS-4CON-L180, vindo da antiga placa 03): a fonte
+# Footprints do projeto (o borne Cliff FCR7370; o M8 Phoenix vai para a placa de sensores): a fonte
 # fica em ferramentas/PRISMA.pretty e vai para o lado do esquema, com a fp-lib-table.
 import shutil
 origem_fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PRISMA.pretty")

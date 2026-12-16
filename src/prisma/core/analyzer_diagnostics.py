@@ -11,8 +11,8 @@ de estado) e aponta o que deixa a medição duvidosa:
   as duas referências discordando, NTC aberto, calibração usada longe da temperatura
   em que foi feita;
 - ligação: fase ausente, sequência invertida, sensor de corrente invertido ou na
-  fase errada, soma das correntes diferente do neutro, tensão neutro–terra alta e
-  saturação.
+  fase errada, soma das correntes diferente do neutro e saturação. (A tensão neutro–terra
+  saiu com o borne do PE, na rev H da placa: o canal 3 de tensão fica em curto.)
 
 Os achados de ligação só aparecem depois de ``CONFIRM`` janelas seguidas e só somem
 depois de ``CONFIRM`` janelas sem eles: uma janela de transitório não pisca na tela.
@@ -35,7 +35,6 @@ CAL_NOTICE_DAYS = 30             # aviso antes de vencer
 VOLTAGE_PRESENT = 0.10           # fração de Udin: abaixo disso a fase está ausente
 CURRENT_PRESENT = 0.01           # fração do fundo de escala: abaixo disso, sem corrente para julgar ângulo
 CURRENT_FLOOR_A = 0.05           # sem fundo de escala informado
-NEUTRAL_EARTH_V = 10.0           # tensão PE–N acima disso é suspeita
 NEUTRAL_MISMATCH = 0.10          # |I1+I2+I3 ∓ IN| acima de 10 % da maior corrente
 ACQ_LIMIT = 0.8                  # leitura acima de 80 % do período de amostragem
 RTC_OFFSET_MS = 1000.0           # o firmware regrava o RTC acima de 50 ms; 1 s fora indica falha
@@ -360,8 +359,6 @@ class AnalyzerDiagnostics:
             elif not (abs(a12 + 120) < 30 and abs(a13 - 120) < 30):
                 add(WARNING, "wire.angles", f"ângulos entre as tensões fora de 120° (V2 {a12:.0f}°, V3 {a13:.0f}°): "
                                             "ponta de tensão trocada com neutro ou rede muito desequilibrada")
-        if wiring in ("4w", "1p") and w.v[3] > NEUTRAL_EARTH_V:
-            add(WARNING, "wire.pe", f"tensão neutro–terra alta ({w.v[3]:.1f} V): neutro solto ou carga no neutro")
         # Correntes: ângulo de cada corrente contra a tensão da mesma fase (positivo = atrasada).
         angles: dict[int, float] = {}
         for k in range(phases):

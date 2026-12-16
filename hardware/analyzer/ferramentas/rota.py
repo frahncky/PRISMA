@@ -2,9 +2,11 @@
 
     python.exe rota.py <pcb> <ses>
 
-As faces externas recebem os mesmos contornos de GND e GND_ISO que placa_principal.py desenha na In1 (ilha da rede e o resto da placa,
-com o fosso entre os dois). A placa precisa ter a área de regra "barreira de isolação", e
-todo pad de GND_ISO tem de cair dentro do contorno da ilha.
+Placa principal: as faces externas recebem os mesmos contornos de GND e GND_ISO que
+placa_principal.py desenha na In1 (ilha da rede e o resto da placa, com o fosso entre os dois).
+A placa precisa ter a área de regra "barreira de isolação", e todo pad de GND_ISO tem de cair
+dentro do contorno da ilha. Placa sem plano interno (a de sensores, de 2 camadas): as zonas das
+faces já vêm de placa_<placa>.py; aqui só se importa a rota e se preenche de novo.
 """
 import sys
 import pcbnew
@@ -30,15 +32,16 @@ def zone(layer, net, pontos):
     board.Add(zn)
 
 
-assert any(z.GetIsRuleArea() and z.GetZoneName() == "barreira de isolação" for z in board.Zones()), \
-    "placa sem a área de regra da barreira"
 planos = {z.GetNetname(): z for z in board.Zones()
           if not z.GetIsRuleArea() and z.GetLayer() == pcbnew.In1_Cu}
-assert set(planos) == {"GND", "/GND_ISO"}, sorted(planos)
-ilha = planos["/GND_ISO"].Outline()
-fora = [p for fp in board.GetFootprints() for p in fp.Pads()
-        if p.GetNetname() == "/GND_ISO" and not ilha.Contains(p.GetPosition())]
-assert not fora, f"pad de GND_ISO fora da ilha: {fora[0].GetParentFootprint().GetReference()}"
+if board.GetCopperLayerCount() > 2:
+    assert any(z.GetIsRuleArea() and z.GetZoneName() == "barreira de isolação" for z in board.Zones()), \
+        "placa sem a área de regra da barreira"
+    assert set(planos) == {"GND", "/GND_ISO"}, sorted(planos)
+    ilha = planos["/GND_ISO"].Outline()
+    fora = [p for fp in board.GetFootprints() for p in fp.Pads()
+            if p.GetNetname() == "/GND_ISO" and not ilha.Contains(p.GetPosition())]
+    assert not fora, f"pad de GND_ISO fora da ilha: {fora[0].GetParentFootprint().GetReference()}"
 for net, z in planos.items():
     o = z.Outline().Outline(0)
     pontos = [(o.CPoint(i).x, o.CPoint(i).y) for i in range(o.PointCount())]

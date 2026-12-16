@@ -96,17 +96,18 @@ def test_sensor_de_corrente_invertido_aparece_so_depois_de_confirmar(diag):
     assert [f.code for f in diag.changes()[1]] == ["wire.i2.reverse"]
 
 
-def test_sequencia_invertida_fase_ausente_e_neutro_terra(diag):
+def test_sequencia_invertida_e_fase_ausente(diag):
     run(diag, window(vang=(0, 120, -120), iang=(30, 30, 30)))
     assert "wire.sequence" in codes(diag)
     d = AnalyzerDiagnostics()
     d.update_info(INFO, NOW)
     run(d, window(v=(V, 3.0, V)))
     assert "wire.v2" in codes(d)
+    # Rev H: sem o borne do PE, o canal 3 não gera aviso nenhum, nem com tensão nele.
     d = AnalyzerDiagnostics()
     d.update_info(INFO, NOW)
     run(d, window(vpe=25.0))
-    assert codes(d) == {"wire.pe"}
+    assert codes(d) == set()
 
 
 @pytest.mark.parametrize("shift", [120, -120])

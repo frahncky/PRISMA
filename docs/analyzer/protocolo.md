@@ -111,6 +111,8 @@ São os 2 primeiros ciclos de uma janela, a partir do cruzamento de V1. Os 8 can
 
 `data` é base64 de `n × 8` int16 little-endian, amostra a amostra (V1 V2 V3 VPE I1 I2 I3 IN). O valor físico é `int16 × scale[canal]`.
 
+Desde a rev H da placa principal não há borne de PE: a entrada do VPE fica em curto e ele lê só o offset. O nome e a posição do canal continuam, para não deslocar os índices das correntes.
+
 ### `pq_config`: calibração em uso
 
 Sai no comando `config` e depois de `set`, `save` e `defaults`.
