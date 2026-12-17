@@ -50,3 +50,9 @@ diagnostico-prisma.json
 /firmware/hmi_esp32p4/managed_components/
 /firmware/hmi_esp32p4/sdkconfig
 /firmware/hmi_esp32p4/sdkconfig.old
+/firmware/rede_esp32c6/build/
+/firmware/rede_esp32c6/managed_components/
+/firmware/rede_esp32c6/dependencies.lock
+/firmware/rede_esp32c6/sdkconfig
+/firmware/rede_esp32c6/sdkconfig.old
+/.work/c6/

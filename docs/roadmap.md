@@ -17,6 +17,9 @@ Os projetos anteriores (placa 01, CM5, HMI S3, áudio, caixa antiga) estão na t
 - [x] Enlace UART S3 ↔ HMI com CRC-32 nos dois sentidos, `boot` no `pq_info` (reinício do S3 distinguido de perda) e pedido de `info` a cada 1 s até a HMI se identificar (firmware 0.19). Testado no PC dos dois lados; falta na placa.
 - [x] Botão liga/desliga (IO48): toque longo desliga pelo modo de transporte do BQ25895 (só na bateria, 10 s para a HMI fechar o SD), toque curto cancela ou apaga a luz da tela; INT do BQ25895 (IO13) e chave da tela (HMI_EN) pelo comando `hmi` (firmware 0.20). Testado no PC (S3, app e decodificador da HMI); falta na placa.
 - [ ] Comandos e eventos pela tela da HMI (calibração, faixa, exportação) e limites de fila da UART medidos na placa.
+- [x] [Firmware de rede do C6](../firmware/rede_esp32c6/README.md) (0.1.0): enlace SDIO com o P4 em quadros com CRC-32, publicação MQTT/TLS pelo roteador do S3 com as retidas repetidas a cada conexão, NTP repassado ao P4, configuração vinda do P4 na NVS, confirmação da OTA com volta automática. Lógica e enlace testados no PC; falta compilar no ESP-IDF 5.5 e gravar.
+- [ ] Lado do P4 do enlace com o C6 (host SDIO, `HELLO`, repasse das linhas do S3, tela de rede) e a hora do NTP levada ao S3 com a origem.
+- [ ] Pacote de atualização assinado (C6, P4 e S3) baixado pelo C6 por HTTPS.
 - [ ] Revisar a autoverificação sem LT5400, com novo orçamento de incerteza e faixas no firmware.
 - [ ] Cotar as pinças OEM ([RFQ](../hardware/analyzer/sensores/RFQ_clamp_OEM.md)), conectores e bateria para pequena série.
 - [ ] Caixa para a CrowPanel com a placa atrás (184 × 115,6 × 47,6 mm na rev G, bordas rentes à tela; bornes soldados na placa e pack num berço entre as placas): modelo e STL feitos ([caixa](../hardware/analyzer/caixa/LEIAME.md)); falta imprimir a faixa de teste, conferir as medidas marcadas e a imagem girada em 180° (já no firmware da HMI) na CrowPanel.
