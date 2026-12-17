@@ -35,7 +35,8 @@ pequena produção e tela de 7 polegadas em 800 × 480, desde que legível**.
 > - **Rede no C6:** o P4 reinicia o C6 pelo GPIO32 (C6_EN), mas o BOOT (IO9) e a UART0 do
 >   C6 só vão a pontos de teste (P36, P21, P25, P37, P31 = GND). A primeira gravação do C6
 >   é feita por esses pontos, com um gabarito de pinos; as seguintes, por OTA. O protocolo
->   P4 ↔ C6 roda sobre SDIO (o C6 como escravo SDIO), no lugar do ESP-Hosted de fábrica.
+>   P4 ↔ C6 roda sobre SDIO (o C6 como escravo SDIO), no lugar do ESP-Hosted de fábrica
+>   ([firmware de rede do C6](../../firmware/rede_esp32c6/README.md)).
 > - **O C6 é o responsável por toda atualização e toda comunicação externa** (decisão de
 >   2026-12-12). Ele recebe e confere as atualizações do próprio C6, do P4 e do S3, e todo
 >   dado que entra e sai por Wi-Fi/MQTT. O caminho é C6 → SDIO → P4 → UART → S3, porque o

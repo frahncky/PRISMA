@@ -1,0 +1,58 @@
+menu "PRISMA rede C6"
+
+    config C6_BENCH_SSID
+        string "Wi-Fi de bancada: SSID"
+        default ""
+        help
+            Usado só enquanto o C6 não tem configuração gravada (o P4 grava a dele pelo
+            quadro C6L_CONFIG). Deixe vazio no produto.
+
+    config C6_BENCH_PASS
+        string "Wi-Fi de bancada: senha"
+        default ""
+
+    config C6_BENCH_MQTT_URI
+        string "MQTT de bancada: URI (mqtts://host:8883)"
+        default ""
+
+    config C6_BENCH_MQTT_USER
+        string "MQTT de bancada: usuário"
+        default ""
+
+    config C6_BENCH_MQTT_PASS
+        string "MQTT de bancada: senha"
+        default ""
+
+    choice C6_SDIO_TIMING
+        prompt "SDIO: bordas de envio e amostragem"
+        default C6_SDIO_TIMING_PSEND_PSAMPLE
+        help
+            Tem de combinar com o host (P4). Comece pelo padrão; erros de CRC no enlace
+            (link_crc_err no c6_status) indicam borda errada ou relógio rápido demais.
+
+        config C6_SDIO_TIMING_PSEND_PSAMPLE
+            bool "envia e amostra na subida"
+        config C6_SDIO_TIMING_NSEND_PSAMPLE
+            bool "envia na descida, amostra na subida"
+        config C6_SDIO_TIMING_PSEND_NSAMPLE
+            bool "envia na subida, amostra na descida"
+        config C6_SDIO_TIMING_NSEND_NSAMPLE
+            bool "envia e amostra na descida"
+    endchoice
+
+    config C6_SDIO_INTERNAL_PULLUP
+        bool "SDIO: pull-ups internos (só bancada)"
+        default n
+        help
+            A CrowPanel tem pull-ups nas linhas do SDIO. Os internos são fracos demais para o
+            produto; use só para ligar o C6 a outro host na bancada.
+
+    config C6_CONFIRM_TIMEOUT_S
+        int "OTA: prazo para o P4 falar com uma imagem nova (s)"
+        default 120
+        range 30 3600
+        help
+            Uma imagem nova só vale depois do primeiro quadro válido do P4. Sem ele no prazo, o C6
+            reinicia e o carregador volta para a imagem anterior.
+
+endmenu

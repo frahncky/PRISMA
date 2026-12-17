@@ -11,7 +11,9 @@ Ligação com o S3 de medição pelo conector UART0_OUT da CrowPanel (HY2.0-4P,
 nesse conector ainda precisam ser conferidos (a wiki fala em IO47/IO48).
 
 **Falta para a CrowPanel:** trocar o BSP da ESP32-P4 Function EV Board pelo
-da Elecrow, refazer as páginas para 1024 × 600 e criar a ligação com o C6 por SDIO.
+da Elecrow, refazer as páginas para 1024 × 600 e criar a ligação com o C6 por SDIO
+(o P4 é o host; os quadros e o protocolo estão no [firmware de rede do C6](../rede_esp32c6/README.md#enlace-com-o-p4-sdio),
+e o `c6_link.c` dele serve aos dois lados).
 
 **Divisão dentro da CrowPanel (2026-12-12):** o P4 cuida só da interface (tela,
 touch, gráficos, microSD, histórico). O **ESP32-C6** roda firmware próprio com

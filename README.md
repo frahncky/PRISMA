@@ -198,7 +198,7 @@ Guias: [especificação metrológica](docs/analyzer/especificacao-metrologica.md
 | Núcleo de medição classe S (IEC 61000-4-30) | ✅ Testado no PC com sinais simulados |
 | Firmware ESP32-S3 do ANALYZER e protocolo `pq_*` com o app | 🧪 Compila no PlatformIO; cadeia testada no PC; não gravado num ESP; falta a parte da rev F (bateria, relógio, tela) |
 | Placa principal rev G, atrás da CrowPanel, e caixa impressa | 🧪 Esquema e PCB gerados (ERC e DRC limpos), ilha isolada sem ranhura, bornes soldados na placa; caixa de 47,6 mm conferida contra as placas; falta a revisão manual, a amostra dos bornes e imprimir |
-| Firmware da HMI (CrowPanel P4) e da rede (C6) | 🧪 Interface no P4 em andamento; firmware do C6 por fazer |
+| Firmware da HMI (CrowPanel P4) e da rede (C6) | 🧪 Interface no P4 em andamento; [firmware do C6](firmware/rede_esp32c6/README.md) (Wi-Fi, MQTT/TLS, NTP, enlace SDIO) com a lógica testada no PC, sem compilar no ESP-IDF; falta o lado do P4 |
 | Calibração rastreável e homologação física | ⏳ Pendente |
 | DEMOEM / ColdFire e gateway antigo | 📦 Saíram para um repositório próprio |
 
@@ -256,6 +256,7 @@ A interface roda na thread principal do Qt e a leitura serial em uma `QThread` p
 src/prisma/        app: ui/ (janela, instrumentos, editor) e core/ (protocolo, cálculos, serial)
 firmware/analyzer_esp32s3/   firmware do PRISMA ANALYZER (PlatformIO): aquisição, núcleo classe S, protocolo
 firmware/hmi_esp32p4/        interface na tela CrowPanel P4 (ESP-IDF, LVGL)
+firmware/rede_esp32c6/       rede no C6 da CrowPanel (ESP-IDF): Wi-Fi, MQTT/TLS, NTP, SDIO com o P4
 hardware/analyzer/ placa principal (placa_principal/), scripts KiCad (ferramentas/) e pinças (sensores/)
 examples/          telemetria, calibração, perfis e projetos de toolchain
 docs/              guias, protocolo, roadmap e imagens
